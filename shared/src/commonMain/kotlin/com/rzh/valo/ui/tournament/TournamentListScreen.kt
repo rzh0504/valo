@@ -41,6 +41,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.rzh.valo.data.MatchStatus
+import com.rzh.valo.data.TOURNAMENT_LEVELS
+import com.rzh.valo.data.TOURNAMENT_ZONE_OPTIONS
 import com.rzh.valo.data.TournamentItem
 import com.rzh.valo.data.TournamentZones
 import com.rzh.valo.data.epochToLocalDate
@@ -169,32 +171,21 @@ private fun FilterSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             FilterSection("赛区") {
-                items(
-                    listOf(
-                        TournamentZones.ALL to "全部",
-                        TournamentZones.GLOBAL to "全球",
-                        TournamentZones.CHINA to "中国",
-                        TournamentZones.PACIFIC to "太平洋",
-                        TournamentZones.EMEA to "EMEA",
-                        TournamentZones.AMERICAS to "美洲",
-                    ),
-                    key = { it.second },
-                ) { (value, label) ->
+                item(key = "zone_all") {
+                    FilterChip("全部", state.zone == TournamentZones.ALL) {
+                        viewModel.selectZone(TournamentZones.ALL)
+                    }
+                }
+                items(TOURNAMENT_ZONE_OPTIONS, key = { it.second }) { (value, label) ->
                     FilterChip(label, state.zone == value) { viewModel.selectZone(value) }
                 }
             }
             FilterSection("等级") {
-                items(
-                    listOf(
-                        null to "全部",
-                        "S" to "S级",
-                        "A" to "A级",
-                        "B" to "B级",
-                        "C" to "C级",
-                    ),
-                    key = { it.second },
-                ) { (value, label) ->
-                    FilterChip(label, state.level == value) { viewModel.selectLevel(value) }
+                item(key = "level_all") {
+                    FilterChip("全部", state.level == null) { viewModel.selectLevel(null) }
+                }
+                items(TOURNAMENT_LEVELS, key = { "level_$it" }) { level ->
+                    FilterChip("${level}级", state.level == level) { viewModel.selectLevel(level) }
                 }
             }
             FilterSection("年份") {

@@ -43,7 +43,9 @@ class SnapshotStore(baseDir: String) {
     private val json = Json { ignoreUnknownKeys = true }
     private val fs = FileSystem.SYSTEM
     private val file = "$baseDir/schedule_snapshot.json".toPath()
-    private val seriesFile = "$baseDir/series_index.json".toPath()
+    private val filterMetaFile = "$baseDir/tournament_filter_meta.json".toPath()
+    /** 旧版只存系列赛映射的快照，仅读取兼容，不再写入 */
+    private val legacySeriesFile = "$baseDir/series_index.json".toPath()
     private val apiCacheFile = "$baseDir/api_cache.json".toPath()
     private val mutex = Mutex()
     private var apiCache: ApiCacheFile? = null
@@ -80,10 +82,17 @@ class SnapshotStore(baseDir: String) {
 
     suspend fun load(): Snapshot? = mutex.withLock { loadLocked() }
 
-    /** 系列赛映射（低频数据）：成功拉取后写入，供离线与冷启动兜底 */
-    suspend fun saveSeries(seriesMap: Map<String, String>) = mutex.withLock { writeJson(seriesFile, seriesMap) }
+    /** 赛事过滤元数据（系列赛 + 赛区桶）：成功拉取后写入，供离线与冷启动兜底 */
+    suspend fun saveFilterMeta(meta: Map<String, TournamentFilterMeta>) =
+        mutex.withLock { writeJson(filterMetaFile, meta) }
 
-    suspend fun loadSeries(): Map<String, String>? = mutex.withLock { readJson(seriesFile) }
+    /** 读取过滤元数据；旧版只有系列映射时降级为仅系列信息（赛区等首次联网后补全） */
+    suspend fun loadFilterMeta(): Map<String, TournamentFilterMeta>? = mutex.withLock {
+        readJson<Map<String, TournamentFilterMeta>>(filterMetaFile)
+            ?: readJson<Map<String, String>>(legacySeriesFile)?.mapValues { (_, seriesId) ->
+                TournamentFilterMeta(seriesId = seriesId)
+            }
+    }
 
     /**
      * 长缓存 JSON 兜底：键值 + 写入时间统一存在一个文件里，供低频接口冷启动直接命中，

@@ -119,7 +119,7 @@ class MatchRepository(
     private val fightCache = TtlCache<String, FightHistoryData>(DETAIL_TTL)
     private val mapForesightCache = TtlCache<String, List<MapRecord>>(DETAIL_TTL)
     private val gameMapCache = TtlCache<String, Set<String>>(DAY)
-    private val seriesCache = TtlCache<Unit, Map<String, String>>(DAY)
+    private val filterMetaCache = TtlCache<Unit, Map<String, TournamentFilterMeta>>(DAY)
 
     private val cacheJson = Json {
         ignoreUnknownKeys = true
@@ -271,19 +271,19 @@ class MatchRepository(
         }
 
     /**
-     * tournament_id → 系列赛 id 映射（主系列优先、缺失时用子系列，与赛事卡展示名前缀规则一致），
-     * 供赛程的系列赛过滤使用：低频数据按天缓存；内存与网络都不可用时回退磁盘快照，仍无快照才抛出。
+     * tournament_id → 过滤元数据（系列赛 + 赛区桶，主系列优先、缺失时用子系列），
+     * 供赛程多维过滤使用：低频数据按天缓存；内存与网络都不可用时回退磁盘快照，仍无快照才抛出。
      */
-    suspend fun tournamentSeriesMap(force: Boolean = false): Map<String, String> =
+    suspend fun tournamentFilterMeta(force: Boolean = false): Map<String, TournamentFilterMeta> =
         withContext(Dispatchers.Default) {
             try {
-                seriesCache.get(Unit, force) {
-                    buildSeriesMap(tournamentList(force)).also { store.saveSeries(it) }
+                filterMetaCache.get(Unit, force) {
+                    buildTournamentFilterMeta(tournamentList(force)).also { store.saveFilterMeta(it) }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                store.loadSeries() ?: throw e
+                store.loadFilterMeta() ?: throw e
             }
         }
 
@@ -354,8 +354,8 @@ class MatchRepository(
             }
         }
 
-    /** 仅读磁盘快照的映射（不发网络）：小组件等后台场景优先用，避免为算过滤而联网 */
-    suspend fun cachedSeriesMap(): Map<String, String>? = store.loadSeries()
+    /** 仅读磁盘快照的过滤元数据（不发网络）：小组件等后台场景优先用，避免为算过滤而联网 */
+    suspend fun cachedFilterMeta(): Map<String, TournamentFilterMeta>? = store.loadFilterMeta()
 
     /** 赛事阶段与分组，单赛事缓存 [WINDOW_TTL]。 */
     suspend fun tournamentStages(tournamentId: String, force: Boolean = false): List<TournamentStage> =
@@ -583,14 +583,17 @@ class MatchRepository(
     }
 }
 
-/** tournament_id → 系列赛 id 映射（series_info 优先、second_series_info 兜底）；
- * 无系列与空 id 的赛事不进映射，对应的比赛在系列过滤中始终显示。 */
-internal fun buildSeriesMap(items: List<TournamentItem>): Map<String, String> {
-    val map = HashMap<String, String>()
+/**
+ * 赛事列表 → 过滤元数据（系列赛归主系列优先、缺省用子系列；赛区转大区桶）；
+ * 两者都无法归类的赛事不进映射，对应的比赛在过滤中始终显示。
+ */
+internal fun buildTournamentFilterMeta(items: List<TournamentItem>): Map<String, TournamentFilterMeta> {
+    val map = HashMap<String, TournamentFilterMeta>()
     for (item in items) {
-        val info = item.series ?: item.secondSeries ?: continue
-        if (info.id.isBlank()) continue
-        map[item.id] = info.id
+        val seriesId = (item.series ?: item.secondSeries)?.id?.takeIf { it.isNotBlank() }
+        val zone = tournamentZoneBucket(item.zoneName)
+        if (seriesId == null && zone == null) continue
+        map[item.id] = TournamentFilterMeta(seriesId = seriesId, zone = zone)
     }
     return map
 }

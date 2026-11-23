@@ -53,9 +53,11 @@ import com.rzh.valo.ValoApplication
 import com.rzh.valo.data.HaojiaoApi
 import com.rzh.valo.data.MatchItem
 import com.rzh.valo.data.MatchStatus
+import com.rzh.valo.data.ScheduleFilterSettings
 import com.rzh.valo.data.ThemeMode
+import com.rzh.valo.data.TournamentFilterMeta
 import com.rzh.valo.data.formatWidgetTime
-import com.rzh.valo.data.filterBySeries
+import com.rzh.valo.data.filterBySchedule
 import com.rzh.valo.data.nowMillis
 import java.util.Locale
 import coil.imageLoader
@@ -110,16 +112,16 @@ object ScheduleWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val container = (context.applicationContext as ValoApplication).container
         val data = withContext(Dispatchers.IO) {
-            val hiddenSeries = container.settingsStore.scheduleHiddenSeries.first()
+            val filterSettings = container.settingsStore.scheduleFilterSettings.first()
             WidgetData(
                 items = container.repository.loadSnapshot()?.items.orEmpty(),
-                hiddenSeries = hiddenSeries,
+                filterSettings = filterSettings,
                 // 后台刷新优先读磁盘快照（不发网络）；无快照时才按 TTL 拉取
-                seriesMap = if (hiddenSeries.isEmpty()) {
+                filterMeta = if (filterSettings.hiddenSeries.isEmpty() && filterSettings.zones.isEmpty()) {
                     emptyMap()
                 } else {
                     runCatching {
-                        container.repository.cachedSeriesMap() ?: container.repository.tournamentSeriesMap()
+                        container.repository.cachedFilterMeta() ?: container.repository.tournamentFilterMeta()
                     }.getOrDefault(emptyMap())
                 },
                 themeMode = container.settingsStore.themeMode.first(),
@@ -134,7 +136,7 @@ object ScheduleWidget : GlanceAppWidget() {
         val palette = WidgetPalette(if (darkTheme) WidgetDarkColors else WidgetLightColors)
         // 队标并发加载，Coil 磁盘缓存命中时不发网络
         val rows = coroutineScope {
-            widgetRows(data.items, data.seriesMap, data.hiddenSeries).map { row ->
+            widgetRows(data.items, data.filterMeta, data.filterSettings).map { row ->
                 async {
                     row.copy(
                         mainLogo = loadLogo(context, row.mainLogoPath),
@@ -153,8 +155,8 @@ object ScheduleWidget : GlanceAppWidget() {
 
     private data class WidgetData(
         val items: List<MatchItem>,
-        val hiddenSeries: Set<String>,
-        val seriesMap: Map<String, String>,
+        val filterSettings: ScheduleFilterSettings,
+        val filterMeta: Map<String, TournamentFilterMeta>,
         val themeMode: ThemeMode,
     )
 
@@ -301,19 +303,19 @@ object ScheduleWidget : GlanceAppWidget() {
 
     private fun widgetRows(
         items: List<MatchItem>,
-        seriesMap: Map<String, String>,
-        hiddenSeries: Set<String>,
+        filterMeta: Map<String, TournamentFilterMeta>,
+        filterSettings: ScheduleFilterSettings,
     ): List<RowModel> {
         val now = nowMillis()
-        val seriesFiltered = items.filterBySeries(seriesMap, hiddenSeries)
+        val filtered = items.filterBySchedule(filterMeta, filterSettings)
         // 按状态过滤：进行中/未开赛都保留（开赛时间已过但状态未更新也继续展示），
         // 直到真正结束后才移出；全部结束时回退展示最近的完赛比赛。
-        val active = seriesFiltered
+        val active = filtered
             .filter { it.status != MatchStatus.FINISHED }
             .sortedBy { it.startTime }
             .take(4)
         val selected = active.ifEmpty {
-            seriesFiltered.filter { it.status == MatchStatus.FINISHED }.sortedByDescending { it.startTime }.take(4)
+            filtered.filter { it.status == MatchStatus.FINISHED }.sortedByDescending { it.startTime }.take(4)
         }
         return selected.map { item ->
             val mainParticipant = item.versus?.mainCamp?.firstOrNull()

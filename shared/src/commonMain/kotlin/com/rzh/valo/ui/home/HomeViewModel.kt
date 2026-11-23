@@ -5,8 +5,10 @@ import androidx.lifecycle.viewModelScope
 import com.rzh.valo.data.MatchItem
 import com.rzh.valo.data.MatchRepository
 import com.rzh.valo.data.MatchStatus
+import com.rzh.valo.data.ScheduleFilterSettings
 import com.rzh.valo.data.SettingsStore
-import com.rzh.valo.data.filterBySeries
+import com.rzh.valo.data.TournamentFilterMeta
+import com.rzh.valo.data.filterBySchedule
 import com.rzh.valo.data.nowMillis
 import com.rzh.valo.data.plusDays
 import com.rzh.valo.data.startOfDayMillis
@@ -43,30 +45,30 @@ class HomeViewModel(
     private val _state = MutableStateFlow(HomeUiState())
     val state = _state.asStateFlow()
     private var items: List<MatchItem> = emptyList()
-    private var hiddenSeries: Set<String> = emptySet()
-    private var seriesMap: Map<String, String> = emptyMap()
+    private var filterSettings = ScheduleFilterSettings()
+    private var filterMeta: Map<String, TournamentFilterMeta> = emptyMap()
     /** 上次发起联网加载的时间，作为回前台是否再验证的依据 */
     private var lastRequestedAt = 0L
-    /** 屏蔽设置与系列映射就绪前不渲染，避免冷启动先闪出未过滤的赛程 */
+    /** 过滤设置与赛事元数据就绪前不渲染，避免冷启动先闪出未过滤的赛程 */
     private var filterReady = false
 
     init {
         viewModelScope.launch {
-            settingsStore.scheduleHiddenSeries.collectLatest { hidden ->
-                hiddenSeries = hidden
+            settingsStore.scheduleFilterSettings.collectLatest { settings ->
+                filterSettings = settings
                 if (filterReady) recompute() else prepareFilter()
             }
         }
     }
 
     private suspend fun prepareFilter() {
-        val cachedMap = runCatching { repository.cachedSeriesMap() }.getOrNull()
-        if (cachedMap == null) {
-            // 首次安装没有映射快照：等联网结果（失败则为空映射，过滤自动降级）
-            seriesMap = runCatching { repository.tournamentSeriesMap() }.getOrDefault(emptyMap())
+        val cachedMeta = runCatching { repository.cachedFilterMeta() }.getOrNull()
+        if (cachedMeta == null) {
+            // 首次安装没有元数据快照：等联网结果（失败则为空映射，过滤自动降级）
+            filterMeta = runCatching { repository.tournamentFilterMeta() }.getOrDefault(emptyMap())
         } else {
-            seriesMap = cachedMap
-            fetchSeriesMap()
+            filterMeta = cachedMeta
+            fetchFilterMeta()
         }
         filterReady = true
         loadCached()
@@ -109,7 +111,7 @@ class HomeViewModel(
     /** 联网拉取；[force] 为 true 表示用户手动下拉（绕过接口层缓存并显示下拉指示器） */
     private fun loadInternal(force: Boolean) {
         lastRequestedAt = nowMillis()
-        fetchSeriesMap()
+        fetchFilterMeta()
         viewModelScope.launch {
             _state.update { it.copy(loading = !it.hasMatches, refreshing = force, error = null) }
             try {
@@ -129,16 +131,16 @@ class HomeViewModel(
         }
     }
 
-    /** 系列赛屏蔽映射（tournament_id → 系列赛），失败时为空映射、过滤自动失效 */
-    private fun fetchSeriesMap() {
+    /** 赛事过滤元数据（tournament_id → 系列/赛区），失败时为空映射、对应维度自动放行 */
+    private fun fetchFilterMeta() {
         viewModelScope.launch {
-            seriesMap = runCatching { repository.tournamentSeriesMap() }.getOrDefault(emptyMap())
+            filterMeta = runCatching { repository.tournamentFilterMeta() }.getOrDefault(emptyMap())
             recompute()
         }
     }
 
     private fun recompute(date: LocalDate = _state.value.date) {
-        val filtered = items.filterBySeries(seriesMap, hiddenSeries)
+        val filtered = items.filterBySchedule(filterMeta, filterSettings)
         _state.update {
             it.copy(
                 date = date,

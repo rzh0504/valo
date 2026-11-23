@@ -249,7 +249,11 @@ private fun MainTabs(
             val extraBottom = if (floating) barHeight else 0.dp
             when (page) {
                 0 -> HomeScreen(onOpenMatch = onOpenMatch, extraBottomPadding = extraBottom)
-                1 -> ScheduleScreen(onOpenMatch = onOpenMatch, extraBottomPadding = extraBottom)
+                1 -> ScheduleScreen(
+                    onOpenMatch = onOpenMatch,
+                    onOpenScheduleFilter = onOpenScheduleFilter,
+                    extraBottomPadding = extraBottom,
+                )
                 2 -> TournamentListScreen(onOpenTournament = onOpenTournament, extraBottomPadding = extraBottom)                else -> SettingsScreen(
                     onOpenScheduleFilter = onOpenScheduleFilter,
                     onOpenAbout = onOpenAbout,

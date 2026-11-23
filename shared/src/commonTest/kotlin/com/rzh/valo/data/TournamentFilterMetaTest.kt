@@ -1,38 +1,62 @@
 package com.rzh.valo.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class SeriesMapTest {
+class TournamentFilterMetaTest {
 
-    private fun tournament(id: String, primary: TournamentSeriesInfo?, second: TournamentSeriesInfo? = null) =
-        TournamentItem(id = id, series = primary, secondSeries = second)
+    private fun tournament(
+        id: String,
+        primary: TournamentSeriesInfo? = null,
+        second: TournamentSeriesInfo? = null,
+        zoneName: String? = null,
+    ) = TournamentItem(id = id, series = primary, secondSeries = second, zoneName = zoneName)
 
-    private fun series(id: String, name: String) = TournamentSeriesInfo(id = id, name = name)
+    private fun series(id: String) = TournamentSeriesInfo(id = id)
 
     @Test
     fun `主系列优先 缺失时用子系列`() {
-        val map = buildSeriesMap(
+        val map = buildTournamentFilterMeta(
             listOf(
-                tournament("t1", series("s-vct", "冠军巡回赛")),
-                tournament("t2", null, series("s-gc", "改变者赛")),
+                tournament("t1", series("s-vct")),
+                tournament("t2", second = series("s-gc")),
             )
         )
-        assertEquals("s-vct", map["t1"])
-        assertEquals("s-gc", map["t2"])
-        assertEquals(2, map.size)
+        assertEquals("s-vct", map["t1"]?.seriesId)
+        assertEquals("s-gc", map["t2"]?.seriesId)
     }
 
     @Test
-    fun `无系列与空 id 的赛事不进映射`() {
-        val map = buildSeriesMap(
+    fun `赛区转大区桶`() {
+        val map = buildTournamentFilterMeta(
             listOf(
-                tournament("t1", null),
-                tournament("t2", series("", "空 id")),
+                tournament("t1", zoneName = "中国 赛区"),
+                tournament("t2", zoneName = "EMEA赛区"),
+                tournament("t3", zoneName = "全球（Global）"),
+                tournament("t4", zoneName = "未知赛区"),
             )
         )
-        assertEquals(emptyMap<String, String>(), map)
+        assertEquals(TournamentZones.CHINA, map["t1"]?.zone)
+        assertEquals(TournamentZones.EMEA, map["t2"]?.zone)
+        assertEquals(TournamentZones.GLOBAL, map["t3"]?.zone)
+        assertNull(map["t4"])
+    }
+
+    @Test
+    fun `空 id 的系列不参与映射 赛区仍保留`() {
+        val map = buildTournamentFilterMeta(
+            listOf(tournament("t1", series(""), zoneName = "太平洋 赛区"))
+        )
+        assertNull(map["t1"]?.seriesId)
+        assertEquals(TournamentZones.PACIFIC, map["t1"]?.zone)
+    }
+
+    @Test
+    fun `系列与赛区都无法归类的赛事不进映射`() {
+        val map = buildTournamentFilterMeta(listOf(tournament("t1")))
+        assertEquals(emptyMap<String, TournamentFilterMeta>(), map)
     }
 
     @Test

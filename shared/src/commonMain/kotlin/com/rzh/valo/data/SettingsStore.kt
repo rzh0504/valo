@@ -37,15 +37,34 @@ enum class NavBarStyle(val id: Int, val label: String) {
     }
 }
 
+/** 赛程过滤设置：系列为屏蔽集（目录外放行），赛区/级别为白名单（空集表示不限制） */
+data class ScheduleFilterSettings(
+    val hiddenSeries: Set<String> = emptySet(),
+    val zones: Set<String> = emptySet(),
+    val levels: Set<String> = emptySet(),
+) {
+    val isActive: Boolean get() = hiddenSeries.isNotEmpty() || zones.isNotEmpty() || levels.isNotEmpty()
+
+    /** 是否偏离默认设置（默认 = 仅内置热门系列可见、赛区/级别不限制），用于入口高亮与空态提示 */
+    val isCustomized: Boolean
+        get() = zones.isNotEmpty() || levels.isNotEmpty() || hiddenSeries != DEFAULT_HIDDEN_SERIES
+}
+
 /**
- * 按屏蔽的系列赛过滤；[seriesMap] 为 tournament_id → 系列赛 id 映射，
- * 映射不到（赛事未收录或无系列归属）的比赛始终保留。
+ * 赛程过滤（维度交集）：每个启用维度都需命中，维度内多选取并集；
+ * 无法归类（无系列归属 / 无赛区 / 无级别）的比赛一律放行。
  */
-fun List<MatchItem>.filterBySeries(seriesMap: Map<String, String>, hidden: Set<String>): List<MatchItem> {
-    if (hidden.isEmpty()) return this
+fun List<MatchItem>.filterBySchedule(
+    meta: Map<String, TournamentFilterMeta>,
+    settings: ScheduleFilterSettings,
+): List<MatchItem> {
+    if (!settings.isActive) return this
     return filter { match ->
-        val seriesId = match.tournament?.id?.let(seriesMap::get)
-        seriesId == null || seriesId !in hidden
+        val info = match.tournament?.id?.let(meta::get)
+        val seriesOk = info?.seriesId == null || info.seriesId !in settings.hiddenSeries
+        val zoneOk = settings.zones.isEmpty() || info?.zone == null || info.zone in settings.zones
+        val levelOk = settings.levels.isEmpty() || match.level == null || match.level in settings.levels
+        seriesOk && zoneOk && levelOk
     }
 }
 
@@ -76,6 +95,8 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     private val themeKey = intPreferencesKey("theme_mode")
     private val hiddenSeriesKey = stringSetPreferencesKey("schedule_hidden_series")
     private val hiddenSeriesRevisionKey = intPreferencesKey("schedule_hidden_series_revision")
+    private val scheduleZonesKey = stringSetPreferencesKey("schedule_zones")
+    private val scheduleLevelsKey = stringSetPreferencesKey("schedule_levels")
     private val navBarStyleKey = intPreferencesKey("nav_bar_style")
     private val tournamentSaveFiltersKey = booleanPreferencesKey("tournament_save_filters")
     private val tournamentZoneKey = stringPreferencesKey("tournament_zone")
@@ -91,17 +112,21 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         NavBarStyle.from(it[navBarStyleKey] ?: NavBarStyle.DEFAULT.id)
     }
 
-    /** 赛程中屏蔽的系列赛 id；未写入时默认屏蔽目录中的非热门系列，目录外系列始终显示。 */
-    val scheduleHiddenSeries: Flow<Set<String>> = dataStore.data
+    /** 赛程过滤设置；读取异常时回退默认值而不是让界面一直等待 */
+    val scheduleFilterSettings: Flow<ScheduleFilterSettings> = dataStore.data
         // 赛程渲染以本流就绪为前提，读取异常时回退默认值而不是让界面一直等待
         .catch { e ->
             if (e is CancellationException) throw e
             emit(emptyPreferences())
         }
         .map {
-            effectiveHiddenSeries(
-                it[hiddenSeriesKey],
-                it[hiddenSeriesRevisionKey] ?: 0,
+            ScheduleFilterSettings(
+                hiddenSeries = effectiveHiddenSeries(
+                    it[hiddenSeriesKey],
+                    it[hiddenSeriesRevisionKey] ?: 0,
+                ),
+                zones = it[scheduleZonesKey].orEmpty(),
+                levels = it[scheduleLevelsKey].orEmpty(),
             )
         }
 
@@ -151,6 +176,16 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
             it[hiddenSeriesKey] = series
             it[hiddenSeriesRevisionKey] = CURRENT_SERIES_REVISION
         }
+    }
+
+    /** 原子增删赛区筛选值（空集表示不限制） */
+    suspend fun updateScheduleZones(transform: (Set<String>) -> Set<String>) {
+        dataStore.edit { it[scheduleZonesKey] = transform(it[scheduleZonesKey].orEmpty()) }
+    }
+
+    /** 原子增删赛事等级筛选值（空集表示不限制） */
+    suspend fun updateScheduleLevels(transform: (Set<String>) -> Set<String>) {
+        dataStore.edit { it[scheduleLevelsKey] = transform(it[scheduleLevelsKey].orEmpty()) }
     }
 
     companion object {

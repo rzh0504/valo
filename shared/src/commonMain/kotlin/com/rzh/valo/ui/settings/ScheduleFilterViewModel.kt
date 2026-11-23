@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rzh.valo.data.AppContainer
 import com.rzh.valo.data.DEFAULT_HIDDEN_SERIES
+import com.rzh.valo.data.ScheduleFilterSettings
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -15,15 +16,37 @@ class ScheduleFilterViewModel(
     private val onWidgetDataChanged: (suspend () -> Unit)? = null,
 ) : ViewModel() {
 
-    /** 赛程中屏蔽的系列赛 id（目录写死，默认屏蔽非热门系列） */
-    val hiddenSeries: StateFlow<Set<String>> =
-        container.settingsStore.scheduleHiddenSeries.stateIn(viewModelScope, SharingStarted.Eagerly, DEFAULT_HIDDEN_SERIES)
+    /** 赛程过滤设置（系列屏蔽集 + 赛区/级别白名单） */
+    val settings: StateFlow<ScheduleFilterSettings> =
+        container.settingsStore.scheduleFilterSettings.stateIn(
+            viewModelScope,
+            SharingStarted.Eagerly,
+            ScheduleFilterSettings(hiddenSeries = DEFAULT_HIDDEN_SERIES),
+        )
 
     /** [shown] 为 true 表示显示该系列，否则记录屏蔽 */
     fun setSeriesShown(id: String, shown: Boolean) {
         viewModelScope.launch {
             container.settingsStore.setSeriesHidden(id, !shown)
-            onWidgetDataChanged?.invoke()
+            refreshWidget()
         }
+    }
+
+    fun setZoneSelected(zone: String, selected: Boolean) {
+        viewModelScope.launch {
+            container.settingsStore.updateScheduleZones { if (selected) it + zone else it - zone }
+            refreshWidget()
+        }
+    }
+
+    fun setLevelSelected(level: String, selected: Boolean) {
+        viewModelScope.launch {
+            container.settingsStore.updateScheduleLevels { if (selected) it + level else it - level }
+            refreshWidget()
+        }
+    }
+
+    private suspend fun refreshWidget() {
+        onWidgetDataChanged?.invoke()
     }
 }

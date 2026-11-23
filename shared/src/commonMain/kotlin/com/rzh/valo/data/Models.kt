@@ -415,6 +415,13 @@ data class TournamentItem(
         }
 }
 
+/** 赛事过滤元数据：系列赛归属与赛区大区桶，供赛程多维过滤（两者均可能无法归类） */
+@Serializable
+data class TournamentFilterMeta(
+    @SerialName("series_id") val seriesId: String? = null,
+    val zone: String? = null,
+)
+
 /** 赛事所属系列（冠军巡回赛 / 挑战者联赛等；second_series 为子系列） */
 @Serializable
 data class TournamentSeriesInfo(
@@ -444,6 +451,18 @@ object TournamentZones {
     const val EMEA = "emea"
     const val AMERICAS = "americas"
 }
+
+/** 赛区筛选选项（顺序即展示顺序） */
+val TOURNAMENT_ZONE_OPTIONS: List<Pair<String, String>> = listOf(
+    TournamentZones.GLOBAL to "全球",
+    TournamentZones.CHINA to "中国",
+    TournamentZones.PACIFIC to "太平洋",
+    TournamentZones.EMEA to "EMEA",
+    TournamentZones.AMERICAS to "美洲",
+)
+
+/** 赛事等级选项（与接口 level 字段一致，S 最高） */
+val TOURNAMENT_LEVELS: List<String> = listOf("S", "A", "B", "C")
 
 /**
  * zone_name → 大区桶。2026-10-11 实测校准：zone/list 官方树里「中国港台」属 Pacific、

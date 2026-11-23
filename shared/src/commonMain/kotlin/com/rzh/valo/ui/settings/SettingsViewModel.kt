@@ -3,7 +3,9 @@ package com.rzh.valo.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rzh.valo.data.AppContainer
+import com.rzh.valo.data.DEFAULT_HIDDEN_SERIES
 import com.rzh.valo.data.NavBarStyle
+import com.rzh.valo.data.ScheduleFilterSettings
 import com.rzh.valo.data.SettingsStore
 import com.rzh.valo.data.ThemeMode
 import com.rzh.valo.data.UpdateChecker
@@ -38,9 +40,13 @@ class SettingsViewModel(
     val themeMode: StateFlow<ThemeMode> =
         container.settingsStore.themeMode.stateIn(viewModelScope, SharingStarted.Eagerly, ThemeMode.SYSTEM)
 
-    /** 赛程中屏蔽的系列赛 id（仅用于设置页摘要展示） */
-    val hiddenSeries: StateFlow<Set<String>> =
-        container.settingsStore.scheduleHiddenSeries.stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+    /** 赛程过滤设置（仅用于设置页摘要展示） */
+    val filterSettings: StateFlow<ScheduleFilterSettings> =
+        container.settingsStore.scheduleFilterSettings.stateIn(
+            viewModelScope,
+            SharingStarted.Eagerly,
+            ScheduleFilterSettings(hiddenSeries = DEFAULT_HIDDEN_SERIES),
+        )
 
     val navigationBarStyle: StateFlow<NavBarStyle> =
         container.settingsStore.navigationBarStyle.stateIn(viewModelScope, SharingStarted.Eagerly, NavBarStyle.DEFAULT)

@@ -15,6 +15,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.rzh.valo.data.NavBarStyle
 import com.rzh.valo.data.SERIES_CATALOG
+import com.rzh.valo.data.ScheduleFilterSettings
+import com.rzh.valo.data.TOURNAMENT_LEVELS
+import com.rzh.valo.data.TOURNAMENT_ZONE_OPTIONS
 import com.rzh.valo.data.ThemeMode
 import com.rzh.valo.ui.LocalAppContainer
 import com.rzh.valo.ui.LocalVersionName
@@ -34,9 +37,19 @@ private val THEME_LABELS = ThemeMode.entries.map { it.label }
 /** 导航栏样式下拉选项（顺序与 NavBarStyle.entries 一致） */
 private val NAV_BAR_LABELS = NavBarStyle.entries.map { it.label }
 
-/** 设置页入口的摘要：目录中已勾选（显示）的系列数 */
-private fun seriesSummary(hiddenSeries: Set<String>): String =
-    "已选择 ${SERIES_CATALOG.count { it.id !in hiddenSeries }} 个系列"
+/** 设置页入口的摘要：已勾选（显示）的系列数 + 生效中的赛区/级别 */
+private fun filterSummary(settings: ScheduleFilterSettings): String {
+    val selectedSeries = SERIES_CATALOG.count { it.id !in settings.hiddenSeries }
+    val zones = TOURNAMENT_ZONE_OPTIONS
+        .filter { it.first in settings.zones }
+        .joinToString("/") { it.second }
+    val levels = TOURNAMENT_LEVELS.filter { it in settings.levels }.joinToString("/")
+    return buildString {
+        append("已选择 $selectedSeries 个系列")
+        if (zones.isNotEmpty()) append(" · $zones")
+        if (levels.isNotEmpty()) append(" · ${levels}级")
+    }
+}
 
 /** 检查更新条目的摘要文案 */
 private fun updateSummary(state: UpdateCheck): String? = when (state) {
@@ -63,7 +76,7 @@ fun SettingsScreen(
     }
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val navigationBarStyle by viewModel.navigationBarStyle.collectAsStateWithLifecycle()
-    val hiddenSeries by viewModel.hiddenSeries.collectAsStateWithLifecycle()
+    val filterSettings by viewModel.filterSettings.collectAsStateWithLifecycle()
     val updateCheck by viewModel.updateCheck.collectAsStateWithLifecycle()
     val scrollBehavior = MiuixScrollBehavior()
 
@@ -108,7 +121,7 @@ fun SettingsScreen(
                 Card(modifier = Modifier.padding(horizontal = 12.dp)) {
                     ArrowPreference(
                         title = "管理过滤项",
-                        summary = seriesSummary(hiddenSeries),
+                        summary = filterSummary(filterSettings),
                         onClick = onOpenScheduleFilter,
                     )
                 }

@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -68,6 +69,7 @@ import top.yukonga.miuix.kmp.utils.overScrollVertical
 @Composable
 fun ScheduleScreen(
     onOpenMatch: (String) -> Unit,
+    onOpenScheduleFilter: () -> Unit,
     // 悬浮底栏高度：让列表末项能滚出栏顶（默认样式为 0，由外层 pager 垫高）
     extraBottomPadding: Dp = 0.dp,
 ) {
@@ -104,6 +106,17 @@ fun ScheduleScreen(
                 title = "赛程",
                 scrollBehavior = scrollBehavior,
                 actions = {
+                    IconButton(onClick = onOpenScheduleFilter) {
+                        Icon(
+                            Icons.Rounded.FilterList,
+                            contentDescription = "赛程过滤",
+                            tint = if (state.filterActive) {
+                                MiuixTheme.colorScheme.primary
+                            } else {
+                                MiuixTheme.colorScheme.onSurfaceVariantSummary
+                            },
+                        )
+                    }
                     IconButton(onClick = { showDatePicker = true }) {
                         Icon(
                             Icons.Rounded.Event,
@@ -136,7 +149,7 @@ fun ScheduleScreen(
                     modifier = Modifier.fillMaxSize(),
                     topAppBarScrollBehavior = scrollBehavior,
                 ) {
-                    ScheduleList(state, listState, onOpenMatch, extraBottomPadding)
+                    ScheduleList(state, listState, onOpenMatch, onOpenScheduleFilter, extraBottomPadding)
                 }
             }
             TodayFab(
@@ -176,6 +189,7 @@ private fun ScheduleList(
     state: ScheduleUiState,
     listState: LazyListState,
     onOpenMatch: (String) -> Unit,
+    onOpenScheduleFilter: () -> Unit,
     extraBottomPadding: Dp,
 ) {
     LazyColumn(
@@ -189,11 +203,16 @@ private fun ScheduleList(
         if (state.days.isEmpty()) {
             item(key = "empty") {
                 Box(Modifier.fillMaxWidth().padding(vertical = 64.dp), contentAlignment = Alignment.Center) {
-                    Text(
-                        "该时间段内暂无比赛",
-                        style = MiuixTheme.textStyles.body2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            if (state.filterActive) "当前过滤条件下暂无比赛" else "该时间段内暂无比赛",
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                        if (state.filterActive) {
+                            TextButton(text = "调整过滤", onClick = onOpenScheduleFilter)
+                        }
+                    }
                 }
             }
         }
