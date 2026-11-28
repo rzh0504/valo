@@ -176,8 +176,8 @@ private fun FilterSheet(
                         viewModel.selectZone(TournamentZones.ALL)
                     }
                 }
-                items(TOURNAMENT_ZONE_OPTIONS, key = { it.second }) { (value, label) ->
-                    FilterChip(label, state.zone == value) { viewModel.selectZone(value) }
+                items(TOURNAMENT_ZONE_OPTIONS, key = { it.label }) { option ->
+                    FilterChip(option.label, state.zone == option.zone) { viewModel.selectZone(option.zone) }
                 }
             }
             FilterSection("等级") {

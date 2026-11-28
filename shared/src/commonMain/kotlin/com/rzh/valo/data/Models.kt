@@ -452,13 +452,15 @@ object TournamentZones {
     const val AMERICAS = "americas"
 }
 
-/** 赛区筛选选项（顺序即展示顺序） */
-val TOURNAMENT_ZONE_OPTIONS: List<Pair<String, String>> = listOf(
-    TournamentZones.GLOBAL to "全球",
-    TournamentZones.CHINA to "中国",
-    TournamentZones.PACIFIC to "太平洋",
-    TournamentZones.EMEA to "EMEA",
-    TournamentZones.AMERICAS to "美洲",
+/** 赛区筛选选项（顺序即展示顺序；icon 为号角 CDN 徽标路径，取自战队库各赛区 Rank 面板，全球用 VCT 巡回赛标） */
+data class ZoneOption(val zone: String, val label: String, val icon: String?)
+
+val TOURNAMENT_ZONE_OPTIONS: List<ZoneOption> = listOf(
+    ZoneOption(TournamentZones.GLOBAL, "全球", "/cms/20240912/1726130881087.png"),
+    ZoneOption(TournamentZones.CHINA, "中国", "/cms/20250812/1754980059186.png"),
+    ZoneOption(TournamentZones.PACIFIC, "太平洋", "/cms/20250812/1754980185964.png"),
+    ZoneOption(TournamentZones.EMEA, "EMEA", "/cms/20250812/1754980254408.png"),
+    ZoneOption(TournamentZones.AMERICAS, "美洲", "/cms/20250812/1754980221789.png"),
 )
 
 /** 赛事等级选项（与接口 level 字段一致，S 最高） */

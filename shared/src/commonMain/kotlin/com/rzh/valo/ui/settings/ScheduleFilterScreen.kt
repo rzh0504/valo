@@ -128,17 +128,18 @@ fun ScheduleFilterScreen(onBack: () -> Unit) {
                 when (selectedTab) {
                     0 -> item(key = "zones") {
                         Card(modifier = Modifier.padding(horizontal = 12.dp)) {
-                            TOURNAMENT_ZONE_OPTIONS.forEach { (zone, label) ->
+                            TOURNAMENT_ZONE_OPTIONS.forEach { option ->
                                 CheckboxPreference(
-                                    title = label,
-                                    checked = zone in settings.zones,
-                                    onCheckedChange = { viewModel.setZoneSelected(zone, it) },
+                                    title = option.label,
+                                    startAction = { TeamLogo(option.icon, size = 36) },
+                                    checked = option.zone in settings.zones,
+                                    onCheckedChange = { viewModel.setZoneSelected(option.zone, it) },
                                     checkboxLocation = CheckboxLocation.End,
                                 )
                             }
                         }
                         Text(
-                            "可多选，不勾选表示全部赛区；无法归类的比赛始终显示",
+                            "勾选要显示的赛区，可多选；都不勾选表示全部赛区，无法归类的比赛始终显示",
                             style = MiuixTheme.textStyles.footnote2,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -157,7 +158,7 @@ fun ScheduleFilterScreen(onBack: () -> Unit) {
                             }
                         }
                         Text(
-                            "可多选，不勾选表示不限级别；无法归类的比赛始终显示",
+                            "勾选要显示的级别，可多选；都不勾选表示不限级别，无级别的比赛始终显示",
                             style = MiuixTheme.textStyles.footnote2,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),

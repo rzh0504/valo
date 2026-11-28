@@ -41,8 +41,8 @@ private val NAV_BAR_LABELS = NavBarStyle.entries.map { it.label }
 private fun filterSummary(settings: ScheduleFilterSettings): String {
     val selectedSeries = SERIES_CATALOG.count { it.id !in settings.hiddenSeries }
     val zones = TOURNAMENT_ZONE_OPTIONS
-        .filter { it.first in settings.zones }
-        .joinToString("/") { it.second }
+        .filter { it.zone in settings.zones }
+        .joinToString("/") { it.label }
     val levels = TOURNAMENT_LEVELS.filter { it in settings.levels }.joinToString("/")
     return buildString {
         append("已选择 $selectedSeries 个系列")
