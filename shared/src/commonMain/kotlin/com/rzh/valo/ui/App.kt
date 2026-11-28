@@ -254,7 +254,8 @@ private fun MainTabs(
                     onOpenScheduleFilter = onOpenScheduleFilter,
                     extraBottomPadding = extraBottom,
                 )
-                2 -> TournamentListScreen(onOpenTournament = onOpenTournament, extraBottomPadding = extraBottom)                else -> SettingsScreen(
+                2 -> TournamentListScreen(onOpenTournament = onOpenTournament, extraBottomPadding = extraBottom)
+                else -> SettingsScreen(
                     onOpenScheduleFilter = onOpenScheduleFilter,
                     onOpenAbout = onOpenAbout,
                     extraBottomPadding = extraBottom,

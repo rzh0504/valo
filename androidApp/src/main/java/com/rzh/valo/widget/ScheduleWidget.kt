@@ -116,7 +116,8 @@ object ScheduleWidget : GlanceAppWidget() {
             WidgetData(
                 items = container.repository.loadSnapshot()?.items.orEmpty(),
                 filterSettings = filterSettings,
-                // 后台刷新优先读磁盘快照（不发网络）；无快照时才按 TTL 拉取
+                // 后台刷新优先读磁盘快照（不发网络）；无快照时才按 TTL 拉取。
+                // 条件不含 levels 是有意的：级别随 MatchItem 下发，过滤不依赖 meta，无需为此联网
                 filterMeta = if (filterSettings.hiddenSeries.isEmpty() && filterSettings.zones.isEmpty()) {
                     emptyMap()
                 } else {
