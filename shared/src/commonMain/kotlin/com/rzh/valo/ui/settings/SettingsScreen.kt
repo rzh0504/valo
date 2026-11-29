@@ -131,7 +131,7 @@ fun SettingsScreen(
                 Card(modifier = Modifier.padding(horizontal = 12.dp)) {
                     ArrowPreference(
                         title = "关于",
-                        summary = versionName.ifBlank { "1.0.12" },
+                        summary = versionName.ifBlank { "1.0.13" },
                         onClick = onOpenAbout,
                     )
                     ArrowPreference(
