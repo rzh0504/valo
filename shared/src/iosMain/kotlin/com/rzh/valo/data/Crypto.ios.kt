@@ -21,9 +21,13 @@ import platform.CoreCrypto.kCCSuccess
 @OptIn(ExperimentalForeignApi::class)
 actual fun sha1(data: ByteArray): ByteArray {
     val digest = UByteArray(20)
-    data.toUByteArray().usePinned { src ->
-        digest.usePinned { dst ->
-            CC_SHA1(src.addressOf(0), data.size.convert(), dst.addressOf(0))
+    digest.usePinned { dst ->
+        if (data.isEmpty()) {
+            CC_SHA1(null, 0u, dst.addressOf(0))
+        } else {
+            data.toUByteArray().usePinned { src ->
+                CC_SHA1(src.addressOf(0), data.size.convert(), dst.addressOf(0))
+            }
         }
     }
     return digest.asByteArray()
@@ -31,6 +35,7 @@ actual fun sha1(data: ByteArray): ByteArray {
 
 @OptIn(ExperimentalForeignApi::class)
 actual fun aesCbcDecrypt(key: ByteArray, data: ByteArray): ByteArray {
+    if (data.isEmpty()) return ByteArray(0)
     val keyPinned = key.toUByteArray()
     val ivPinned = key.copyOfRange(0, 16).toUByteArray()
     val input = data.toUByteArray()
