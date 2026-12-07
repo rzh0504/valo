@@ -5,13 +5,13 @@ import androidx.lifecycle.viewModelScope
 import com.rzh.valo.data.MatchItem
 import com.rzh.valo.data.MatchRepository
 import com.rzh.valo.data.MatchStatus
-import com.rzh.valo.data.Participant
 import com.rzh.valo.data.epochToLocalDate
 import com.rzh.valo.data.formatCnDate
 import com.rzh.valo.data.nowMillis
 import com.rzh.valo.data.plusDays
 import com.rzh.valo.data.startOfDayMillis
 import com.rzh.valo.data.todayCn
+import com.rzh.valo.data.teamSide
 import com.rzh.valo.ui.schedule.ScheduleFilter
 import com.rzh.valo.util.logWarn
 import kotlinx.coroutines.CancellationException
@@ -363,27 +363,14 @@ class TeamScheduleViewModel(
         }
     }
 
-    /** 目标战队在该比赛中的阵营：1 主队 · 2 客队 · 0 不在场（与详情页 teamSide 同一套匹配规则） */
+    /** 目标战队在该比赛中的阵营：1 主队 · 2 客队 · 0 不在场 */
     private fun sideOf(item: MatchItem): Int {
-        val versus = item.versus ?: return 0
-        if (versus.mainCamp?.firstOrNull()?.let(::sameTeam) == true) return 1
-        if (versus.guestCamp?.firstOrNull()?.let(::sameTeam) == true) return 2
-        return 0
-    }
-
-    private fun sameTeam(a: Participant): Boolean {
         val s = _state.value
-        if (a.id != null && a.id == s.teamId) return true
-        if (a.icon != null && s.teamIcon != null && a.icon == s.teamIcon) return true
-        val names = setOfNotNull(a.nameMain, a.nameShort)
-            .filter { it.isNotBlank() }
-            .map { it.lowercase() }
-            .toSet()
-        val targets = setOfNotNull(s.teamName.takeIf { it != "战队赛程" }, s.teamShort)
-            .filter { it.isNotBlank() }
-            .map { it.lowercase() }
-            .toSet()
-        return names.isNotEmpty() && names.intersect(targets).isNotEmpty()
+        return item.versus.teamSide(
+            teamId = s.teamId,
+            icons = listOfNotNull(s.teamIcon),
+            names = listOfNotNull(s.teamName.takeIf { it != "战队赛程" }, s.teamShort),
+        )
     }
 
     /** 赛事 tab 展示名：优先赛事分组名（如"CN联赛 第二赛段"、"全球冠军赛"） */

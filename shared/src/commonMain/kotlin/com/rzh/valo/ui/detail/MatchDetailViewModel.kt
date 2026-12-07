@@ -10,6 +10,7 @@ import com.rzh.valo.data.MatchStatus
 import com.rzh.valo.data.Participant
 import com.rzh.valo.data.RoundData
 import com.rzh.valo.data.VersusInfo
+import com.rzh.valo.data.teamSide
 import com.rzh.valo.util.logWarn
 import com.rzh.valo.util.runCatchingCancellable
 import kotlinx.coroutines.CancellationException
@@ -140,22 +141,4 @@ class MatchDetailViewModel(
  * 队伍在一场对阵中的位置：1 主队 · 2 客队 · 0 不在场。
  * participant_id 为跨场次稳定的战队 ID（与战队库 team_id 一致），队名与队标作兜底。
  */
-internal fun teamSide(versus: VersusInfo?, team: Participant): Int {
-    if (versus == null) return 0
-    fun same(a: Participant): Boolean {
-        if (a.id != null && team.id != null && a.id == team.id) return true
-        if (a.icon != null && team.icon != null && a.icon == team.icon) return true
-        val names = setOfNotNull(a.nameMain, a.nameShort)
-            .filter { it.isNotBlank() }
-            .map { it.lowercase() }
-            .toSet()
-        val targets = setOfNotNull(team.nameMain, team.nameShort)
-            .filter { it.isNotBlank() }
-            .map { it.lowercase() }
-            .toSet()
-        return names.isNotEmpty() && names.intersect(targets).isNotEmpty()
-    }
-    if (versus.mainCamp?.firstOrNull()?.let(::same) == true) return 1
-    if (versus.guestCamp?.firstOrNull()?.let(::same) == true) return 2
-    return 0
-}
+internal fun teamSide(versus: VersusInfo?, team: Participant): Int = versus.teamSide(team)

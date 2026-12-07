@@ -10,6 +10,7 @@ import com.rzh.valo.data.TeamBase
 import com.rzh.valo.data.TeamReward
 import com.rzh.valo.data.TeamRoster
 import com.rzh.valo.data.TeamStats
+import com.rzh.valo.data.teamSide
 import com.rzh.valo.util.logWarn
 import com.rzh.valo.util.runCatchingCancellable
 import kotlinx.coroutines.CancellationException
@@ -169,28 +170,14 @@ class TeamDetailViewModel(
         )
     }
 
-    /** 目标战队在该比赛中的阵营：1 主队 · 2 客队 · 0 不在场（与战队赛程页同一套匹配规则） */
+    /** 目标战队在该比赛中的阵营：1 主队 · 2 客队 · 0 不在场 */
     private fun sideOf(item: MatchItem): Int {
-        val versus = item.versus ?: return 0
-        if (versus.mainCamp?.firstOrNull()?.let(::sameTeam) == true) return 1
-        if (versus.guestCamp?.firstOrNull()?.let(::sameTeam) == true) return 2
-        return 0
-    }
-
-    private fun sameTeam(a: Participant): Boolean {
         val base = _state.value.base
-        if (a.id != null && a.id == teamId) return true
-        if (a.icon != null && listOfNotNull(teamIcon, base?.icon).any { it == a.icon }) return true
-        val names = setOfNotNull(a.nameMain, a.nameShort)
-            .filter { it.isNotBlank() }
-            .map { it.lowercase() }
-            .toSet()
-        val targets = setOfNotNull(
-            teamName.takeIf { it.isNotBlank() },
-            teamShort.takeIf { it.isNotBlank() },
-            base?.displayName?.takeIf { it.isNotBlank() },
-        ).map { it.lowercase() }.toSet()
-        return names.isNotEmpty() && names.intersect(targets).isNotEmpty()
+        return item.versus.teamSide(
+            teamId = teamId,
+            icons = listOfNotNull(teamIcon, base?.icon),
+            names = listOfNotNull(teamName, teamShort, base?.displayName),
+        )
     }
 
     companion object {
