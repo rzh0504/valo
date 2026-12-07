@@ -58,7 +58,12 @@ internal class TtlCache<K : Any, V : Any>(
                 entries.entries
                     .sortedBy { it.value.fetchedAt }
                     .take(entries.size - MAX_ENTRIES)
-                    .forEach { entries.remove(it.key) }
+                    .forEach { (evictedKey, _) ->
+                        entries.remove(evictedKey)
+                        if (locks[evictedKey]?.isLocked == false) {
+                            locks.remove(evictedKey)
+                        }
+                    }
             }
         }
     }

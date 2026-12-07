@@ -83,5 +83,9 @@ class UpdateChecker(private val repo: String = "rzh0504/valo") {
         val tag = obj["tag_name"]?.jsonPrimitive?.content ?: throw ApiException("响应缺少 tag_name")
         return ReleaseInfo(version = tag.removePrefix("v"), url = "https://github.com/$repo/releases/latest")
     }
+
+    fun close() {
+        client.close()
+    }
 }
 

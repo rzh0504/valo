@@ -6,7 +6,6 @@ import com.rzh.valo.data.AppContainer
 import com.rzh.valo.data.DEFAULT_HIDDEN_SERIES
 import com.rzh.valo.data.NavBarStyle
 import com.rzh.valo.data.ScheduleFilterSettings
-import com.rzh.valo.data.SettingsStore
 import com.rzh.valo.data.ThemeMode
 import com.rzh.valo.data.UpdateChecker
 import com.rzh.valo.data.isNewerVersion
@@ -86,5 +85,9 @@ class SettingsViewModel(
                 UpdateCheck.Failed
             }
         }
+    }
+
+    override fun onCleared() {
+        updateChecker.close()
     }
 }
