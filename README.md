@@ -26,7 +26,7 @@ Kotlin Multiplatform（Android + iOS）+ Compose Multiplatform + [miuix](https:/
 
 |                     今天                      |                       赛程                        |                       比赛详情                       |
 | :-------------------------------------------: | :-----------------------------------------------: | :--------------------------------------------------: |
-| <img src="screenshot/home.png" width="270" /> | <img src="screenshot/schedule.png" width="270" /> | <img src="screenshot/matchdetail.png" width="270" /> |
+| <img src="screenshot/home.webp" width="270" /> | <img src="screenshot/schedule.webp" width="270" /> | <img src="screenshot/matchdetail.webp" width="270" /> |
 
 ## 构建
 
