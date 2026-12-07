@@ -1,7 +1,11 @@
 package com.rzh.valo.ui.components
 
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 
-/** 回到前台时回调一次（Android ON_RESUME；iOS 简化为一次性调用，暂无前后台监听） */
+/** 回到前台时触发回调（Android / iOS 均由 lifecycle-runtime-compose 提供 ON_RESUME） */
 @Composable
-expect fun OnResumeEffect(key: Any? = Unit, onResume: () -> Unit)
+fun OnResumeEffect(onResume: () -> Unit) {
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { onResume() }
+}
