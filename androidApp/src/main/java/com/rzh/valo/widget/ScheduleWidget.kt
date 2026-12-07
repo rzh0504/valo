@@ -3,7 +3,6 @@ package com.rzh.valo.widget
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
-import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.DpSize
@@ -61,9 +60,11 @@ import com.rzh.valo.data.filterBySchedule
 import com.rzh.valo.data.nowMillis
 import com.rzh.valo.util.runCatchingCancellable
 import java.util.Locale
-import coil.imageLoader
-import coil.request.ImageRequest
-import coil.request.SuccessResult
+import coil3.SingletonImageLoader
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.toBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -349,8 +350,8 @@ object ScheduleWidget : GlanceAppWidget() {
             .size(96)
             .allowHardware(false)
             .build()
-        val result = context.imageLoader.execute(request)
-        return (result as? SuccessResult)?.drawable?.toBitmap()
+        val result = SingletonImageLoader.get(context).execute(request)
+        return (result as? SuccessResult)?.image?.toBitmap()
     }
 
     val MATCH_ID_KEY = ActionParameters.Key<String>(MainActivity.EXTRA_MATCH_ID)
