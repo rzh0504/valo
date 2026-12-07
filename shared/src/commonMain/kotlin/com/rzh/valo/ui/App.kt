@@ -7,6 +7,7 @@ import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -76,14 +77,21 @@ fun App(
     onWidgetDataChanged: (suspend () -> Unit)? = null,
 ) {
     val themeMode by container.settingsStore.themeMode.collectAsStateWithLifecycle(ThemeMode.SYSTEM)
-    val fallbackOwner = remember { AppViewModelStoreOwner() }
+    val existingOwner = LocalViewModelStoreOwner.current
+    val fallbackOwner = if (existingOwner == null) remember { AppViewModelStoreOwner() } else null
+    if (fallbackOwner != null) {
+        DisposableEffect(fallbackOwner) {
+            onDispose { fallbackOwner.viewModelStore.clear() }
+        }
+    }
+    val viewModelStoreOwner = existingOwner ?: fallbackOwner!!
 
     ValoTheme(themeMode = themeMode) {
         CompositionLocalProvider(
             LocalAppContainer provides container,
             LocalVersionName provides versionName,
             LocalWidgetRefresher provides onWidgetDataChanged,
-            LocalViewModelStoreOwner provides fallbackOwner,
+            LocalViewModelStoreOwner provides viewModelStoreOwner,
         ) {
             AppRoot(deepLink)
         }
