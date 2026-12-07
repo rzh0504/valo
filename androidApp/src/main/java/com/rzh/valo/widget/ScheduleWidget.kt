@@ -59,6 +59,7 @@ import com.rzh.valo.data.TournamentFilterMeta
 import com.rzh.valo.data.formatWidgetTime
 import com.rzh.valo.data.filterBySchedule
 import com.rzh.valo.data.nowMillis
+import com.rzh.valo.util.runCatchingCancellable
 import java.util.Locale
 import coil.imageLoader
 import coil.request.ImageRequest
@@ -121,7 +122,7 @@ object ScheduleWidget : GlanceAppWidget() {
                 filterMeta = if (filterSettings.hiddenSeries.isEmpty() && filterSettings.zones.isEmpty()) {
                     emptyMap()
                 } else {
-                    runCatching {
+                    runCatchingCancellable {
                         container.repository.cachedFilterMeta() ?: container.repository.tournamentFilterMeta()
                     }.getOrDefault(emptyMap())
                 },

@@ -12,6 +12,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import com.rzh.valo.ValoApplication
+import kotlinx.coroutines.CancellationException
 import java.util.concurrent.TimeUnit
 
 /**
@@ -31,6 +32,8 @@ class WidgetRefreshWorker(
             repository.saveSnapshot(items, start, end)
             updateAllScheduleWidgets(applicationContext)
             Result.success()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.w("valo", "小组件刷新失败（第 ${runAttemptCount + 1} 次）", e)
             if (runAttemptCount < 3) Result.retry() else Result.failure()

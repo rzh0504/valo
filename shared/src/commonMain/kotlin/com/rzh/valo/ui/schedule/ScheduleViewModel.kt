@@ -15,6 +15,7 @@ import com.rzh.valo.data.plusDays
 import com.rzh.valo.data.startOfDayMillis
 import com.rzh.valo.data.todayCn
 import com.rzh.valo.util.logWarn
+import com.rzh.valo.util.runCatchingCancellable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -101,10 +102,10 @@ class ScheduleViewModel(
     }
 
     private suspend fun prepareFilter() {
-        val cachedMeta = runCatching { repository.cachedFilterMeta() }.getOrNull()
+        val cachedMeta = runCatchingCancellable { repository.cachedFilterMeta() }.getOrNull()
         if (cachedMeta == null) {
             // 首次安装没有元数据快照：等联网结果（失败则为空映射，对应维度自动放行）
-            filterMeta = runCatching { repository.tournamentFilterMeta() }.getOrDefault(emptyMap())
+            filterMeta = runCatchingCancellable { repository.tournamentFilterMeta() }.getOrDefault(emptyMap())
         } else {
             filterMeta = cachedMeta
             fetchFilterMeta()
@@ -233,7 +234,7 @@ class ScheduleViewModel(
     /** 赛事过滤元数据（tournament_id → 系列/赛区），失败时为空映射、对应维度自动放行 */
     private fun fetchFilterMeta() {
         viewModelScope.launch {
-            filterMeta = runCatching { repository.tournamentFilterMeta() }.getOrDefault(emptyMap())
+            filterMeta = runCatchingCancellable { repository.tournamentFilterMeta() }.getOrDefault(emptyMap())
             recompute()
         }
     }

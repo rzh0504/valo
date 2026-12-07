@@ -1,5 +1,6 @@
 package com.rzh.valo.data
 
+import com.rzh.valo.util.runCatchingCancellable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -225,7 +226,7 @@ class MatchRepository(
         withContext(Dispatchers.Default) {
             mapForesightCache.get(matchId, force) {
                 val records = api.mapForesight(matchId)
-                val rotation = runCatching { rotationMapIds(force) }.getOrNull()
+                val rotation = runCatchingCancellable { rotationMapIds(force) }.getOrNull()
                 if (rotation == null) records.filter { it.hasData } else records.filter { it.id in rotation }
             }
         }
@@ -314,7 +315,7 @@ class MatchRepository(
                 val stats = if (sTournamentIds.isEmpty()) {
                     null
                 } else {
-                    runCatching { api.playerStats(playerId, sTournamentIds) }.getOrNull()
+                    runCatchingCancellable { api.playerStats(playerId, sTournamentIds) }.getOrNull()
                 }
                 PlayerCareerStats(
                     matchCount = totals.matchCount,

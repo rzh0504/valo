@@ -11,6 +11,7 @@ import com.rzh.valo.data.TeamReward
 import com.rzh.valo.data.TeamRoster
 import com.rzh.valo.data.TeamStats
 import com.rzh.valo.util.logWarn
+import com.rzh.valo.util.runCatchingCancellable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -96,13 +97,13 @@ class TeamDetailViewModel(
 
     /** 基础信息之外的数据并发拉取，单项失败不阻塞其余 */
     private suspend fun loadAll(force: Boolean) = coroutineScope {
-        val roster = async { runCatching { repository.teamRoster(teamId, force) }.getOrNull() }
-        val stats = async { runCatching { repository.teamStats(teamId, force) }.getOrNull() }
+        val roster = async { runCatchingCancellable { repository.teamRoster(teamId, force) }.getOrNull() }
+        val stats = async { runCatchingCancellable { repository.teamStats(teamId, force) }.getOrNull() }
         val rewards = async {
-            runCatching { repository.teamRewards(teamId, force) }.getOrDefault(emptyList())
+            runCatchingCancellable { repository.teamRewards(teamId, force) }.getOrDefault(emptyList())
         }
         val recent = async {
-            runCatching { fetchRecentMatches(force) }.getOrDefault(emptyList())
+            runCatchingCancellable { fetchRecentMatches(force) }.getOrDefault(emptyList())
         }
         _state.update {
             it.copy(

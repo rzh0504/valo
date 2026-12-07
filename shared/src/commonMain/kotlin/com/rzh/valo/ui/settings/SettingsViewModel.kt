@@ -10,6 +10,7 @@ import com.rzh.valo.data.SettingsStore
 import com.rzh.valo.data.ThemeMode
 import com.rzh.valo.data.UpdateChecker
 import com.rzh.valo.data.isNewerVersion
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -79,6 +80,8 @@ class SettingsViewModel(
                 } else {
                     UpdateCheck.UpToDate
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
                 UpdateCheck.Failed
             }

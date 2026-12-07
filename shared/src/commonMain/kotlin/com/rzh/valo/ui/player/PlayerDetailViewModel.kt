@@ -9,6 +9,7 @@ import com.rzh.valo.data.PlayerCareer
 import com.rzh.valo.data.PlayerCareerStats
 import com.rzh.valo.data.PlayerHeroData
 import com.rzh.valo.util.logWarn
+import com.rzh.valo.util.runCatchingCancellable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -59,16 +60,16 @@ class PlayerDetailViewModel(
                 _state.update { it.copy(base = base, loading = false, failed = false) }
                 coroutineScope {
                     val careers = async {
-                        runCatching { repository.playerCareer(playerId, force) }.getOrDefault(emptyList())
+                        runCatchingCancellable { repository.playerCareer(playerId, force) }.getOrDefault(emptyList())
                     }
                     val careerStats = async {
-                        runCatching { repository.playerCareerStats(playerId, force) }.getOrNull()
+                        runCatchingCancellable { repository.playerCareerStats(playerId, force) }.getOrNull()
                     }
                     val heroData = async {
-                        runCatching { repository.playerHeroStats(playerId, force) }.getOrNull()
+                        runCatchingCancellable { repository.playerHeroStats(playerId, force) }.getOrNull()
                     }
                     val achievements = async {
-                        runCatching { repository.playerAchievements(playerId, force) }.getOrDefault(emptyList())
+                        runCatchingCancellable { repository.playerAchievements(playerId, force) }.getOrDefault(emptyList())
                     }
                     _state.update {
                         it.copy(

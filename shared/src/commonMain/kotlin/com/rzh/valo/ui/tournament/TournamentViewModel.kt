@@ -12,6 +12,7 @@ import com.rzh.valo.data.nowMillis
 import com.rzh.valo.data.todayCn
 import com.rzh.valo.ui.team.TeamMatchGroup
 import com.rzh.valo.util.logWarn
+import com.rzh.valo.util.runCatchingCancellable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -93,7 +94,7 @@ class TournamentViewModel(
             try {
                 coroutineScope {
                     val stages = async {
-                        runCatching { repository.tournamentStages(tournamentId, force) }
+                        runCatchingCancellable { repository.tournamentStages(tournamentId, force) }
                             .getOrDefault(emptyList())
                     }
                     matches = repository.tournamentMatches(tournamentId, force)
@@ -102,7 +103,7 @@ class TournamentViewModel(
                 // 选中阶段时顺带刷新该阶段积分榜
                 val selected = _state.value.selectedStageId
                 if (selected != null) {
-                    runCatching {
+                    runCatchingCancellable {
                         integralByStage[selected] = repository.tournamentIntegral(tournamentId, selected, force)
                     }
                 }

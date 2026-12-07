@@ -11,6 +11,7 @@ import com.rzh.valo.data.Participant
 import com.rzh.valo.data.RoundData
 import com.rzh.valo.data.VersusInfo
 import com.rzh.valo.util.logWarn
+import com.rzh.valo.util.runCatchingCancellable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -93,9 +94,9 @@ class MatchDetailViewModel(
         viewModelScope.launch {
             _state.update { it.copy(foresight = ForesightUiState(loading = true)) }
             try {
-                val fight = async { runCatching { repository.fightHistory(matchId, force) }.getOrNull() }
+                val fight = async { runCatchingCancellable { repository.fightHistory(matchId, force) }.getOrNull() }
                 val maps = async {
-                    runCatching { repository.mapForesight(matchId, force) }.getOrDefault(emptyList())
+                    runCatchingCancellable { repository.mapForesight(matchId, force) }.getOrDefault(emptyList())
                 }
                 val fightData = fight.await()
                 val mapData = maps.await()
@@ -124,7 +125,7 @@ class MatchDetailViewModel(
      */
     private suspend fun fetchDetail(force: Boolean): Pair<MatchItem, RoundData> = coroutineScope {
         val round = async {
-            runCatching { repository.matchRound(matchId, force) }.getOrDefault(RoundData())
+            runCatchingCancellable { repository.matchRound(matchId, force) }.getOrDefault(RoundData())
         }
         val item = repository.matchDetail(matchId, force)
         val roundData = round.await()
