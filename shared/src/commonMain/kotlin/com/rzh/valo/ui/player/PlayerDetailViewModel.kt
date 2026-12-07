@@ -60,7 +60,7 @@ class PlayerDetailViewModel(
                 _state.update { it.copy(base = base, loading = false, failed = false) }
                 coroutineScope {
                     val careers = async {
-                        runCatchingCancellable { repository.playerCareer(playerId, force) }.getOrDefault(emptyList())
+                        runCatchingCancellable { repository.playerCareer(playerId, force) }.getOrNull()
                     }
                     val careerStats = async {
                         runCatchingCancellable { repository.playerCareerStats(playerId, force) }.getOrNull()
@@ -69,14 +69,14 @@ class PlayerDetailViewModel(
                         runCatchingCancellable { repository.playerHeroStats(playerId, force) }.getOrNull()
                     }
                     val achievements = async {
-                        runCatchingCancellable { repository.playerAchievements(playerId, force) }.getOrDefault(emptyList())
+                        runCatchingCancellable { repository.playerAchievements(playerId, force) }.getOrNull()
                     }
                     _state.update {
                         it.copy(
-                            careers = careers.await(),
-                            careerStats = careerStats.await(),
-                            heroData = heroData.await(),
-                            achievements = achievements.await(),
+                            careers = careers.await() ?: it.careers,
+                            careerStats = careerStats.await() ?: it.careerStats,
+                            heroData = heroData.await() ?: it.heroData,
+                            achievements = achievements.await() ?: it.achievements,
                             refreshing = false,
                         )
                     }

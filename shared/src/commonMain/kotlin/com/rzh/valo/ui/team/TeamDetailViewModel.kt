@@ -34,6 +34,7 @@ data class RecentMatchRow(
 
 data class TeamDetailUiState(
     val loading: Boolean = true,
+    val refreshing: Boolean = false,
     /** 基础信息失败 = 整页失败（显示重试）；其余区块失败只隐藏对应区块 */
     val failed: Boolean = false,
     val base: TeamBase? = null,
@@ -66,15 +67,21 @@ class TeamDetailViewModel(
 
     fun retry() = load(force = true)
 
-    /** 下拉刷新：全部区块强制重拉，单项失败保留旧数据 */
+    /** 下拉刷新：基础信息与全部区块强制重拉，单项失败保留旧数据 */
     fun refresh() {
         viewModelScope.launch {
+            _state.update { it.copy(refreshing = true) }
             try {
+                runCatchingCancellable { repository.teamBase(teamId, force = true) }.getOrNull()?.let { base ->
+                    _state.update { it.copy(base = base, failed = false) }
+                }
                 loadAll(force = true)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 logWarn("valo", "战队详情刷新失败 teamId=$teamId", e)
+            } finally {
+                _state.update { it.copy(refreshing = false) }
             }
         }
     }

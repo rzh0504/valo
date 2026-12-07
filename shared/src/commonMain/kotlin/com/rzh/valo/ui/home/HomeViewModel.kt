@@ -17,6 +17,7 @@ import com.rzh.valo.util.logWarn
 import com.rzh.valo.util.runCatchingCancellable
 import kotlinx.datetime.LocalDate
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -48,6 +49,7 @@ class HomeViewModel(
     private var items: List<MatchItem> = emptyList()
     private var filterSettings = ScheduleFilterSettings()
     private var filterMeta: Map<String, TournamentFilterMeta> = emptyMap()
+    private var loadJob: Job? = null
     /** 上次发起联网加载的时间，作为回前台是否再验证的依据 */
     private var lastRequestedAt = 0L
     /** 过滤设置与赛事元数据就绪前不渲染，避免冷启动先闪出未过滤的赛程 */
@@ -112,8 +114,9 @@ class HomeViewModel(
     /** 联网拉取；[force] 为 true 表示用户手动下拉（绕过接口层缓存并显示下拉指示器） */
     private fun loadInternal(force: Boolean) {
         lastRequestedAt = nowMillis()
+        loadJob?.cancel()
         fetchFilterMeta()
-        viewModelScope.launch {
+        loadJob = viewModelScope.launch {
             _state.update { it.copy(loading = !it.hasMatches, refreshing = force, error = null) }
             try {
                 val today = todayCn()

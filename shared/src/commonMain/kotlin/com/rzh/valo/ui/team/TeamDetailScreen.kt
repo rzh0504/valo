@@ -104,7 +104,7 @@ fun TeamDetailScreen(
         },
     ) { padding ->
         PullToRefresh(
-            isRefreshing = false,
+            isRefreshing = state.refreshing,
             onRefresh = viewModel::refresh,
             modifier = Modifier.padding(padding).fillMaxSize(),
         ) {
