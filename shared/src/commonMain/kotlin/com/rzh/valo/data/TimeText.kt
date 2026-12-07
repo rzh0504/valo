@@ -8,9 +8,9 @@ import kotlinx.datetime.minus
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.plus
 import kotlinx.datetime.todayIn
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
-import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlin.time.Clock
@@ -77,16 +77,18 @@ fun formatWidgetTime(epochMillis: Long, now: Long): String {
     return "$prefix ${formatTime(epochMillis)}"
 }
 
-/** 保留 [decimals] 位小数的显示格式（替代 JVM 的 %.0f / %.2f） */
+/** 保留 [decimals] 位小数的显示格式（替代 JVM 的 %.0f / %.2f），规避浮点尾数、科学计数法与非有限值异常 */
 fun Double.formatFixed(decimals: Int): String {
-    if (decimals <= 0) return this.roundToLong().toString()
-    val factor = 10.0.pow(decimals)
-    val scaled = (this * factor).let { if (it >= 0) floor(it + 0.5) else ceil(it - 0.5) } / factor
-    val text = scaled.toString()
-    val dot = text.indexOf('.')
-    if (dot < 0) return "$text." + "0".repeat(decimals)
-    val missing = decimals - (text.length - dot - 1)
-    return if (missing > 0) text + "0".repeat(missing) else text
+    if (!isFinite()) return toString()
+    if (decimals <= 0) return roundToLong().toString()
+    var factor = 1L
+    repeat(decimals) { factor *= 10L }
+    val scaled = (this * factor).let { if (it >= 0) floor(it + 0.5) else ceil(it - 0.5) }.toLong()
+    val sign = if (scaled < 0) "-" else ""
+    val absScaled = abs(scaled)
+    val intPart = absScaled / factor
+    val fracPart = (absScaled % factor).toString().padStart(decimals, '0')
+    return "$sign$intPart.$fracPart"
 }
 
 /** 胜率百分比（total 为 0 时显示占位符） */
