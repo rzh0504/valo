@@ -105,7 +105,7 @@ class TeamScheduleViewModel(
         val s = _state.value
         when {
             s.rangeStart != null -> fetchRange(force = true)
-            s.selectedTabId != null -> fetchTournament(s.selectedTabId!!, force = true)
+            s.selectedTabId != null -> fetchTournament(s.selectedTabId, force = true)
             else -> initialLoad()
         }
     }
@@ -115,7 +115,7 @@ class TeamScheduleViewModel(
         val s = _state.value
         when {
             s.rangeStart != null -> fetchRange(force = true)
-            s.selectedTabId != null -> fetchTournament(s.selectedTabId!!, force = true)
+            s.selectedTabId != null -> fetchTournament(s.selectedTabId, force = true)
             else -> {
                 lastRequestedAt = nowMillis()
                 viewModelScope.launch {
@@ -144,7 +144,7 @@ class TeamScheduleViewModel(
         val s = _state.value
         when {
             s.rangeStart != null -> fetchRange(force = false)
-            s.selectedTabId != null -> fetchTournament(s.selectedTabId!!, force = false)
+            s.selectedTabId != null -> fetchTournament(s.selectedTabId, force = false)
             else -> viewModelScope.launch {
                 try {
                     appendDefaultPage(1, force = false)

@@ -422,8 +422,8 @@ private fun RosterRow(member: RosterMember, onOpenPlayer: (String, String, Strin
                     Modifier.clickable {
                         onOpenPlayer(
                             playerId,
-                            career?.idName?.takeIf { it.isNotBlank() } ?: person?.name.orEmpty(),
-                            person?.icon.orEmpty(),
+                            career?.idName?.takeIf { it.isNotBlank() } ?: person.name.orEmpty(),
+                            person.icon.orEmpty(),
                         )
                     }
                 } else {

@@ -288,7 +288,7 @@ private fun CareerRow(career: PlayerCareer, onOpenTeam: (String, String, String,
                 if (clickable) {
                     Modifier.clickable {
                         onOpenTeam(
-                            team!!.id,
+                            team.id,
                             team.name.orEmpty(),
                             team.short.orEmpty(),
                             team.icon.orEmpty(),

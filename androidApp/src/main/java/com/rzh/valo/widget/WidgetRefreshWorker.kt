@@ -10,7 +10,6 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import androidx.glance.appwidget.GlanceAppWidgetManager
 import com.rzh.valo.ValoApplication
 import kotlinx.coroutines.CancellationException
 import java.util.concurrent.TimeUnit
