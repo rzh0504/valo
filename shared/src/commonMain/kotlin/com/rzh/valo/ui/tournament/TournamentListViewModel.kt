@@ -33,23 +33,11 @@ data class TournamentListUiState(
     val status: Int = 0,
     /** 「保存筛选」开关：开启时筛选变化写入 DataStore，下次启动恢复 */
     val saveFilters: Boolean = false,
-) {
-    /** 有赛事数据的年份（新在前），供年份筛选行 */
-    val yearOptions: List<Int>
-        get() = items.map { epochToLocalDate(it.startDate).year }.distinct().sortedDescending()
-
-    /** 按年份分组（新年份在前，年内新赛事在前） */
-    val groups: List<TournamentYearGroup>
-        get() = items.asSequence()
-            .filter { it.startDate > 0L }
-            .filter { zone == TournamentZones.ALL || tournamentZoneBucket(it.zoneName) == zone }
-            .filter { level == null || it.level == level }
-            .filter { year == null || epochToLocalDate(it.startDate).year == year }
-            .filter { status == 0 || it.status == status }
-            .groupBy { epochToLocalDate(it.startDate).year }
-            .map { (y, list) -> TournamentYearGroup(y, list.sortedByDescending { it.startDate }) }
-            .sortedByDescending { it.year }
-}
+    /** 有赛事数据的年份（新在前），由 ViewModel 预计算 */
+    val yearOptions: List<Int> = emptyList(),
+    /** 按年份分组（新年份在前，年内新赛事在前），由 ViewModel 预计算 */
+    val groups: List<TournamentYearGroup> = emptyList(),
+)
 
 data class TournamentYearGroup(val year: Int, val tournaments: List<TournamentItem>)
 
@@ -70,7 +58,7 @@ class TournamentListViewModel(
             // 「保存筛选」开启时，恢复开关状态与上次持久化的筛选值
             if (settingsStore.tournamentFiltersSaved.first()) {
                 val saved = settingsStore.tournamentFilters.first()
-                _state.update {
+                updateFilters {
                     it.copy(
                         saveFilters = true,
                         zone = saved.zone,
@@ -103,24 +91,50 @@ class TournamentListViewModel(
     }
 
     fun selectZone(zone: String) {
-        _state.update { it.copy(zone = zone) }
+        updateFilters { it.copy(zone = zone) }
         persistIfEnabled()
     }
 
     fun selectLevel(level: String?) {
-        _state.update { it.copy(level = level) }
+        updateFilters { it.copy(level = level) }
         persistIfEnabled()
     }
 
     fun selectYear(year: Int?) {
-        _state.update { it.copy(year = year) }
+        updateFilters { it.copy(year = year) }
         persistIfEnabled()
     }
 
     fun selectStatus(status: Int) {
-        _state.update { it.copy(status = status) }
+        updateFilters { it.copy(status = status) }
         persistIfEnabled()
     }
+
+    private fun updateFilters(transform: (TournamentListUiState) -> TournamentListUiState) {
+        _state.update { current ->
+            val next = transform(current)
+            next.copy(groups = computeGroups(next))
+        }
+    }
+
+    private fun computeYearOptions(items: List<TournamentItem>): List<Int> =
+        items.asSequence()
+            .filter { it.startDate > 0L }
+            .map { epochToLocalDate(it.startDate).year }
+            .distinct()
+            .sortedDescending()
+            .toList()
+
+    private fun computeGroups(s: TournamentListUiState): List<TournamentYearGroup> =
+        s.items.asSequence()
+            .filter { it.startDate > 0L }
+            .filter { s.zone == TournamentZones.ALL || tournamentZoneBucket(it.zoneName) == s.zone }
+            .filter { s.level == null || it.level == s.level }
+            .filter { s.year == null || epochToLocalDate(it.startDate).year == s.year }
+            .filter { s.status == 0 || it.status == s.status }
+            .groupBy { epochToLocalDate(it.startDate).year }
+            .map { (y, list) -> TournamentYearGroup(y, list.sortedByDescending { it.startDate }) }
+            .sortedByDescending { it.year }
 
     private fun persistIfEnabled() {
         if (!_state.value.saveFilters) return
@@ -140,7 +154,17 @@ class TournamentListViewModel(
             _state.update { it.copy(loading = it.items.isEmpty(), refreshing = force, error = null) }
             try {
                 val list = repository.tournamentList(force)
-                _state.update { it.copy(loading = false, refreshing = false, error = null, items = list) }
+                val years = computeYearOptions(list)
+                _state.update { current ->
+                    val next = current.copy(
+                        loading = false,
+                        refreshing = false,
+                        error = null,
+                        items = list,
+                        yearOptions = years,
+                    )
+                    next.copy(groups = computeGroups(next))
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
