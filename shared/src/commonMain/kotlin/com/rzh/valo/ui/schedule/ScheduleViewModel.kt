@@ -231,11 +231,13 @@ class ScheduleViewModel(
         }
     }
 
-    /** 赛事过滤元数据（tournament_id → 系列/赛区），失败时为空映射、对应维度自动放行 */
+    /** 赛事过滤元数据（tournament_id → 系列/赛区），刷新失败时保留已有元数据 */
     private fun fetchFilterMeta() {
         viewModelScope.launch {
-            filterMeta = runCatchingCancellable { repository.tournamentFilterMeta() }.getOrDefault(emptyMap())
-            recompute()
+            runCatchingCancellable { repository.tournamentFilterMeta() }.getOrNull()?.let {
+                filterMeta = it
+                recompute()
+            }
         }
     }
 
