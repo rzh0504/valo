@@ -44,8 +44,6 @@ kotlin {
             implementation(compose.foundation)
             implementation(compose.ui)
             implementation(compose.animation)
-            // JetBrains 发布的多平台图标（androidx 坐标无 iOS 变体）
-            implementation("org.jetbrains.compose.material:material-icons-extended:1.7.3")
 
             // 生命周期（JetBrains KMP 移植，Android 包名保持 androidx.lifecycle.*）
             implementation("org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0")

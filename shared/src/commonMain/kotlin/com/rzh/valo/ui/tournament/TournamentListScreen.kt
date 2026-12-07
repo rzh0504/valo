@@ -21,9 +21,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.EmojiEvents
-import androidx.compose.material.icons.rounded.FilterList
+import com.rzh.valo.ui.icons.ValoIcons
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -95,7 +93,7 @@ fun TournamentListScreen(
                 actions = {
                     IconButton(onClick = { showFilterSheet = true }) {
                         Icon(
-                            Icons.Rounded.FilterList,
+                            ValoIcons.FilterList,
                             contentDescription = "筛选",
                             tint = MiuixTheme.colorScheme.primary,
                         )
@@ -363,7 +361,7 @@ private fun TournamentCard(
                     // 已结束赛事：右下角奖杯 + 冠军队标 + 队名
                     if (item.isFinished && item.champion != null) {
                         Icon(
-                            Icons.Rounded.EmojiEvents,
+                            ValoIcons.EmojiEvents,
                             contentDescription = "冠军",
                             tint = scheme.primary,
                             modifier = Modifier.size(14.dp),

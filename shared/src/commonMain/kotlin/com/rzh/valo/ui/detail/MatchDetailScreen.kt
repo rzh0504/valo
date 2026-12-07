@@ -34,10 +34,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.ExitToApp
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import com.rzh.valo.ui.icons.ValoIcons
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -140,7 +137,7 @@ fun MatchDetailScreen(
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "返回")
+                        Icon(ValoIcons.ArrowBack, contentDescription = "返回")
                     }
                 },
             )
@@ -223,7 +220,7 @@ private fun DetailContent(
             if (tournamentId != null) {
                 Spacer(Modifier.width(2.dp))
                 Icon(
-                    Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    ValoIcons.KeyboardArrowRight,
                     contentDescription = "进入赛事主页",
                     tint = scheme.onSurfaceVariantSummary,
                     modifier = Modifier.size(16.dp),
@@ -1044,7 +1041,7 @@ private fun LinkPill(link: LinkInfo) {
             )
             Spacer(Modifier.width(4.dp))
             Icon(
-                Icons.AutoMirrored.Rounded.ExitToApp,
+                ValoIcons.ExitToApp,
                 contentDescription = "打开",
                 tint = scheme.onSurfaceVariantSummary,
                 modifier = Modifier.size(12.dp),

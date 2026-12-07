@@ -23,9 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import com.rzh.valo.ui.icons.ValoIcons
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -97,7 +95,7 @@ fun TeamDetailScreen(
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "返回")
+                        Icon(ValoIcons.ArrowBack, contentDescription = "返回")
                     }
                 },
             )
@@ -186,7 +184,7 @@ private fun RecentMatchesSection(
                 color = scheme.primary,
             )
             Icon(
-                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                ValoIcons.KeyboardArrowRight,
                 contentDescription = "进入全部赛程",
                 tint = scheme.primary,
                 modifier = Modifier.size(14.dp),
@@ -373,7 +371,7 @@ private fun TeamRewardCard(rewards: List<TeamReward>, onOpenRewards: () -> Unit)
                         color = scheme.primary,
                     )
                     Icon(
-                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        ValoIcons.KeyboardArrowRight,
                         contentDescription = "查看全部赛事名次",
                         tint = scheme.primary,
                         modifier = Modifier.size(14.dp),
@@ -480,7 +478,7 @@ private fun RosterRow(member: RosterMember, onOpenPlayer: (String, String, Strin
         if (playerId != null) {
             Spacer(Modifier.width(4.dp))
             Icon(
-                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                ValoIcons.KeyboardArrowRight,
                 contentDescription = "进入选手详情",
                 tint = scheme.onSurfaceVariantSummary,
                 modifier = Modifier.size(16.dp),

@@ -26,11 +26,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Category
-import androidx.compose.material.icons.rounded.MilitaryTech
-import androidx.compose.material.icons.rounded.Public
+import com.rzh.valo.ui.icons.ValoIcons
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -69,9 +65,9 @@ import top.yukonga.miuix.kmp.utils.overScrollVertical
 private data class FilterTab(val label: String, val icon: ImageVector)
 
 private val FILTER_TABS = listOf(
-    FilterTab("赛区", Icons.Rounded.Public),
-    FilterTab("级别", Icons.Rounded.MilitaryTech),
-    FilterTab("系列赛", Icons.Rounded.Category),
+    FilterTab("赛区", ValoIcons.Public),
+    FilterTab("级别", ValoIcons.MilitaryTech),
+    FilterTab("系列赛", ValoIcons.Category),
 )
 
 /**
@@ -101,7 +97,7 @@ fun ScheduleFilterScreen(onBack: () -> Unit) {
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "返回")
+                        Icon(ValoIcons.ArrowBack, contentDescription = "返回")
                     }
                 },
             )

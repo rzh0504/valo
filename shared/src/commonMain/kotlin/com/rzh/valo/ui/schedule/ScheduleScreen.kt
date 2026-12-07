@@ -24,12 +24,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.Event
-import androidx.compose.material.icons.rounded.FilterList
-import androidx.compose.material.icons.rounded.Today
+import com.rzh.valo.ui.icons.ValoIcons
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -108,7 +103,7 @@ fun ScheduleScreen(
                 actions = {
                     IconButton(onClick = onOpenScheduleFilter) {
                         Icon(
-                            Icons.Rounded.FilterList,
+                            ValoIcons.FilterList,
                             contentDescription = "赛程过滤",
                             tint = if (state.filterActive) {
                                 MiuixTheme.colorScheme.primary
@@ -119,7 +114,7 @@ fun ScheduleScreen(
                     }
                     IconButton(onClick = { showDatePicker = true }) {
                         Icon(
-                            Icons.Rounded.Event,
+                            ValoIcons.Event,
                             contentDescription = "选择日期",
                             tint = MiuixTheme.colorScheme.primary,
                         )
@@ -291,7 +286,7 @@ private fun TodayFab(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(horizontal = 14.dp),
             ) {
-                Icon(Icons.Rounded.Today, contentDescription = null, tint = MiuixTheme.colorScheme.onPrimary)
+                Icon(ValoIcons.Today, contentDescription = null, tint = MiuixTheme.colorScheme.onPrimary)
                 Spacer(Modifier.width(6.dp))
                 Text("回到今天", color = MiuixTheme.colorScheme.onPrimary)
             }
@@ -309,7 +304,7 @@ private fun ScheduleFilterRow(
     Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             IconButton(onClick = { viewModel.shiftWeek(-1) }, enabled = state.canShiftWeek) {
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "上一周")
+                Icon(ValoIcons.KeyboardArrowLeft, contentDescription = "上一周")
             }
             Text(
                 state.windowLabel,
@@ -319,7 +314,7 @@ private fun ScheduleFilterRow(
                 modifier = Modifier.weight(1f),
             )
             IconButton(onClick = { viewModel.shiftWeek(1) }, enabled = state.canShiftWeek) {
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "下一周")
+                Icon(ValoIcons.KeyboardArrowRight, contentDescription = "下一周")
             }
         }
         if (!state.isDefaultWindow) {

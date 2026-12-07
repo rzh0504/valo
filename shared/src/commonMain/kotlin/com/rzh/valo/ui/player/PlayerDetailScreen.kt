@@ -18,9 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import com.rzh.valo.ui.icons.ValoIcons
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -86,7 +84,7 @@ fun PlayerDetailScreen(
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "返回")
+                        Icon(ValoIcons.ArrowBack, contentDescription = "返回")
                     }
                 },
             )
@@ -259,7 +257,7 @@ private fun TeamRow(team: TeamRef, onOpenTeam: (String, String, String, String) 
             modifier = Modifier.weight(1f),
         )
         Icon(
-            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            ValoIcons.KeyboardArrowRight,
             contentDescription = "进入战队主页",
             tint = scheme.onSurfaceVariantSummary,
             modifier = Modifier.size(16.dp),
@@ -320,7 +318,7 @@ private fun CareerRow(career: PlayerCareer, onOpenTeam: (String, String, String,
         }
         if (clickable) {
             Icon(
-                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                ValoIcons.KeyboardArrowRight,
                 contentDescription = "进入战队主页",
                 tint = scheme.onSurfaceVariantSummary,
                 modifier = Modifier.size(16.dp),
@@ -541,7 +539,7 @@ private fun AchievementRow(
         )
         if (matchId.isNotBlank()) {
             Icon(
-                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                ValoIcons.KeyboardArrowRight,
                 contentDescription = "查看比赛",
                 tint = scheme.onSurfaceVariantSummary,
                 modifier = Modifier.size(16.dp),
