@@ -1,0 +1,269 @@
+package com.rzh.valo.ui.detail
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.rzh.valo.data.MapRecord
+import com.rzh.valo.data.MatchItem
+import com.rzh.valo.data.Participant
+import com.rzh.valo.data.epochToLocalDate
+import com.rzh.valo.data.formatCnDate
+import com.rzh.valo.ui.components.StatsTableCard
+import com.rzh.valo.ui.components.StatsTableCell
+import com.rzh.valo.ui.components.StatsTableHeaderRow
+import com.rzh.valo.ui.components.StatusPill
+import com.rzh.valo.ui.components.TeamLogo
+import com.rzh.valo.ui.components.squircleShape
+import com.rzh.valo.ui.components.tableZebraColor
+import kotlin.math.roundToInt
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+// ---------- 赛前前瞻 ----------
+
+@Composable
+internal fun ForesightSection(foresight: ForesightUiState, main: Participant, guest: Participant) {
+    val scheme = MiuixTheme.colorScheme
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            "赛前前瞻",
+            style = MiuixTheme.textStyles.headline2,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Spacer(Modifier.height(10.dp))
+        when {
+            foresight.loading -> Card(
+                cornerRadius = 16.dp,
+                colors = CardDefaults.defaultColors(color = scheme.surfaceContainer),
+            ) {
+                Box(
+                    Modifier.fillMaxWidth().padding(vertical = 28.dp),
+                    contentAlignment = Alignment.Center,
+                ) { InfiniteProgressIndicator() }
+            }
+
+            foresight.failed -> Card(
+                cornerRadius = 16.dp,
+                colors = CardDefaults.defaultColors(color = scheme.surfaceContainer),
+            ) {
+                Text(
+                    "前瞻数据加载失败",
+                    style = MiuixTheme.textStyles.body2,
+                    color = scheme.onSurfaceVariantSummary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp),
+                )
+            }
+
+            else -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                foresight.fight?.let { fight ->
+                    StatsTableCard(title = "历史交手") {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.End,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text(
+                                    main.displayName,
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.End,
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                TeamLogo(main.icon, size = 22)
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                "${fight.mainScoreCount?.win ?: 0} : ${fight.guestScoreCount?.win ?: 0}",
+                                style = MiuixTheme.textStyles.title3,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                TeamLogo(guest.icon, size = 22)
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    guest.displayName,
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        StatsTableHeaderRow(
+                            "对手",
+                            listOf("日期" to 56.dp, "比分" to 64.dp, "结果" to 52.dp),
+                        )
+                        fight.matchList.forEachIndexed { index, match ->
+                            TeamRecentRow(index, main, match)
+                        }
+                    }
+                }
+
+                val maps = foresight.maps
+                if (maps.isNotEmpty()) {
+                    StatsTableCard(title = "地图胜率") {
+                        StatsTableHeaderRow(
+                            "地图",
+                            listOf(main.displayName to 72.dp, guest.displayName to 72.dp),
+                        )
+                        maps.forEachIndexed { index, map ->
+                            MapRecordRow(index, map)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** 单张地图的双方历史胜率行（斑马行），占优一侧高亮 */
+@Composable
+private fun MapRecordRow(index: Int, map: MapRecord) {
+    val scheme = MiuixTheme.colorScheme
+    val mainBetter = map.mainWins * map.guestMatches > map.guestWins * map.mainMatches
+    val guestBetter = map.guestWins * map.mainMatches > map.mainWins * map.guestMatches
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(40.dp)
+            .background(tableZebraColor(index, scheme))
+            .padding(start = 12.dp),
+    ) {
+        TeamLogo(map.icon, size = 22)
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                map.displayName,
+                style = MiuixTheme.textStyles.body2,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (!map.nameEn.isNullOrBlank() && map.nameEn != map.displayName) {
+                Text(
+                    map.nameEn,
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = scheme.onSurfaceVariantSummary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        MapRateCell(map.mainWins, map.mainMatches, mainBetter)
+        MapRateCell(map.guestWins, map.guestMatches, guestBetter)
+    }
+}
+
+/** 单侧胜率单元格：有场次显示百分比（占优高亮），无数据显示占位符 */
+@Composable
+private fun MapRateCell(wins: Int, matches: Int, highlight: Boolean) {
+    val scheme = MiuixTheme.colorScheme
+    Box(Modifier.width(72.dp).fillMaxHeight(), contentAlignment = Alignment.Center) {
+        Text(
+            if (matches > 0) "${(wins * 100.0 / matches).roundToInt()}%" else "—",
+            style = MiuixTheme.textStyles.body2,
+            fontWeight = if (highlight) FontWeight.SemiBold else FontWeight.Normal,
+            color = when {
+                highlight -> scheme.primary
+                matches == 0 -> scheme.onSurfaceVariantSummary
+                else -> scheme.onSurface
+            },
+            maxLines = 1,
+        )
+    }
+}
+
+// ---------- H2H 交手列表行 ----------
+
+/** 历史交手表行（以 [team] 视角，斑马行）：对手 | 日期 | 比分 | 结果 */
+@Composable
+private fun TeamRecentRow(index: Int, team: Participant, match: MatchItem) {
+    val scheme = MiuixTheme.colorScheme
+    val versus = match.versus ?: return
+    val side = teamSide(versus, team)
+    if (side == 0) return
+    val teamScore = if (side == 1) versus.mainScore else versus.guestScore
+    val oppScore = if (side == 1) versus.guestScore else versus.mainScore
+    val won = versus.isMainWin == side
+    val opponent = (if (side == 1) versus.guestCamp else versus.mainCamp)?.firstOrNull()
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(40.dp)
+            .background(tableZebraColor(index, scheme))
+            .padding(start = 12.dp),
+    ) {
+        TeamLogo(opponent?.icon, size = 22)
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                opponent?.displayName ?: "待定",
+                style = MiuixTheme.textStyles.body2,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                match.group?.nameMain ?: match.tournament?.nameMain.orEmpty(),
+                style = MiuixTheme.textStyles.footnote2,
+                color = scheme.onSurfaceVariantSummary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        StatsTableCell(formatCnDate(epochToLocalDate(match.startTime)), 56.dp, secondary = true)
+        StatsTableCell("${teamScore ?: "0"} : ${oppScore ?: "0"}", 64.dp, emphasized = won, secondary = !won)
+        Box(Modifier.width(52.dp).fillMaxHeight(), contentAlignment = Alignment.Center) {
+            if (match.isFinished) ResultPill(won) else StatusPill(match.status)
+        }
+    }
+}
+
+/** 胜负结果胶囊：胜用主色容器，负用中性灰 */
+@Composable
+private fun ResultPill(won: Boolean) {
+    val scheme = MiuixTheme.colorScheme
+    Surface(
+        shape = squircleShape(8.dp),
+        color = if (won) scheme.primaryContainer else scheme.surfaceContainerHighest,
+        contentColor = if (won) scheme.onPrimaryContainer else scheme.onSurfaceVariantSummary,
+    ) {
+        Text(
+            if (won) "胜" else "负",
+            style = MiuixTheme.textStyles.footnote1,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+        )
+    }
+}
