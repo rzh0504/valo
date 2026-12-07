@@ -1,13 +1,13 @@
 package com.rzh.valo.widget
 
 import android.content.Context
-import android.content.res.Configuration
 import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.glance.GlanceId
@@ -130,13 +130,7 @@ object ScheduleWidget : GlanceAppWidget() {
                 themeMode = container.settingsStore.themeMode.first(),
             )
         }
-        val darkTheme = when (data.themeMode) {
-            ThemeMode.SYSTEM -> context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
-                Configuration.UI_MODE_NIGHT_YES
-            ThemeMode.LIGHT -> false
-            ThemeMode.DARK -> true
-        }
-        val palette = WidgetPalette(if (darkTheme) WidgetDarkColors else WidgetLightColors)
+        val palette = widgetPalette(data.themeMode)
         // 队标并发加载，Coil 磁盘缓存命中时不发网络
         val rows = coroutineScope {
             widgetRows(data.items, data.filterMeta, data.filterSettings).map { row ->
@@ -357,20 +351,43 @@ object ScheduleWidget : GlanceAppWidget() {
     val MATCH_ID_KEY = ActionParameters.Key<String>(MainActivity.EXTRA_MATCH_ID)
 }
 
-/** 小组件配色（与主程序主题一致） */
-private class WidgetPalette(colors: WidgetPaletteColors) {
-    val background = ColorProvider(colors.background)
-    val card = ColorProvider(colors.card)
-    val onCard = ColorProvider(colors.onSurface)
-    val secondary = ColorProvider(colors.secondary)
-    val primary = ColorProvider(colors.primary)
+/** 小组件配色（与主程序主题一致；跟随系统时使用日夜 ColorProvider 实时响应切换） */
+private class WidgetPalette(
+    val background: ColorProvider,
+    val card: ColorProvider,
+    val onCard: ColorProvider,
+    val secondary: ColorProvider,
+    val primary: ColorProvider,
+) {
+    constructor(colors: WidgetPaletteColors) : this(
+        background = ColorProvider(colors.background),
+        card = ColorProvider(colors.card),
+        onCard = ColorProvider(colors.onSurface),
+        secondary = ColorProvider(colors.secondary),
+        primary = ColorProvider(colors.primary),
+    )
 }
 
-/** 小组件空态「点击刷新」：复用刷新任务的拉取→落盘→重绘链路，一次性入队 */
+private fun widgetPalette(mode: ThemeMode): WidgetPalette = when (mode) {
+    ThemeMode.SYSTEM -> WidgetPalette(
+        background = ColorProvider(day = WidgetLightColors.background, night = WidgetDarkColors.background),
+        card = ColorProvider(day = WidgetLightColors.card, night = WidgetDarkColors.card),
+        onCard = ColorProvider(day = WidgetLightColors.onSurface, night = WidgetDarkColors.onSurface),
+        secondary = ColorProvider(day = WidgetLightColors.secondary, night = WidgetDarkColors.secondary),
+        primary = ColorProvider(day = WidgetLightColors.primary, night = WidgetDarkColors.primary),
+    )
+    ThemeMode.LIGHT -> WidgetPalette(WidgetLightColors)
+    ThemeMode.DARK -> WidgetPalette(WidgetDarkColors)
+}
+
+/** 小组件空态「点击刷新」：复用刷新任务的拉取→落盘→重绘链路，按唯一任务名去重入队 */
 class WidgetRefreshAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        WorkManager.getInstance(context)
-            .enqueue(OneTimeWorkRequestBuilder<WidgetRefreshWorker>().build())
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            "valo_widget_refresh_once",
+            ExistingWorkPolicy.KEEP,
+            OneTimeWorkRequestBuilder<WidgetRefreshWorker>().build(),
+        )
     }
 }
 
