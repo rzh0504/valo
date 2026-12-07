@@ -3,6 +3,7 @@ package com.rzh.valo.data
 import com.rzh.valo.util.runCatchingCancellable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -95,9 +96,9 @@ private class LongCache<K : Any, V : Any>(
                 }
             }
         }
-        val value = memory.get(key, force) { fetch() }
-        store.saveCachedJson(diskKey(key), encode(value))
-        return value
+        return memory.get(key, force) {
+            fetch().also { store.saveCachedJson(diskKey(key), encode(it)) }
+        }
     }
 
     private fun diskKey(key: K) = "$prefix/${keyText(key)}"
@@ -178,7 +179,7 @@ class MatchRepository(
      * 结果条数超过单页上限时按页补齐，最多 [MAX_PAGES] 页。
      */
     suspend fun schedule(startTime: Long, endTime: Long, force: Boolean = false): List<MatchItem> =
-        withContext(Dispatchers.Default) {
+        withContext(Dispatchers.IO) {
             windowCache.get(startTime to endTime, force) { fetchPages(startTime, endTime) }
         }
 
@@ -187,7 +188,7 @@ class MatchRepository(
      * 战队赛程页按场数向历史回溯时使用。count 为整站总场数。
      */
     suspend fun recentMatchesPage(page: Int, force: Boolean = false): MatchListData =
-        withContext(Dispatchers.Default) {
+        withContext(Dispatchers.IO) {
             pageCache.get(page, force) {
                 api.matchList(
                     MatchListRequest(
@@ -208,13 +209,13 @@ class MatchRepository(
 
     /** 某赛事（tournament_id）的全部比赛，升序返回。 */
     suspend fun tournamentMatches(tournamentId: String, force: Boolean = false): List<MatchItem> =
-        withContext(Dispatchers.Default) {
+        withContext(Dispatchers.IO) {
             tournamentCache.get(tournamentId, force) { fetchTournamentPages(tournamentId) }
         }
 
     /** 前瞻 · 历史交手记录，单条缓存 [DETAIL_TTL]。 */
     suspend fun fightHistory(matchId: String, force: Boolean = false): FightHistoryData =
-        withContext(Dispatchers.Default) {
+        withContext(Dispatchers.IO) {
             fightCache.get(matchId, force) { api.fightHistory(matchId) }
         }
 
@@ -223,7 +224,7 @@ class MatchRepository(
      * 图池列表拉取失败时退回旧行为（仅显示有交手数据的地图）。
      */
     suspend fun mapForesight(matchId: String, force: Boolean = false): List<MapRecord> =
-        withContext(Dispatchers.Default) {
+        withContext(Dispatchers.IO) {
             mapForesightCache.get(matchId, force) {
                 val records = api.mapForesight(matchId)
                 val rotation = runCatchingCancellable { rotationMapIds(force) }.getOrNull()
@@ -240,34 +241,34 @@ class MatchRepository(
     // ---------- 战队详情（低频历史数据，长缓存并持久化） ----------
 
     suspend fun teamBase(teamId: String, force: Boolean = false): TeamBase =
-        withContext(Dispatchers.Default) {
+        withContext(Dispatchers.IO) {
             teamBaseCache.get(teamId, force) { api.teamBase(teamId) }
         }
 
     suspend fun teamRoster(teamId: String, force: Boolean = false): TeamRoster =
-        withContext(Dispatchers.Default) {
+        withContext(Dispatchers.IO) {
             teamRosterCache.get(teamId, force) { api.teamRoster(teamId) }
         }
 
     suspend fun teamStats(teamId: String, force: Boolean = false): TeamStats =
-        withContext(Dispatchers.Default) {
+        withContext(Dispatchers.IO) {
             teamStatsCache.get(teamId, force) { api.teamStats(teamId) }
         }
 
     suspend fun teamRecord(teamId: String, force: Boolean = false): TeamRecord =
-        withContext(Dispatchers.Default) {
+        withContext(Dispatchers.IO) {
             teamRecordCache.get(teamId, force) { api.teamRecord(teamId) }
         }
 
     /** 全部赛事名次，按时间倒序；详情页前 5 条与「查看全部」页共用同一份缓存。 */
     suspend fun teamRewards(teamId: String, force: Boolean = false): List<TeamReward> =
-        withContext(Dispatchers.Default) {
+        withContext(Dispatchers.IO) {
             teamRewardCache.get(teamId, force) { fetchRewards(teamId) }
         }
 
     /** 全部赛事（tournament/list，开始时间升序全量拉取），单份缓存 [WINDOW_TTL]。 */
     suspend fun tournamentList(force: Boolean = false): List<TournamentItem> =
-        withContext(Dispatchers.Default) {
+        withContext(Dispatchers.IO) {
             tournamentListCache.get(Unit, force) { fetchTournaments() }
         }
 
@@ -276,7 +277,7 @@ class MatchRepository(
      * 供赛程多维过滤使用：低频数据按天缓存；内存与网络都不可用时回退磁盘快照，仍无快照才抛出。
      */
     suspend fun tournamentFilterMeta(force: Boolean = false): Map<String, TournamentFilterMeta> =
-        withContext(Dispatchers.Default) {
+        withContext(Dispatchers.IO) {
             try {
                 filterMetaCache.get(Unit, force) {
                     buildTournamentFilterMeta(tournamentList(force)).also { store.saveFilterMeta(it) }
@@ -290,13 +291,13 @@ class MatchRepository(
 
     /** 选手基础资料（低频数据，按半天缓存） */
     suspend fun playerBase(playerId: String, force: Boolean = false): PlayerBase =
-        withContext(Dispatchers.Default) {
+        withContext(Dispatchers.IO) {
             playerBaseCache.get(playerId, force) { api.playerBase(playerId) }
         }
 
     /** 选手赛事成绩（一次返回全部，按半天缓存） */
     suspend fun playerAchievements(playerId: String, force: Boolean = false): List<PlayerAchievement> =
-        withContext(Dispatchers.Default) {
+        withContext(Dispatchers.IO) {
             playerAchievementCache.get(playerId, force) {
                 api.playerAchievements(playerId).list.sortedByDescending { it.date.orEmpty() }
             }
@@ -304,7 +305,7 @@ class MatchRepository(
 
     /** 生涯数据：先从赛事成绩中取 S 级赛事，再汇总总战绩与个人指标 */
     suspend fun playerCareerStats(playerId: String, force: Boolean = false): PlayerCareerStats =
-        withContext(Dispatchers.Default) {
+        withContext(Dispatchers.IO) {
             playerStatsCache.get(playerId, force) {
                 val sTournamentIds = playerAchievements(playerId, force)
                     .mapNotNull { it.tournament }
@@ -337,7 +338,7 @@ class MatchRepository(
 
     /** 常用特工（近三个月，按使用回合降序） */
     suspend fun playerHeroStats(playerId: String, force: Boolean = false): PlayerHeroData =
-        withContext(Dispatchers.Default) {
+        withContext(Dispatchers.IO) {
             playerHeroCache.get(playerId, force) {
                 api.playerHeroData(playerId).let { data ->
                     data.copy(heroes = data.heroes.sortedByDescending { it.rounds })
@@ -347,7 +348,7 @@ class MatchRepository(
 
     /** 选手职业生涯：只保留选手身份，按入队时间倒序 */
     suspend fun playerCareer(playerId: String, force: Boolean = false): List<PlayerCareer> =
-        withContext(Dispatchers.Default) {
+        withContext(Dispatchers.IO) {
             playerCareerCache.get(playerId, force) {
                 api.playerCareer(playerId)
                     .filter { it.careerType == 1 }
@@ -360,7 +361,7 @@ class MatchRepository(
 
     /** 赛事阶段与分组，单赛事缓存 [WINDOW_TTL]。 */
     suspend fun tournamentStages(tournamentId: String, force: Boolean = false): List<TournamentStage> =
-        withContext(Dispatchers.Default) {
+        withContext(Dispatchers.IO) {
             stageCache.get(tournamentId, force) { api.tournamentStages(tournamentId) }
         }
 
@@ -370,7 +371,7 @@ class MatchRepository(
         stageId: String,
         force: Boolean = false,
     ): List<IntegralGroup> =
-        withContext(Dispatchers.Default) {
+        withContext(Dispatchers.IO) {
             integralCache.get(tournamentId to stageId, force) {
                 api.tournamentIntegral(tournamentId, stageId)
             }
@@ -381,7 +382,7 @@ class MatchRepository(
      * 未结束的保持 [DETAIL_TTL]，避免比分与状态展示过旧。
      */
     suspend fun matchDetail(matchId: String, force: Boolean = false): MatchItem =
-        withContext(Dispatchers.Default) {
+        withContext(Dispatchers.IO) {
             if (!force) {
                 detailCache.peek(matchId)?.let { return@withContext it }
                 store.loadCachedJson("match_detail/$matchId", FINISHED_TTL)?.let { cached ->
@@ -396,23 +397,25 @@ class MatchRepository(
                     }
                 }
             }
-            val item = detailCache.get(
+            detailCache.get(
                 matchId,
                 force,
                 ttl = { if (it.status == MatchStatus.FINISHED) FINISHED_TTL else DETAIL_TTL },
-            ) { api.battleDetail(matchId) }
-            if (item.status == MatchStatus.FINISHED) {
-                store.saveCachedJson(
-                    "match_detail/$matchId",
-                    cacheJson.encodeToString(MatchItem.serializer(), item),
-                )
+            ) {
+                api.battleDetail(matchId).also { item ->
+                    if (item.status == MatchStatus.FINISHED) {
+                        store.saveCachedJson(
+                            "match_detail/$matchId",
+                            cacheJson.encodeToString(MatchItem.serializer(), item),
+                        )
+                    }
+                }
             }
-            item
         }
 
     /** 逐回合地图明细（未开赛时为空数据），单条缓存 [DETAIL_TTL]。 */
     suspend fun matchRound(matchId: String, force: Boolean = false): RoundData =
-        withContext(Dispatchers.Default) {
+        withContext(Dispatchers.IO) {
             roundCache.get(matchId, force) { api.roundData(matchId) }
         }
 
@@ -434,7 +437,7 @@ class MatchRepository(
      * 直接按窗口过滤会把"窗口外"错当成"没有比赛"。
      */
     suspend fun cachedSchedule(startTime: Long, endTime: Long): List<MatchItem> =
-        withContext(Dispatchers.Default) {
+        withContext(Dispatchers.IO) {
             val snapshot = store.load() ?: return@withContext emptyList()
             if (nowMillis() - snapshot.fetchedAt > SNAPSHOT_TTL) return@withContext emptyList()
             if (startTime < snapshot.coveredStart || endTime > snapshot.coveredEnd) return@withContext emptyList()
@@ -446,13 +449,13 @@ class MatchRepository(
      * 过期阈值与接口层缓存 [WINDOW_TTL] 一致，避免把几小时前的旧状态当作当前状态展示。
      */
     suspend fun cachedHomeSchedule(startTime: Long, endTime: Long): List<MatchItem> =
-        withContext(Dispatchers.Default) {
+        withContext(Dispatchers.IO) {
             val snapshot = store.load() ?: return@withContext emptyList()
             if (nowMillis() - snapshot.homeFetchedAt > HOME_SNAPSHOT_TTL) return@withContext emptyList()
             snapshot.homeItems.filter { it.startTime in startTime until endTime }.sortedBy { it.startTime }
         }
 
-    suspend fun saveHomeSnapshot(items: List<MatchItem>) = withContext(Dispatchers.Default) {
+    suspend fun saveHomeSnapshot(items: List<MatchItem>) = withContext(Dispatchers.IO) {
         store.saveHome(items)
     }
 

@@ -1,8 +1,11 @@
 package com.rzh.valo.data
 
 import com.rzh.valo.util.logWarn
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -50,75 +53,86 @@ class SnapshotStore(baseDir: String) {
     private val mutex = Mutex()
     private var apiCache: ApiCacheFile? = null
 
-    suspend fun save(items: List<MatchItem>, coveredStart: Long, coveredEnd: Long) = mutex.withLock {
-        val previous = loadLocked()
-        writeJson(
-            file,
-            Snapshot(
-                fetchedAt = nowMillis(),
-                items = items,
-                homeFetchedAt = previous?.homeFetchedAt ?: 0L,
-                homeItems = previous?.homeItems.orEmpty(),
-                coveredStart = coveredStart,
-                coveredEnd = coveredEnd,
+    suspend fun save(items: List<MatchItem>, coveredStart: Long, coveredEnd: Long) = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val previous = loadLocked()
+            writeJson(
+                file,
+                Snapshot(
+                    fetchedAt = nowMillis(),
+                    items = items,
+                    homeFetchedAt = previous?.homeFetchedAt ?: 0L,
+                    homeItems = previous?.homeItems.orEmpty(),
+                    coveredStart = coveredStart,
+                    coveredEnd = coveredEnd,
+                )
             )
-        )
+        }
     }
 
-    suspend fun saveHome(items: List<MatchItem>) = mutex.withLock {
-        val previous = loadLocked()
-        writeJson(
-            file,
-            Snapshot(
-                fetchedAt = previous?.fetchedAt ?: 0L,
-                items = previous?.items.orEmpty(),
-                homeFetchedAt = nowMillis(),
-                homeItems = items,
-                coveredStart = previous?.coveredStart ?: 0L,
-                coveredEnd = previous?.coveredEnd ?: 0L,
+    suspend fun saveHome(items: List<MatchItem>) = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val previous = loadLocked()
+            writeJson(
+                file,
+                Snapshot(
+                    fetchedAt = previous?.fetchedAt ?: 0L,
+                    items = previous?.items.orEmpty(),
+                    homeFetchedAt = nowMillis(),
+                    homeItems = items,
+                    coveredStart = previous?.coveredStart ?: 0L,
+                    coveredEnd = previous?.coveredEnd ?: 0L,
+                )
             )
-        )
+        }
     }
 
-    suspend fun load(): Snapshot? = mutex.withLock { loadLocked() }
+    suspend fun load(): Snapshot? = withContext(Dispatchers.IO) { mutex.withLock { loadLocked() } }
 
     /** 赛事过滤元数据（系列赛 + 赛区桶）：成功拉取后写入，供离线与冷启动兜底 */
-    suspend fun saveFilterMeta(meta: Map<String, TournamentFilterMeta>) =
+    suspend fun saveFilterMeta(meta: Map<String, TournamentFilterMeta>) = withContext(Dispatchers.IO) {
         mutex.withLock { writeJson(filterMetaFile, meta) }
+    }
 
     /** 读取过滤元数据；旧版只有系列映射时降级为仅系列信息（赛区等首次联网后补全） */
-    suspend fun loadFilterMeta(): Map<String, TournamentFilterMeta>? = mutex.withLock {
-        readJson<Map<String, TournamentFilterMeta>>(filterMetaFile)
-            ?: readJson<Map<String, String>>(legacySeriesFile)?.mapValues { (_, seriesId) ->
-                TournamentFilterMeta(seriesId = seriesId)
-            }
+    suspend fun loadFilterMeta(): Map<String, TournamentFilterMeta>? = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            readJson<Map<String, TournamentFilterMeta>>(filterMetaFile)
+                ?: readJson<Map<String, String>>(legacySeriesFile)?.mapValues { (_, seriesId) ->
+                    TournamentFilterMeta(seriesId = seriesId)
+                }
+        }
     }
 
     /**
      * 长缓存 JSON 兜底：键值 + 写入时间统一存在一个文件里，供低频接口冷启动直接命中，
      * 超过 [maxAgeMillis] 视为过期。整个文件在内存中保留一份，避免重复读取。
      */
-    suspend fun loadCachedJson(key: String, maxAgeMillis: Long): CachedJson? = mutex.withLock {
-        val entry = loadApiCacheLocked().entries[key]
-        if (entry == null || nowMillis() - entry.savedAt > maxAgeMillis) {
-            null
-        } else {
-            CachedJson(entry.json, entry.savedAt)
+    suspend fun loadCachedJson(key: String, maxAgeMillis: Long): CachedJson? = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val entry = loadApiCacheLocked().entries[key]
+            if (entry == null || nowMillis() - entry.savedAt > maxAgeMillis) {
+                null
+            } else {
+                CachedJson(entry.json, entry.savedAt)
+            }
         }
     }
 
-    suspend fun saveCachedJson(key: String, json: String) = mutex.withLock {
-        val entries = loadApiCacheLocked().entries.toMutableMap()
-        entries[key] = ApiCacheEntry(json = json, savedAt = nowMillis())
-        if (entries.size > MAX_API_CACHE_ENTRIES) {
-            entries.entries
-                .sortedBy { it.value.savedAt }
-                .take(entries.size - MAX_API_CACHE_ENTRIES)
-                .forEach { entries.remove(it.key) }
+    suspend fun saveCachedJson(key: String, json: String) = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val entries = loadApiCacheLocked().entries.toMutableMap()
+            entries[key] = ApiCacheEntry(json = json, savedAt = nowMillis())
+            if (entries.size > MAX_API_CACHE_ENTRIES) {
+                entries.entries
+                    .sortedBy { it.value.savedAt }
+                    .take(entries.size - MAX_API_CACHE_ENTRIES)
+                    .forEach { entries.remove(it.key) }
+            }
+            val next = ApiCacheFile(entries)
+            apiCache = next
+            writeJson(apiCacheFile, next)
         }
-        val next = ApiCacheFile(entries)
-        apiCache = next
-        writeJson(apiCacheFile, next)
     }
 
     private fun loadApiCacheLocked(): ApiCacheFile =
@@ -136,12 +150,17 @@ class SnapshotStore(baseDir: String) {
 
     private inline fun <reified T> writeJson(path: okio.Path, value: T) {
         runCatching {
+            val parent = path.parent
+            if (parent != null && !fs.exists(parent)) {
+                fs.createDirectories(parent)
+            }
+            val payload = json.encodeToString(value)
             val tmp = path.parent!! / (path.name + ".tmp")
-            fs.write(tmp) { writeUtf8(json.encodeToString(value)) }
+            fs.write(tmp) { writeUtf8(payload) }
             // 原子替换失败时退回直接覆盖
             runCatching { fs.atomicMove(tmp, path) }
                 .onFailure {
-                    fs.write(path) { writeUtf8(json.encodeToString(value)) }
+                    fs.write(path) { writeUtf8(payload) }
                     fs.delete(tmp)
                 }
         }.onFailure { logWarn("valo", "快照写入失败", it) }
