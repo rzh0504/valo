@@ -5,7 +5,6 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
-import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
@@ -104,39 +103,39 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     private val tournamentYearKey = intPreferencesKey("tournament_year")
     private val tournamentStatusKey = intPreferencesKey("tournament_status")
 
-    val themeMode: Flow<ThemeMode> = dataStore.data.map {
+    /** 容错数据流：读取异常时回退空配置，避免偏好文件损坏导致启动崩溃 */
+    private val safeData: Flow<Preferences> = dataStore.data.catch { e ->
+        if (e is CancellationException) throw e
+        emit(emptyPreferences())
+    }
+
+    val themeMode: Flow<ThemeMode> = safeData.map {
         ThemeMode.from(it[themeKey] ?: ThemeMode.SYSTEM.id)
     }
 
-    val navigationBarStyle: Flow<NavBarStyle> = dataStore.data.map {
+    val navigationBarStyle: Flow<NavBarStyle> = safeData.map {
         NavBarStyle.from(it[navBarStyleKey] ?: NavBarStyle.DEFAULT.id)
     }
 
     /** 赛程过滤设置；读取异常时回退默认值而不是让界面一直等待 */
-    val scheduleFilterSettings: Flow<ScheduleFilterSettings> = dataStore.data
-        // 赛程渲染以本流就绪为前提，读取异常时回退默认值而不是让界面一直等待
-        .catch { e ->
-            if (e is CancellationException) throw e
-            emit(emptyPreferences())
-        }
-        .map {
-            ScheduleFilterSettings(
-                hiddenSeries = effectiveHiddenSeries(
-                    it[hiddenSeriesKey],
-                    it[hiddenSeriesRevisionKey] ?: 0,
-                ),
-                zones = it[scheduleZonesKey].orEmpty(),
-                levels = it[scheduleLevelsKey].orEmpty(),
-            )
-        }
+    val scheduleFilterSettings: Flow<ScheduleFilterSettings> = safeData.map {
+        ScheduleFilterSettings(
+            hiddenSeries = effectiveHiddenSeries(
+                it[hiddenSeriesKey],
+                it[hiddenSeriesRevisionKey] ?: 0,
+            ),
+            zones = it[scheduleZonesKey].orEmpty(),
+            levels = it[scheduleLevelsKey].orEmpty(),
+        )
+    }
 
     /** 赛事页「保存筛选」开关（默认关闭，关闭时不读写筛选值） */
-    val tournamentFiltersSaved: Flow<Boolean> = dataStore.data.map {
+    val tournamentFiltersSaved: Flow<Boolean> = safeData.map {
         it[tournamentSaveFiltersKey] ?: false
     }
 
     /** 赛事页筛选值的持久化快照 */
-    val tournamentFilters: Flow<TournamentSavedFilters> = dataStore.data.map {
+    val tournamentFilters: Flow<TournamentSavedFilters> = safeData.map {
         TournamentSavedFilters(
             zone = it[tournamentZoneKey] ?: TournamentZones.ALL,
             level = it[tournamentLevelKey]?.takeIf { level -> level.isNotBlank() },
