@@ -241,7 +241,7 @@ class ScheduleViewModel(
         }
     }
 
-    /** 默认窗口：过去 7 天 + 未来 14 天；左右箭头按周平移。自定义区间优先（含两端，end 换算为次日零点的左闭右开）。 */
+    /** 默认窗口：过去 7 天 + 未来 14 天（含两端，end 换算为次日零点的左闭右开）；左右箭头按周平移。自定义区间优先。 */
     private fun currentWindow(
         weekOffset: Int,
         customStart: LocalDate?,
@@ -253,7 +253,7 @@ class ScheduleViewModel(
         }
         val today = todayCn()
         val start = today.plusDays(weekOffset * 7 - DEFAULT_PAST_DAYS).startOfDayMillis()
-        val end = today.plusDays(DEFAULT_FUTURE_DAYS + weekOffset * 7).startOfDayMillis()
+        val end = today.plusDays(DEFAULT_FUTURE_DAYS + weekOffset * 7 + 1).startOfDayMillis()
         return start to end
     }
 
