@@ -2,8 +2,8 @@ package com.rzh.valo.ui.detail
 
 import com.rzh.valo.data.Participant
 import com.rzh.valo.data.VersusInfo
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
 
 class TeamSideTest {
 

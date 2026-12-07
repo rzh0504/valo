@@ -2,8 +2,8 @@ package com.rzh.valo.ui.detail
 
 import com.rzh.valo.data.MapRoundData
 import com.rzh.valo.data.RoundEntry
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
 
 class GridCellCountTest {
 
