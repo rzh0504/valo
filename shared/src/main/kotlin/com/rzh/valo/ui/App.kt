@@ -2,11 +2,14 @@ package com.rzh.valo.ui
 
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
@@ -54,6 +57,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -61,6 +65,7 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.scene.Scene
+import androidx.navigation3.ui.NavDisplayTransitionEffects
 import com.rzh.valo.data.AppContainer
 import com.rzh.valo.data.Participant
 import com.rzh.valo.data.ThemeMode
@@ -100,9 +105,7 @@ import io.github.neoruaa.glasmio.scaffold.GlasmioPageTitle
 import io.github.neoruaa.glasmio.scaffold.glasmioNavigationScrollHint
 import io.github.neoruaa.glasmio.scaffold.navigation.GlasmioDecoratedNavDisplay
 import io.github.neoruaa.glasmio.scaffold.navigation.GlasmioNavHeaderMotion
-import io.github.neoruaa.glasmio.scaffold.navigation.iosPopTransitionSpec
 import io.github.neoruaa.glasmio.scaffold.navigation.iosPredictivePopTransitionSpec
-import io.github.neoruaa.glasmio.scaffold.navigation.iosTransitionSpec
 import io.github.neoruaa.glasmio.scaffold.rememberGlasmioNavigationScrollState
 import io.github.neoruaa.glasmio.ui.CompactBottomControlSize
 import io.github.neoruaa.glasmio.ui.GlasmioButton
@@ -114,6 +117,7 @@ import io.github.neoruaa.glasmio.ui.NavigationBarSurfaceHeight
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.roundToInt
 
 /** 底栏悬浮在系统导航栏之上额外留出的间距 */
 private val BottomBarMargin = 12.dp
@@ -412,19 +416,20 @@ private fun AppRoot(deepLink: DeepLinkState) {
                             entries = activeEntries,
                             modifier = Modifier.fillMaxSize(),
                             retainedTabKeys = retainedTabKeys,
+                            transitionEffects = LightPushTransitionEffects,
                             onBack = navigateBack,
                             transitionSpec = {
                                 if (sceneUsesTabTransition()) {
                                     rootTabTransition()
                                 } else {
-                                    iosTransitionSpec<EntryKey>(layoutDirection, navigationDensity).invoke(this)
+                                    detailPushTransition(layoutDirection)
                                 }
                             },
                             popTransitionSpec = {
                                 if (sceneUsesTabTransition()) {
                                     rootTabTransition()
                                 } else {
-                                    iosPopTransitionSpec<EntryKey>(layoutDirection, navigationDensity).invoke(this)
+                                    detailPopTransition(layoutDirection)
                                 }
                             },
                             predictivePopTransitionSpec = { swipeEdge ->
@@ -519,13 +524,13 @@ private fun ValoEntryContent(
     onNavigate: (Route) -> Unit,
 ) {
     val route = key.route
-    // 二级详情页推入时等待 350ms 位移动画完全落位（Idle）再挂载较重的详情内容，
-    // 避免在动画末段中途触发布局尖峰掉帧；已挂载过的页面经 rememberSaveable 保持，侧滑返回时立即可见
+    // 二级详情页推入时等待短位移动画落位（Idle）再挂载较重的详情内容，
+    // 避免在动画中途触发布局尖峰掉帧；已挂载过的页面经 rememberSaveable 保持，侧滑返回时立即可见
     var contentMounted by rememberSaveable(key.uid) { mutableStateOf(key.level == 0) }
     LaunchedEffect(key.uid) {
         if (!contentMounted) {
             withFrameNanos { }
-            withTimeoutOrNull(500L) {
+            withTimeoutOrNull(220L) {
                 snapshotFlow {
                     val f = headerMotion.frame.value
                     f.phase == GlasmioNavigationPhase.Idle || f.toEntryKey != key
@@ -684,5 +689,33 @@ private fun AnimatedContentTransitionScope<Scene<EntryKey>>.sceneUsesTabTransiti
     return usesTabTransition(from, to)
 }
 
+private val LightPushTransitionEffects = NavDisplayTransitionEffects(
+    enableCornerClip = false,
+    dimAmount = 0f,
+    blockInputDuringTransition = true,
+)
+
 private fun AnimatedContentTransitionScope<Scene<EntryKey>>.rootTabTransition(): ContentTransform =
     fadeIn(tween(120)) togetherWith fadeOut(tween(90))
+
+/** 轻量推页：右侧 16% 短位移 + 淡入，旧页不动仅轻淡出（去掉 30% 视差与全屏圆角裁切） */
+private fun AnimatedContentTransitionScope<Scene<EntryKey>>.detailPushTransition(
+    layoutDirection: LayoutDirection,
+): ContentTransform {
+    val sign = if (layoutDirection == LayoutDirection.Ltr) 1 else -1
+    return (
+        slideInHorizontally(tween(200, easing = FastOutSlowInEasing)) { (it * 0.16f).roundToInt() * sign } +
+            fadeIn(tween(180))
+        ) togetherWith fadeOut(tween(140))
+}
+
+/** 轻量返回：当前页向右 16% 短位移 + 淡出，底层页原地淡入 */
+private fun AnimatedContentTransitionScope<Scene<EntryKey>>.detailPopTransition(
+    layoutDirection: LayoutDirection,
+): ContentTransform {
+    val sign = if (layoutDirection == LayoutDirection.Ltr) 1 else -1
+    return fadeIn(tween(160)) togetherWith (
+        slideOutHorizontally(tween(180, easing = FastOutSlowInEasing)) { (it * 0.16f).roundToInt() * sign } +
+            fadeOut(tween(150))
+        )
+}
