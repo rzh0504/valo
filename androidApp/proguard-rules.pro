@@ -9,6 +9,9 @@
     *** Companion;
     kotlinx.serialization.KSerializer serializer(...);
 }
+# 导航返回栈持久化与 Bundle 序列化（EntryKey / Route sealed interface）
+-keep class com.rzh.valo.ui.EntryKey, com.rzh.valo.ui.EntryKey$$serializer { *; }
+-keep class com.rzh.valo.ui.Route, com.rzh.valo.ui.Route$** { *; }
 
 # ── Ktor / OkHttp 可选依赖（官方建议的 dontwarn） ──
 -dontwarn org.conscrypt.**
