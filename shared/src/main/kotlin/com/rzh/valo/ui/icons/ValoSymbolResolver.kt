@@ -21,6 +21,7 @@ object ValoSymbolResolver : GlasmioIconResolver {
         "chevron.right", "chevron.forward" -> ValoIcons.ChevronRight
         "chevron.up" -> ValoIcons.ChevronUp
         "chevron.down" -> ValoIcons.ChevronDown
+        "chevron.up.chevron.down" -> ValoIcons.UnfoldMore
         "xmark" -> ValoIcons.Close
         "checkmark" -> ValoIcons.Check
         "checkmark.circle.fill" -> ValoIcons.CheckCircle

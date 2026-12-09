@@ -24,9 +24,9 @@ import com.rzh.valo.ui.LocalAppContainer
 import com.rzh.valo.ui.LocalWidgetRefresher
 import com.rzh.valo.ui.ValoDetailPage
 import com.rzh.valo.ui.components.TeamLogo
+import com.rzh.valo.ui.components.ValoGroupedCard
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.icons.SfIcon
-import io.github.neoruaa.glasmio.ui.GlasmioGroupedList
 import io.github.neoruaa.glasmio.ui.GlasmioGroupedTableFooter
 import io.github.neoruaa.glasmio.ui.GlasmioListRow
 import io.github.neoruaa.glasmio.ui.GlasmioSectionTitle
@@ -69,7 +69,7 @@ fun ScheduleFilterScreen(bottomPadding: Dp) {
             when (selectedTab) {
                 0 -> Column {
                     GlasmioSectionTitle("赛区")
-                    GlasmioGroupedList {
+                    ValoGroupedCard {
                         TOURNAMENT_ZONE_OPTIONS.forEachIndexed { index, option ->
                             val selected = option.zone in settings.zones
                             GlasmioListRow(
@@ -88,7 +88,7 @@ fun ScheduleFilterScreen(bottomPadding: Dp) {
 
                 1 -> Column {
                     GlasmioSectionTitle("级别")
-                    GlasmioGroupedList {
+                    ValoGroupedCard {
                         TOURNAMENT_LEVELS.forEachIndexed { index, level ->
                             val selected = level in settings.levels
                             GlasmioListRow(
@@ -106,7 +106,7 @@ fun ScheduleFilterScreen(bottomPadding: Dp) {
 
                 else -> Column {
                     GlasmioSectionTitle("系列赛")
-                    GlasmioGroupedList {
+                    ValoGroupedCard {
                         SERIES_CATALOG.forEachIndexed { index, series ->
                             val selected = series.id !in settings.hiddenSeries
                             GlasmioListRow(

@@ -16,9 +16,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.rzh.valo.ui.LocalVersionName
 import com.rzh.valo.ui.ValoDetailPage
+import com.rzh.valo.ui.components.ValoGroupedCard
 import io.github.neoruaa.glasmio.ui.GlasmioAlertButtonSpec
 import io.github.neoruaa.glasmio.ui.GlasmioAlertDialog
-import io.github.neoruaa.glasmio.ui.GlasmioGroupedList
 import io.github.neoruaa.glasmio.ui.GlasmioListRow
 import io.github.neoruaa.glasmio.ui.GlasmioSectionTitle
 
@@ -38,7 +38,7 @@ fun AboutScreen(bottomPadding: Dp) {
                 .padding(padding),
         ) {
             GlasmioSectionTitle("应用")
-            GlasmioGroupedList {
+            ValoGroupedCard {
                 GlasmioListRow(
                     title = "版本",
                     detail = versionName.ifBlank { "1.0.14" },

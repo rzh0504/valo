@@ -36,6 +36,7 @@ import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
 import io.github.neoruaa.glasmio.ui.GlasmioIconButton
 import io.github.neoruaa.glasmio.ui.GlasmioSheetToolbarButton
 import io.github.neoruaa.glasmio.ui.GlasmioSheetTopToolbar
+import io.github.neoruaa.glasmio.ui.LocalGlasmioSheetContentPadding
 import io.github.neoruaa.glasmio.glass.GlassEmphasis
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
@@ -60,6 +61,8 @@ fun DateRangePickerDialog(
     GlasmioBottomSheet(
         onDismissRequest = onDismiss,
         title = "选择日期范围",
+        // 内容高度自适应，避免全高留白
+        fitContent = true,
         topBar = {
             GlasmioSheetTopToolbar("选择日期范围", actions = {
                 GlasmioSheetToolbarButton(onClick = onDismiss) {
@@ -68,7 +71,14 @@ fun DateRangePickerDialog(
             })
         },
     ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        val sheetPadding = LocalGlasmioSheetContentPadding.current
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                // 顶栏悬浮在内容上方，内容需让出顶栏高度
+                .padding(top = sheetPadding.calculateTopPadding()),
+        ) {
             // ---- 已选区间摘要 ----
             Text(
                 when {

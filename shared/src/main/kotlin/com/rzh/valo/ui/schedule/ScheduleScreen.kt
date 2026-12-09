@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -43,13 +44,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.rzh.valo.ui.LocalAppContainer
 import com.rzh.valo.ui.BindValoHeaderActions
-import com.rzh.valo.ui.ValoLargeTitle
-import com.rzh.valo.ui.ValoPageLayout
-import com.rzh.valo.ui.ValoTabPage
+import com.rzh.valo.ui.ValoPinnedTabPage
 import com.rzh.valo.ui.components.DateRangePickerDialog
 import com.rzh.valo.ui.components.MatchCard
 import com.rzh.valo.ui.components.OnResumeEffect
-import com.rzh.valo.ui.components.SkeletonCards
+import com.rzh.valo.ui.components.SkeletonMatchCard
+import com.rzh.valo.ui.components.rememberSkeletonPulse
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.glass.GlassEmphasis
 import io.github.neoruaa.glasmio.icons.SfIcon
@@ -62,9 +62,6 @@ import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
 import io.github.neoruaa.glasmio.ui.GlasmioIconButton
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
-
-/** 列表头部固定项：大标题 + 周切换行（回到今天时跳过它们） */
-private const val ScheduleHeaderItems = 2
 
 @Composable
 fun ScheduleScreen(
@@ -90,7 +87,7 @@ fun ScheduleScreen(
                 state.days.indexOfFirst { !it.date.isBeforeToday() }
             }
             if (target > 0) {
-                listState.scrollToItem(ScheduleHeaderItems + headerOffset(state, target))
+                listState.scrollToItem(headerOffset(state, target))
             }
             scrolledToToday = true
         }
@@ -125,34 +122,42 @@ fun ScheduleScreen(
         ),
     )
 
-    ValoTabPage(title = "赛程", bottomPadding = bottomPadding, listState = listState) { layout ->
+    ValoPinnedTabPage(
+        bottomPadding = bottomPadding,
+        listState = listState,
+        pinned = {
+            // 日期区间指示器：固定在标题下方，不随列表滚动
+            ScheduleFilterRow(
+                state = state,
+                viewModel = viewModel,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 8.dp),
+            )
+        },
+    ) { padding ->
         Box(Modifier.fillMaxSize()) {
             when {
-                state.loading -> SkeletonCards(
-                    Modifier
-                        .fillMaxSize()
-                        .padding(layout.padding)
-                        .padding(top = 8.dp),
-                )
+                state.loading -> ScheduleSkeleton(padding)
 
                 state.error != null && state.days.isEmpty() -> ErrorPane(
                     message = state.error!!,
                     onRetry = { viewModel.refresh() },
-                    modifier = Modifier.fillMaxSize().padding(layout.padding),
+                    modifier = Modifier.fillMaxSize().padding(padding),
                 )
 
                 else -> GlasmioPullToRefreshBox(
                     isRefreshing = state.refreshing,
                     onRefresh = { viewModel.refresh() },
                     modifier = Modifier.fillMaxSize(),
-                    indicatorPadding = PaddingValues(top = layout.padding.calculateTopPadding()),
                 ) {
                     ScheduleList(
                         state = state,
-                        layout = layout,
+                        listState = listState,
+                        padding = padding,
                         onOpenMatch = onOpenMatch,
                         onOpenScheduleFilter = onOpenScheduleFilter,
-                        viewModel = viewModel,
                     )
                 }
             }
@@ -181,6 +186,28 @@ fun ScheduleScreen(
 
 private fun LocalDate.isBeforeToday(): Boolean = this < com.rzh.valo.data.todayCn()
 
+/** 加载骨架：周切换条固定展示，只有数据卡片用占位，加载完成不跳版 */
+@Composable
+private fun ScheduleSkeleton(padding: PaddingValues) {
+    val pulse = rememberSkeletonPulse()
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .glasmioHorizontalEdgeToEdge()
+            .consumeWindowInsets(padding),
+        contentPadding = glasmioHorizontalContentPadding(
+            PaddingValues(
+                start = io.github.neoruaa.glasmio.core.IosPageHorizontalPadding,
+                end = io.github.neoruaa.glasmio.core.IosPageHorizontalPadding,
+                bottom = padding.calculateBottomPadding(),
+            ),
+        ),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        items(count = 4, key = { "card_$it" }) { SkeletonMatchCard(pulse) }
+    }
+}
+
 /** 目标日期头在 LazyColumn 中的 index：每天占「日期头 + 当日场次」项 */
 private fun headerOffset(state: ScheduleUiState, dayIndex: Int): Int =
     state.days.take(dayIndex).sumOf { it.matches.size + 1 }
@@ -189,23 +216,26 @@ private fun headerOffset(state: ScheduleUiState, dayIndex: Int): Int =
 @Composable
 private fun ScheduleList(
     state: ScheduleUiState,
-    layout: ValoPageLayout,
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    padding: PaddingValues,
     onOpenMatch: (String) -> Unit,
     onOpenScheduleFilter: () -> Unit,
-    viewModel: ScheduleViewModel,
 ) {
     LazyColumn(
-        state = layout.listState,
+        state = listState,
         modifier = Modifier
             .fillMaxSize()
             .glasmioHorizontalEdgeToEdge()
-            .consumeWindowInsets(layout.padding),
-        contentPadding = glasmioHorizontalContentPadding(layout.padding),
+            .consumeWindowInsets(padding),
+        contentPadding = glasmioHorizontalContentPadding(
+            PaddingValues(
+                start = io.github.neoruaa.glasmio.core.IosPageHorizontalPadding,
+                end = io.github.neoruaa.glasmio.core.IosPageHorizontalPadding,
+                bottom = padding.calculateBottomPadding(),
+            ),
+        ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item(key = "title") { ValoLargeTitle(layout.title, layout.collapseProgress) }
-        item(key = "window") { ScheduleFilterRow(state, viewModel) }
-
         if (state.days.isEmpty()) {
             item(key = "empty") {
                 Box(
@@ -299,7 +329,7 @@ private fun TodayFab(
         GlasmioButton(
             onClick = {
                 todayIndex?.let {
-                    scope.launch { listState.animateScrollToItem(ScheduleHeaderItems + headerOffset(state, it)) }
+                    scope.launch { listState.animateScrollToItem(headerOffset(state, it)) }
                 }
             },
             emphasis = GlassEmphasis.Prominent,
@@ -312,13 +342,14 @@ private fun TodayFab(
     }
 }
 
-/** 常驻列表头：周平移 + 时间窗展示（日期选择在顶栏右上角） */
+/** 日期区间指示器：周平移 + 时间窗展示（日期选择在顶栏右上角） */
 @Composable
 private fun ScheduleFilterRow(
     state: ScheduleUiState,
     viewModel: ScheduleViewModel,
+    modifier: Modifier = Modifier,
 ) {
-    Column(Modifier.fillMaxWidth()) {
+    Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             GlasmioIconButton(onClick = { viewModel.shiftWeek(-1) }, enabled = state.canShiftWeek) {
                 SfIcon("chevron.left", "上一周")

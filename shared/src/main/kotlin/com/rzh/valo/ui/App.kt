@@ -120,11 +120,19 @@ fun App(
     onWidgetDataChanged: (suspend () -> Unit)? = null,
 ) {
     val themeMode by container.settingsStore.themeMode.collectAsStateWithLifecycle(ThemeMode.SYSTEM)
-    ValoTheme(themeMode = themeMode) {
+    val liquidGlassEnabled by container.settingsStore.liquidGlassEnabled.collectAsStateWithLifecycle(true)
+    val reduceTransparency by container.settingsStore.reduceTransparency.collectAsStateWithLifecycle(false)
+    val headerBlurEnabled by container.settingsStore.headerBlurEnabled.collectAsStateWithLifecycle(true)
+    ValoTheme(
+        themeMode = themeMode,
+        liquidGlassEnabled = liquidGlassEnabled,
+        reduceTransparency = reduceTransparency,
+    ) {
         CompositionLocalProvider(
             LocalAppContainer provides container,
             LocalVersionName provides versionName,
             LocalWidgetRefresher provides onWidgetDataChanged,
+            LocalHeaderBlurEnabled provides headerBlurEnabled,
         ) {
             GlasmioIconProvider(resolver = ValoSymbolResolver) {
                 AppRoot(deepLink)
@@ -166,7 +174,8 @@ private fun AppRoot(deepLink: DeepLinkState) {
 
     val headerEntries = remember { mutableMapOf<EntryKey, ValoHeaderEntry>() }
     fun headerEntry(key: EntryKey): ValoHeaderEntry = headerEntries.getOrPut(key) {
-        ValoHeaderEntry(alwaysCompact = key.level > 0)
+        // 赛程页顶栏常驻紧凑样式（日期区间条固定在标题下方，不再滚动折叠）
+        ValoHeaderEntry(alwaysCompact = key.level > 0 || key.route == Route.Schedule)
     }
 
     fun selectTab(index: Int) {
@@ -186,9 +195,11 @@ private fun AppRoot(deepLink: DeepLinkState) {
         }
     }
 
-    val navigate: (Route) -> Unit = { route -> push(route, selectedRoot) }
+    // 导航回调可能被各页签的 NavEntry 长期持有（首次组合时捕获），
+    // 因此不能捕获 selectedRoot 值，必须在调用时读取当前选中的页签
+    val navigate: (Route) -> Unit = { route -> push(route, TopLevelRoutes[selectedIndex]) }
     val navigateBack: () -> Unit = {
-        val stack = tabStacks.getValue(selectedRoot)
+        val stack = tabStacks.getValue(TopLevelRoutes[selectedIndex])
         if (stack.size > 1) {
             stack.removeAt(stack.lastIndex)
         } else if (selectedIndex != 0) {
@@ -265,7 +276,11 @@ private fun AppRoot(deepLink: DeepLinkState) {
                                             key = "navigation.back",
                                             visualKey = "chevron.backward",
                                             contentDescription = "返回",
-                                            onClick = { if (activeStack.last() == key) navigateBack() },
+                                            onClick = {
+                                                if (tabStacks.getValue(TopLevelRoutes[selectedIndex]).last() == key) {
+                                                    navigateBack()
+                                                }
+                                            },
                                         ) {
                                             SfIcon(
                                                 SfSymbol.ChevronBack,

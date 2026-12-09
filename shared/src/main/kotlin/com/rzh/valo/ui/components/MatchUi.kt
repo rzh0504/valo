@@ -8,6 +8,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -22,12 +23,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -46,7 +47,6 @@ import com.rzh.valo.data.Participant
 import com.rzh.valo.data.formatTime
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.systemGray5
-import io.github.neoruaa.glasmio.ui.GlasmioCard
 import io.github.neoruaa.glasmio.scaffold.GlasmioProgressIndicator
 
 /** 未开赛的相对开赛时间；已到点/已开赛返回 null */
@@ -74,11 +74,10 @@ fun Modifier.bouncyPress(interactionSource: MutableInteractionSource): Modifier 
     }
 }
 
-/** 队伍/英雄图标：灰底衬托浅色队标，原样展示不裁切；传入 shape 时底与裁切做对应圆角，无图时用同色块占位 */
+/** 队伍/英雄图标：原样展示不裁切、不加底框；无图时留同尺寸空位保持布局 */
 @Composable
 fun TeamLogo(path: String?, size: Int, modifier: Modifier = Modifier, shape: Shape? = null) {
     val url = HaojiaoApi.imageUrl(path)
-    val background = GlasmioTheme.colors.systemGray5
     val resolvedShape = shape ?: squircleShape(8.dp)
     if (url != null) {
         AsyncImage(
@@ -87,16 +86,10 @@ fun TeamLogo(path: String?, size: Int, modifier: Modifier = Modifier, shape: Sha
             contentScale = ContentScale.Fit,
             modifier = modifier
                 .size(size.dp)
-                .clip(resolvedShape)
-                .background(background),
+                .clip(resolvedShape),
         )
     } else {
-        Box(
-            modifier = modifier
-                .size(size.dp)
-                .clip(resolvedShape)
-                .background(background),
-        )
+        Box(modifier.size(size.dp))
     }
 }
 
@@ -144,46 +137,54 @@ fun LiveDot(color: Color = GlasmioTheme.colors.accent) {
     )
 }
 
-/** 首屏加载骨架：仿比赛卡片的占位块，整体透明度脉冲 */
+/** 骨架屏透明度脉冲；交给 graphicsLayer 读取，避免每帧重组 */
 @Composable
-fun SkeletonCards(modifier: Modifier = Modifier, cards: Int = 4) {
+fun rememberSkeletonPulse(): State<Float> {
     val transition = rememberInfiniteTransition(label = "skeleton")
-    val pulse by transition.animateFloat(
+    return transition.animateFloat(
         initialValue = 1f,
         targetValue = 0.45f,
         animationSpec = infiniteRepeatable(tween(650), RepeatMode.Reverse),
         label = "skeletonPulse",
     )
-    Column(
-        modifier = modifier.alpha(pulse),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        repeat(cards) { SkeletonCard() }
-    }
 }
 
+/** 骨架灰块 */
 @Composable
-private fun SkeletonCard() {
-    val colors = GlasmioTheme.colors
-    val block = colors.systemGray5
-    GlasmioCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
-            Row {
-                Box(Modifier.size(48.dp, 14.dp).clip(Capsule()).background(block))
-                Spacer(Modifier.weight(1f))
-                Box(Modifier.size(36.dp, 14.dp).clip(Capsule()).background(block))
-            }
-            Spacer(Modifier.height(16.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f).height(22.dp).clip(squircleShape(4.dp)).background(block))
-                Spacer(Modifier.width(28.dp))
-                Box(Modifier.size(44.dp, 26.dp).clip(squircleShape(4.dp)).background(block))
-                Spacer(Modifier.width(28.dp))
-                Box(Modifier.weight(1f).height(22.dp).clip(squircleShape(4.dp)).background(block))
-            }
-            Spacer(Modifier.height(16.dp))
-            Box(Modifier.fillMaxWidth(0.6f).height(12.dp).clip(Capsule()).background(block))
+fun SkeletonBlock(modifier: Modifier = Modifier, pulse: State<Float>, shape: Shape = Capsule()) {
+    Box(
+        modifier
+            .clip(shape)
+            .background(GlasmioTheme.colors.systemGray5)
+            .graphicsLayer { alpha = pulse.value },
+    )
+}
+
+/** 骨架比赛卡：行结构与 [MatchCard] 一致，加载完成时不跳版 */
+@Composable
+fun SkeletonMatchCard(pulse: State<Float>, modifier: Modifier = Modifier) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(squircleShape(20.dp))
+            .background(valoCardColor())
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SkeletonBlock(Modifier.size(48.dp, 14.dp), pulse)
+            Spacer(Modifier.weight(1f))
+            SkeletonBlock(Modifier.size(36.dp, 14.dp), pulse)
         }
+        Spacer(Modifier.height(16.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SkeletonBlock(Modifier.weight(1f).height(22.dp), pulse, squircleShape(4.dp))
+            Spacer(Modifier.width(28.dp))
+            SkeletonBlock(Modifier.size(44.dp, 26.dp), pulse, squircleShape(4.dp))
+            Spacer(Modifier.width(28.dp))
+            SkeletonBlock(Modifier.weight(1f).height(22.dp), pulse, squircleShape(4.dp))
+        }
+        Spacer(Modifier.height(16.dp))
+        SkeletonBlock(Modifier.fillMaxWidth(0.6f).height(12.dp), pulse)
     }
 }
 
@@ -218,50 +219,55 @@ fun MatchCard(
     val mainWon = item.isFinished && versus?.isMainWin == 1
     val guestWon = item.isFinished && versus?.isMainWin == 2
 
-    GlasmioCard(onClick = onClick, modifier = modifier.fillMaxWidth()) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    formatTime(item.startTime),
-                    style = GlasmioTheme.textStyles.footnote,
-                    color = colors.secondaryContent,
-                )
-                Spacer(Modifier.width(8.dp))
-                StatusPill(item.status)
-                if (showCountdown && item.status == MatchStatus.SCHEDULED) {
-                    relativeStartLabel(item.startTime)?.let { label ->
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            label,
-                            style = GlasmioTheme.textStyles.footnote,
-                            color = colors.accent,
-                        )
-                    }
-                }
-                Spacer(Modifier.weight(1f))
-                Text(
-                    "BO${item.boNum}",
-                    style = GlasmioTheme.textStyles.footnote,
-                    color = colors.secondaryContent,
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TeamSide(main, mainWon, alignEnd = true, modifier = Modifier.weight(1f))
-                Spacer(Modifier.width(10.dp))
-                ScoreCenter(item, modifier = Modifier.width(76.dp))
-                Spacer(Modifier.width(10.dp))
-                TeamSide(guest, guestWon, alignEnd = false, modifier = Modifier.weight(1f))
-            }
-            Spacer(Modifier.height(10.dp))
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(squircleShape(20.dp))
+            .background(valoCardColor())
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                subtitle(item),
-                style = GlasmioTheme.textStyles.subheadline,
+                formatTime(item.startTime),
+                style = GlasmioTheme.textStyles.footnote,
                 color = colors.secondaryContent,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.width(8.dp))
+            StatusPill(item.status)
+            if (showCountdown && item.status == MatchStatus.SCHEDULED) {
+                relativeStartLabel(item.startTime)?.let { label ->
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        label,
+                        style = GlasmioTheme.textStyles.footnote,
+                        color = colors.accent,
+                    )
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            Text(
+                "BO${item.boNum}",
+                style = GlasmioTheme.textStyles.footnote,
+                color = colors.secondaryContent,
             )
         }
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TeamSide(main, mainWon, alignEnd = true, modifier = Modifier.weight(1f))
+            Spacer(Modifier.width(10.dp))
+            ScoreCenter(item, modifier = Modifier.width(76.dp))
+            Spacer(Modifier.width(10.dp))
+            TeamSide(guest, guestWon, alignEnd = false, modifier = Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            subtitle(item),
+            style = GlasmioTheme.textStyles.subheadline,
+            color = colors.secondaryContent,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

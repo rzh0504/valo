@@ -34,7 +34,8 @@ import com.rzh.valo.ui.ValoPageLayout
 import com.rzh.valo.ui.ValoTabPage
 import com.rzh.valo.ui.components.MatchCard
 import com.rzh.valo.ui.components.OnResumeEffect
-import com.rzh.valo.ui.components.SkeletonCards
+import com.rzh.valo.ui.components.SkeletonMatchCard
+import com.rzh.valo.ui.components.rememberSkeletonPulse
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.glass.GlassEmphasis
 import io.github.neoruaa.glasmio.scaffold.GlasmioPullToRefreshBox
@@ -66,12 +67,7 @@ fun HomeScreen(
             indicatorPadding = PaddingValues(top = layout.padding.calculateTopPadding()),
         ) {
             when {
-                state.loading -> SkeletonCards(
-                    Modifier
-                        .fillMaxSize()
-                        .padding(layout.padding)
-                        .padding(top = 8.dp),
-                )
+                state.loading -> HomeSkeleton(state, viewModel, layout)
                 state.error != null && !state.hasMatches -> HomeError(
                     message = state.error!!,
                     onRetry = { viewModel.refresh() },
@@ -82,6 +78,26 @@ fun HomeScreen(
                 else -> HomeContent(state, viewModel, onOpenMatch, layout)
             }
         }
+    }
+}
+
+/** 加载骨架：标题与筛选项等控件直接渲染，只有数据卡片用占位，加载完成不跳版 */
+@Composable
+private fun HomeSkeleton(state: HomeUiState, viewModel: HomeViewModel, layout: ValoPageLayout) {
+    val pulse = rememberSkeletonPulse()
+    LazyColumn(
+        state = layout.listState,
+        modifier = Modifier
+            .fillMaxSize()
+            .glasmioHorizontalEdgeToEdge()
+            .consumeWindowInsets(layout.padding),
+        contentPadding = glasmioHorizontalContentPadding(layout.padding),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item(key = "title") { ValoLargeTitle(layout.title, layout.collapseProgress) }
+        item(key = "date") { DateLine(state.date) }
+        item(key = "hero") { HeroHeader(state, viewModel) }
+        items(count = 4, key = { "card_$it" }) { SkeletonMatchCard(pulse) }
     }
 }
 

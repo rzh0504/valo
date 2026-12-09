@@ -63,6 +63,7 @@ import io.github.neoruaa.glasmio.ui.GlasmioButton
 import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
 import io.github.neoruaa.glasmio.ui.GlasmioSearchBar
 import io.github.neoruaa.glasmio.ui.GlasmioSheetTopToolbar
+import io.github.neoruaa.glasmio.ui.LocalGlasmioSheetContentPadding
 
 @Composable
 fun TeamScheduleScreen(
@@ -272,13 +273,16 @@ private fun FilterSheet(
     GlasmioBottomSheet(
         onDismissRequest = onDismiss,
         title = "筛选",
+        fitContent = true,
         topBar = { GlasmioSheetTopToolbar("筛选") },
     ) {
+        val sheetPadding = LocalGlasmioSheetContentPadding.current
         Column(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
-                .padding(bottom = 24.dp),
+                // 顶栏悬浮在内容上方，内容需让出顶栏高度
+                .padding(top = sheetPadding.calculateTopPadding(), bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             GlasmioSearchBar(

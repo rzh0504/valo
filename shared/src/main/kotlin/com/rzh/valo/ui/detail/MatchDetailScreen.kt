@@ -374,7 +374,7 @@ private fun LinkPill(link: LinkInfo) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
-            .clip(ContinuousRoundedRectangle(10.dp))
+            .clip(ContinuousRoundedRectangle(20.dp))
             .background(colors.systemGray5)
             .bouncyPress(interaction)
             .clickable(interactionSource = interaction, indication = null) { urlOpener(link.url) }

@@ -1,19 +1,22 @@
 package com.rzh.valo.ui.settings
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.Dp
@@ -30,15 +33,14 @@ import com.rzh.valo.ui.LocalVersionName
 import com.rzh.valo.ui.LocalWidgetRefresher
 import com.rzh.valo.ui.ValoLargeTitle
 import com.rzh.valo.ui.ValoTabPage
+import com.rzh.valo.ui.components.ValoGroupedCard
 import io.github.neoruaa.glasmio.core.GlasmioTheme
-import io.github.neoruaa.glasmio.icons.SfIcon
 import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalContentPadding
 import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalEdgeToEdge
-import io.github.neoruaa.glasmio.ui.GlasmioBottomSheet
-import io.github.neoruaa.glasmio.ui.GlasmioGroupedList
 import io.github.neoruaa.glasmio.ui.GlasmioListRow
+import io.github.neoruaa.glasmio.ui.GlasmioPopUpButton
 import io.github.neoruaa.glasmio.ui.GlasmioSectionTitle
-import io.github.neoruaa.glasmio.ui.GlasmioSheetTopToolbar
+import io.github.neoruaa.glasmio.ui.GlasmioSwitch
 
 /** 设置页入口的摘要：已勾选（显示）的系列数 + 生效中的赛区/级别 */
 private fun filterSummary(settings: ScheduleFilterSettings): String {
@@ -77,9 +79,11 @@ fun SettingsScreen(
         SettingsViewModel(container, widgetRefresher, currentVersion = versionName)
     }
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+    val liquidGlassEnabled by viewModel.liquidGlassEnabled.collectAsStateWithLifecycle()
+    val reduceTransparency by viewModel.reduceTransparency.collectAsStateWithLifecycle()
+    val headerBlurEnabled by viewModel.headerBlurEnabled.collectAsStateWithLifecycle()
     val filterSettings by viewModel.filterSettings.collectAsStateWithLifecycle()
     val updateCheck by viewModel.updateCheck.collectAsStateWithLifecycle()
-    var showThemeSheet by remember { mutableStateOf(false) }
 
     ValoTabPage(title = "设置", bottomPadding = bottomPadding) { layout ->
         LazyColumn(
@@ -96,12 +100,40 @@ fun SettingsScreen(
             item(key = "appearance") {
                 Column {
                     GlasmioSectionTitle("外观")
-                    GlasmioGroupedList {
+                    ValoGroupedCard {
                         GlasmioListRow(
                             title = "主题模式",
-                            detail = themeMode.label,
                             showTopSeparator = false,
-                            onClick = { showThemeSheet = true },
+                            // 设置页专用的行内弹出菜单选择
+                            trailing = {
+                                GlasmioPopUpButton(
+                                    selected = themeMode,
+                                    items = ThemeMode.entries,
+                                    onSelected = { viewModel.setThemeMode(it) },
+                                    label = { it.label },
+                                )
+                            },
+                        )
+                        SettingsDivider()
+                        SwitchRow(
+                            title = "液体玻璃",
+                            subtitle = "玻璃折射与高光效果",
+                            checked = liquidGlassEnabled,
+                            onCheckedChange = { viewModel.setLiquidGlassEnabled(it) },
+                        )
+                        SettingsDivider()
+                        SwitchRow(
+                            title = "降低透明度",
+                            subtitle = "纯色替代毛玻璃",
+                            checked = reduceTransparency,
+                            onCheckedChange = { viewModel.setReduceTransparency(it) },
+                        )
+                        SettingsDivider()
+                        SwitchRow(
+                            title = "顶栏渐进模糊",
+                            subtitle = "滚动时顶栏下方内容模糊渐显",
+                            checked = headerBlurEnabled,
+                            onCheckedChange = { viewModel.setHeaderBlurEnabled(it) },
                         )
                     }
                 }
@@ -110,7 +142,7 @@ fun SettingsScreen(
             item(key = "filter") {
                 Column {
                     GlasmioSectionTitle("赛程过滤")
-                    GlasmioGroupedList {
+                    ValoGroupedCard {
                         GlasmioListRow(
                             title = "管理过滤项",
                             subtitle = filterSummary(filterSettings),
@@ -124,7 +156,7 @@ fun SettingsScreen(
             item(key = "app") {
                 Column {
                     GlasmioSectionTitle("应用")
-                    GlasmioGroupedList {
+                    ValoGroupedCard {
                         GlasmioListRow(
                             title = "关于",
                             detail = versionName.ifBlank { "1.0.14" },
@@ -148,51 +180,41 @@ fun SettingsScreen(
                 }
             }
         }
-
-        if (showThemeSheet) {
-            ThemeSheet(
-                themeMode = themeMode,
-                onSelect = { mode ->
-                    viewModel.setThemeMode(mode)
-                    showThemeSheet = false
-                },
-                onDismiss = { showThemeSheet = false },
-            )
-        }
     }
 }
 
-/** 主题模式选择弹层：单选 + 勾选标记 */
+/** 开关行：标题 + 说明 + 右侧 GlasmioSwitch */
 @Composable
-private fun ThemeSheet(
-    themeMode: ThemeMode,
-    onSelect: (ThemeMode) -> Unit,
-    onDismiss: () -> Unit,
+private fun SwitchRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
 ) {
-    GlasmioBottomSheet(
-        onDismissRequest = onDismiss,
-        title = "主题模式",
-        topBar = { GlasmioSheetTopToolbar("主题模式") },
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
-        GlasmioGroupedList {
-            ThemeMode.entries.forEachIndexed { index, mode ->
-                GlasmioListRow(
-                    title = mode.label,
-                    showTopSeparator = index > 0,
-                    onClick = { onSelect(mode) },
-                    trailing = {
-                        if (mode == themeMode) {
-                            SfIcon(
-                                "checkmark",
-                                null,
-                                size = 17.dp,
-                                tint = GlasmioTheme.colors.accent,
-                            )
-                        }
-                    },
-                )
-            }
+        Column(Modifier.weight(1f)) {
+            Text(title, style = GlasmioTheme.textStyles.body)
+            Text(
+                subtitle,
+                style = GlasmioTheme.textStyles.footnote,
+                color = GlasmioTheme.colors.secondaryContent,
+            )
         }
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.width(12.dp))
+        GlasmioSwitch(checked, onCheckedChange)
     }
+}
+
+@Composable
+private fun SettingsDivider() {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp)
+            .background(GlasmioTheme.colors.separator)
+            .height(1.dp),
+    )
 }

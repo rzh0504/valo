@@ -72,6 +72,12 @@ object ValoIcons {
         }
     }
 
+    val UnfoldMore: ImageVector by lazy {
+        materialIcon("UnfoldMore") {
+            add("M12,5.83L15.17,9l1.41,-1.41L12,3 7.41,7.59 8.83,9 12,5.83zM12,18.17L8.83,15l-1.41,1.41L12,21l4.59,-4.59L15.17,15 12,18.17z")
+        }
+    }
+
     val Close: ImageVector by lazy {
         materialIcon("Close") {
             add("M19,6.41L17.59,5 12,10.59 6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 12,13.41 17.59,19 19,17.59 13.41,12z")

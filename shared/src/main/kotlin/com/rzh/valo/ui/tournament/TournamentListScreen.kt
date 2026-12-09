@@ -47,11 +47,13 @@ import com.rzh.valo.ui.ValoLargeTitle
 import com.rzh.valo.ui.ValoPageLayout
 import com.rzh.valo.ui.ValoTabPage
 import com.rzh.valo.ui.components.OnResumeEffect
-import com.rzh.valo.ui.components.SkeletonCards
+import com.rzh.valo.ui.components.SkeletonMatchCard
 import com.rzh.valo.ui.components.TeamLogo
+import com.rzh.valo.ui.components.ValoCard
+import com.rzh.valo.ui.components.rememberSkeletonPulse
 import com.rzh.valo.ui.components.squircleShape
 import io.github.neoruaa.glasmio.core.GlasmioTheme
-import io.github.neoruaa.glasmio.core.systemGray5
+import io.github.neoruaa.glasmio.core.systemGray4
 import io.github.neoruaa.glasmio.glass.GlassEmphasis
 import io.github.neoruaa.glasmio.icons.SfIcon
 import io.github.neoruaa.glasmio.scaffold.GlasmioHeaderAction
@@ -61,9 +63,9 @@ import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalEdgeToEdge
 import io.github.neoruaa.glasmio.ui.GlasmioBottomSheet
 import io.github.neoruaa.glasmio.ui.GlasmioButton
 import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
-import io.github.neoruaa.glasmio.ui.GlasmioCard
 import io.github.neoruaa.glasmio.ui.GlasmioSheetTopToolbar
 import io.github.neoruaa.glasmio.ui.GlasmioSwitch
+import io.github.neoruaa.glasmio.ui.LocalGlasmioSheetContentPadding
 import kotlinx.datetime.LocalDate
 
 /** 该列表筛选是否有偏离默认设置（用于入口高亮） */
@@ -108,12 +110,7 @@ fun TournamentListScreen(
 
     ValoTabPage(title = "赛事", bottomPadding = bottomPadding, listState = listState) { layout ->
         when {
-            state.loading -> SkeletonCards(
-                Modifier
-                    .fillMaxSize()
-                    .padding(layout.padding)
-                    .padding(top = 8.dp),
-            )
+            state.loading -> TournamentSkeleton(layout)
 
             state.error != null && state.items.isEmpty() -> ErrorPane(
                 modifier = Modifier.fillMaxSize().padding(layout.padding),
@@ -147,30 +144,29 @@ private fun FilterSheet(
     GlasmioBottomSheet(
         onDismissRequest = onDismiss,
         title = "筛选",
-        topBar = {
-            GlasmioSheetTopToolbar("筛选", actions = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "保存筛选",
-                        style = GlasmioTheme.textStyles.footnote,
-                        color = GlasmioTheme.colors.secondaryContent,
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    GlasmioSwitch(
-                        checked = state.saveFilters,
-                        onCheckedChange = { viewModel.setSaveFilters(it) },
-                    )
-                }
-            })
-        },
+        fitContent = true,
+        topBar = { GlasmioSheetTopToolbar("筛选") },
     ) {
+        val sheetPadding = LocalGlasmioSheetContentPadding.current
         Column(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
-                .padding(bottom = 24.dp),
+                // 顶栏悬浮在内容上方，内容需让出顶栏高度
+                .padding(top = sheetPadding.calculateTopPadding(), bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    "保存筛选",
+                    style = GlasmioTheme.textStyles.body,
+                )
+                Spacer(Modifier.weight(1f))
+                GlasmioSwitch(
+                    checked = state.saveFilters,
+                    onCheckedChange = { viewModel.setSaveFilters(it) },
+                )
+            }
             FilterSection("赛区") {
                 item(key = "zone_all") {
                     FilterChip("全部", state.zone == TournamentZones.ALL) {
@@ -249,6 +245,24 @@ private fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
+/** 加载骨架：大标题直接渲染，只有数据卡片用占位，加载完成不跳版 */
+@Composable
+private fun TournamentSkeleton(layout: ValoPageLayout) {
+    val pulse = rememberSkeletonPulse()
+    LazyColumn(
+        state = layout.listState,
+        modifier = Modifier
+            .fillMaxSize()
+            .glasmioHorizontalEdgeToEdge()
+            .consumeWindowInsets(layout.padding),
+        contentPadding = glasmioHorizontalContentPadding(layout.padding),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item(key = "title") { ValoLargeTitle(layout.title, layout.collapseProgress) }
+        items(count = 4, key = { "card_$it" }) { SkeletonMatchCard(pulse) }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TournamentList(
@@ -317,7 +331,7 @@ private fun TournamentCard(
     modifier: Modifier = Modifier,
 ) {
     Box(modifier) {
-        GlasmioCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        ValoCard(onClick = onClick) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TeamLogo(item.icon, size = 36)
@@ -380,7 +394,7 @@ private fun TournamentCard(
             Box(
                 Modifier
                     .matchParentSize()
-                    .border(1.dp, GlasmioTheme.colors.accent, squircleShape(16.dp)),
+                    .border(1.dp, GlasmioTheme.colors.accent, squircleShape(20.dp)),
             )
         }
     }
@@ -392,7 +406,8 @@ private fun LevelBadge(level: String?) {
     if (level.isNullOrBlank()) return
     Box(
         Modifier
-            .background(GlasmioTheme.colors.systemGray5, squircleShape(4.dp))
+            // 卡片本身是浅灰底，徽标用更深一档的灰保证可读
+            .background(GlasmioTheme.colors.systemGray4, squircleShape(4.dp))
             .padding(horizontal = 5.dp, vertical = 2.dp),
     ) {
         Text(

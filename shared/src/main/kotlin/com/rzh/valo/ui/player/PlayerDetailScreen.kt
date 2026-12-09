@@ -364,7 +364,7 @@ private fun CareerStatsCard(stats: PlayerCareerStats) {
 private fun StatTile(label: String, value: String, sub: String = "", modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
-            .background(GlasmioTheme.colors.systemGray5, squircleShape(12.dp))
+            .background(GlasmioTheme.colors.systemGray5, squircleShape(20.dp))
             .padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
         Text(
