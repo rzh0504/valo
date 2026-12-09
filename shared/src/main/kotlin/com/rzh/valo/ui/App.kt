@@ -519,13 +519,13 @@ private fun ValoEntryContent(
     onNavigate: (Route) -> Unit,
 ) {
     val route = key.route
-    // 二级详情页推入时先让 350ms 位移动画跑完主程，再挂载较重的详情内容与网络/图片加载，
-    // 避免动画中途触发布局尖峰掉帧；已挂载过的页面经 rememberSaveable 保持，侧滑返回时立即可见
+    // 二级详情页推入时等待 350ms 位移动画完全落位（Idle）再挂载较重的详情内容，
+    // 避免在动画末段中途触发布局尖峰掉帧；已挂载过的页面经 rememberSaveable 保持，侧滑返回时立即可见
     var contentMounted by rememberSaveable(key.uid) { mutableStateOf(key.level == 0) }
     LaunchedEffect(key.uid) {
         if (!contentMounted) {
             withFrameNanos { }
-            withTimeoutOrNull(260L) {
+            withTimeoutOrNull(500L) {
                 snapshotFlow {
                     val f = headerMotion.frame.value
                     f.phase == GlasmioNavigationPhase.Idle || f.toEntryKey != key
@@ -534,6 +534,11 @@ private fun ValoEntryContent(
             contentMounted = true
         }
     }
+    val contentAlpha by animateFloatAsState(
+        targetValue = if (contentMounted) 1f else 0f,
+        animationSpec = tween(100),
+        label = "detailContentAlpha",
+    )
     // 仅当前活跃页面转发滚动事件，避免直接读取 currentKey 导致所有后台保活页签在切页首帧重组
     val gatedScrollConnection = remember(key, currentKeyState, navigationScrollState, expandOnScrollUp) {
         object : NestedScrollConnection {
@@ -578,7 +583,11 @@ private fun ValoEntryContent(
                         .fillMaxSize()
                         .nestedScroll(gatedScrollConnection),
                 ) {
-                    Box(Modifier.fillMaxSize()) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .graphicsLayer { alpha = if (key.level == 0) 1f else contentAlpha },
+                    ) {
                         if (contentMounted) when (route) {
                             Route.Home -> HomeScreen(
                                 onOpenMatch = { onNavigate(Route.Match(it)) },
