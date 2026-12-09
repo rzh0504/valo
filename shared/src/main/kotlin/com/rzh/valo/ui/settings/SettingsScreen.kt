@@ -1,22 +1,12 @@
 package com.rzh.valo.ui.settings
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.Dp
@@ -34,7 +24,6 @@ import com.rzh.valo.ui.LocalWidgetRefresher
 import com.rzh.valo.ui.ValoLargeTitle
 import com.rzh.valo.ui.ValoTabPage
 import com.rzh.valo.ui.components.ValoGroupedCard
-import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalContentPadding
 import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalEdgeToEdge
 import io.github.neoruaa.glasmio.ui.GlasmioListRow
@@ -114,26 +103,44 @@ fun SettingsScreen(
                                 )
                             },
                         )
-                        SettingsDivider()
-                        SwitchRow(
+                        GlasmioListRow(
                             title = "液体玻璃",
                             subtitle = "玻璃折射与高光效果",
-                            checked = liquidGlassEnabled,
-                            onCheckedChange = { viewModel.setLiquidGlassEnabled(it) },
+                            showTopSeparator = true,
+                            showDisclosure = false,
+                            onClick = { viewModel.setLiquidGlassEnabled(!liquidGlassEnabled) },
+                            trailing = {
+                                GlasmioSwitch(
+                                    checked = liquidGlassEnabled,
+                                    onCheckedChange = { viewModel.setLiquidGlassEnabled(it) },
+                                )
+                            },
                         )
-                        SettingsDivider()
-                        SwitchRow(
+                        GlasmioListRow(
                             title = "降低透明度",
                             subtitle = "纯色替代毛玻璃",
-                            checked = reduceTransparency,
-                            onCheckedChange = { viewModel.setReduceTransparency(it) },
+                            showTopSeparator = true,
+                            showDisclosure = false,
+                            onClick = { viewModel.setReduceTransparency(!reduceTransparency) },
+                            trailing = {
+                                GlasmioSwitch(
+                                    checked = reduceTransparency,
+                                    onCheckedChange = { viewModel.setReduceTransparency(it) },
+                                )
+                            },
                         )
-                        SettingsDivider()
-                        SwitchRow(
+                        GlasmioListRow(
                             title = "顶栏渐进模糊",
                             subtitle = "滚动时顶栏下方内容模糊渐显",
-                            checked = headerBlurEnabled,
-                            onCheckedChange = { viewModel.setHeaderBlurEnabled(it) },
+                            showTopSeparator = true,
+                            showDisclosure = false,
+                            onClick = { viewModel.setHeaderBlurEnabled(!headerBlurEnabled) },
+                            trailing = {
+                                GlasmioSwitch(
+                                    checked = headerBlurEnabled,
+                                    onCheckedChange = { viewModel.setHeaderBlurEnabled(it) },
+                                )
+                            },
                         )
                     }
                 }
@@ -181,40 +188,4 @@ fun SettingsScreen(
             }
         }
     }
-}
-
-/** 开关行：标题 + 说明 + 右侧 GlasmioSwitch */
-@Composable
-private fun SwitchRow(
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = GlasmioTheme.textStyles.body)
-            Text(
-                subtitle,
-                style = GlasmioTheme.textStyles.footnote,
-                color = GlasmioTheme.colors.secondaryContent,
-            )
-        }
-        Spacer(Modifier.width(12.dp))
-        GlasmioSwitch(checked, onCheckedChange)
-    }
-}
-
-@Composable
-private fun SettingsDivider() {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp)
-            .background(GlasmioTheme.colors.separator)
-            .height(1.dp),
-    )
 }

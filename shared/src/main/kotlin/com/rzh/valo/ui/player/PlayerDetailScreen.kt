@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,9 +45,9 @@ import com.rzh.valo.ui.components.StatsTableHeaderRow
 import com.rzh.valo.ui.components.TeamLogo
 import com.rzh.valo.ui.components.squircleShape
 import com.rzh.valo.ui.components.tableZebraColor
-import com.rzh.valo.ui.icons.ValoIcons
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.systemGray5
+import io.github.neoruaa.glasmio.icons.SfIcon
 import io.github.neoruaa.glasmio.scaffold.GlasmioPullToRefreshBox
 import io.github.neoruaa.glasmio.ui.GlasmioButton
 import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
@@ -237,11 +236,11 @@ private fun TeamRow(team: TeamRef, onOpenTeam: (String, String, String, String) 
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        Icon(
-            ValoIcons.KeyboardArrowRight,
+        SfIcon(
+            "chevron.right",
             contentDescription = "进入战队主页",
             tint = GlasmioTheme.colors.tertiaryContent,
-            modifier = Modifier.size(16.dp),
+            size = 14.dp,
         )
     }
 }
@@ -297,11 +296,11 @@ private fun CareerRow(career: PlayerCareer, onOpenTeam: (String, String, String,
             }
         }
         if (clickable) {
-            Icon(
-                ValoIcons.KeyboardArrowRight,
+            SfIcon(
+                "chevron.right",
                 contentDescription = "进入战队主页",
                 tint = GlasmioTheme.colors.tertiaryContent,
-                modifier = Modifier.size(16.dp),
+                size = 14.dp,
             )
         }
     }
@@ -506,11 +505,11 @@ private fun AchievementRow(
             maxLines = 1,
         )
         if (matchId.isNotBlank()) {
-            Icon(
-                ValoIcons.KeyboardArrowRight,
+            SfIcon(
+                "chevron.right",
                 contentDescription = "查看比赛",
                 tint = GlasmioTheme.colors.tertiaryContent,
-                modifier = Modifier.size(16.dp),
+                size = 14.dp,
             )
         }
     }

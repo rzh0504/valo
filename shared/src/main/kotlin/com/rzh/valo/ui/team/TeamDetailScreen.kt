@@ -55,10 +55,10 @@ import com.rzh.valo.ui.components.StatsTableHeaderRow
 import com.rzh.valo.ui.components.TeamLogo
 import com.rzh.valo.ui.components.squircleShape
 import com.rzh.valo.ui.components.tableZebraColor
-import com.rzh.valo.ui.icons.ValoIcons
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.systemGray5
 import io.github.neoruaa.glasmio.glass.GlassEmphasis
+import io.github.neoruaa.glasmio.icons.SfIcon
 import io.github.neoruaa.glasmio.scaffold.GlasmioPullToRefreshBox
 import io.github.neoruaa.glasmio.ui.GlasmioButton
 import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
@@ -169,19 +169,20 @@ private fun RecentMatchesSection(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
+                .clip(squircleShape(6.dp))
                 .clickable(onClick = onOpenSchedule)
-                .padding(start = 8.dp, top = 2.dp, bottom = 2.dp),
+                .padding(horizontal = 6.dp, vertical = 6.dp),
         ) {
             Text(
                 "全部赛程",
                 style = GlasmioTheme.textStyles.footnote,
                 color = GlasmioTheme.colors.accent,
             )
-            androidx.compose.material3.Icon(
-                ValoIcons.KeyboardArrowRight,
+            SfIcon(
+                "chevron.right",
                 contentDescription = "进入全部赛程",
                 tint = GlasmioTheme.colors.accent,
-                modifier = Modifier.size(14.dp),
+                size = 13.dp,
             )
         }
     }) {
@@ -346,19 +347,20 @@ private fun TeamRewardCard(rewards: List<TeamReward>, onOpenRewards: () -> Unit)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
+                        .clip(squircleShape(6.dp))
                         .clickable(onClick = onOpenRewards)
-                        .padding(start = 8.dp, top = 2.dp, bottom = 2.dp),
+                        .padding(horizontal = 6.dp, vertical = 6.dp),
                 ) {
                     Text(
                         "查看全部",
                         style = GlasmioTheme.textStyles.footnote,
                         color = GlasmioTheme.colors.accent,
                     )
-                    androidx.compose.material3.Icon(
-                        ValoIcons.KeyboardArrowRight,
+                    SfIcon(
+                        "chevron.right",
                         contentDescription = "查看全部赛事名次",
                         tint = GlasmioTheme.colors.accent,
-                        modifier = Modifier.size(14.dp),
+                        size = 13.dp,
                     )
                 }
             }
@@ -460,11 +462,11 @@ private fun RosterRow(member: RosterMember, onOpenPlayer: (String, String, Strin
         }
         if (playerId != null) {
             Spacer(Modifier.width(4.dp))
-            androidx.compose.material3.Icon(
-                ValoIcons.KeyboardArrowRight,
+            SfIcon(
+                "chevron.right",
                 contentDescription = "进入选手详情",
                 tint = GlasmioTheme.colors.tertiaryContent,
-                modifier = Modifier.size(16.dp),
+                size = 14.dp,
             )
         }
     }

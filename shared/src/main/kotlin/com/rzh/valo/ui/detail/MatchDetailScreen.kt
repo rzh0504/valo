@@ -52,6 +52,7 @@ import com.rzh.valo.ui.icons.ValoIcons
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.IosPageHorizontalPadding
 import io.github.neoruaa.glasmio.core.systemGray5
+import io.github.neoruaa.glasmio.icons.SfIcon
 import io.github.neoruaa.glasmio.scaffold.GlasmioPullToRefreshBox
 import io.github.neoruaa.glasmio.ui.GlasmioButton
 import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
@@ -164,6 +165,7 @@ private fun DetailContent(
                 Modifier
                     .clip(ContinuousRoundedRectangle(8.dp))
                     .clickable { onOpenTournament(tournamentId, tournamentLabel) }
+                    .padding(horizontal = 6.dp, vertical = 4.dp)
             } else {
                 Modifier
             },
@@ -177,11 +179,11 @@ private fun DetailContent(
             )
             if (tournamentId != null) {
                 Spacer(Modifier.width(2.dp))
-                Icon(
-                    ValoIcons.KeyboardArrowRight,
+                SfIcon(
+                    "chevron.right",
                     contentDescription = "进入赛事主页",
                     tint = colors.secondaryContent,
-                    modifier = Modifier.size(16.dp),
+                    size = 14.dp,
                 )
             }
         }
@@ -300,22 +302,18 @@ private fun TeamBlock(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
-        modifier = modifier,
+        modifier = modifier
+            .clip(ContinuousRoundedRectangle(12.dp))
+            .then(
+                if (participant != null && onLogoClick != null) {
+                    Modifier.clickable(onClick = onLogoClick)
+                } else {
+                    Modifier
+                },
+            )
+            .padding(vertical = 4.dp, horizontal = 4.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .clip(CircleShape)
-                .then(
-                    if (participant != null && onLogoClick != null) {
-                        Modifier.clickable(onClick = onLogoClick)
-                    } else {
-                        Modifier
-                    }
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            TeamLogo(participant?.icon, size = 60, shape = CircleShape)
-        }
+        TeamLogo(participant?.icon, size = 60, shape = CircleShape)
         Spacer(Modifier.height(8.dp))
         Text(
             participant?.nameMain ?: "待定",
