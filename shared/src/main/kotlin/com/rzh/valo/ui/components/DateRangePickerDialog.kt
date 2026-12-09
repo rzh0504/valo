@@ -67,6 +67,8 @@ fun DateRangePickerDialog(
         }
     }
 
+    val currentMonth = todayOrAnchor().withDayOfMonth(1)
+
     GlasmioBottomSheet(
         onDismissRequest = onDismiss,
         visible = visible,
@@ -74,11 +76,26 @@ fun DateRangePickerDialog(
         // 内容高度自适应，避免全高留白
         fitContent = true,
         topBar = {
-            GlasmioSheetTopToolbar("选择日期范围", actions = {
-                GlasmioSheetToolbarButton(onClick = onDismiss) {
-                    SfIcon("xmark", "关闭")
-                }
-            })
+            GlasmioSheetTopToolbar(
+                title = "选择日期范围",
+                navigation = if (monthAnchor != currentMonth) {
+                    {
+                        GlasmioButton(
+                            onClick = { monthAnchor = currentMonth },
+                            size = GlasmioButtonSize.Small,
+                        ) {
+                            Text("本月")
+                        }
+                    }
+                } else {
+                    null
+                },
+                actions = {
+                    GlasmioSheetToolbarButton(onClick = onDismiss) {
+                        SfIcon("xmark", "关闭")
+                    }
+                },
+            )
         },
     ) {
         val sheetPadding = LocalGlasmioSheetContentPadding.current
