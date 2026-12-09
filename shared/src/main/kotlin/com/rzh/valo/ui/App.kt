@@ -39,9 +39,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.toMutableStateList
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -91,6 +93,7 @@ import io.github.neoruaa.glasmio.scaffold.GlasmioHeaderAction
 import io.github.neoruaa.glasmio.scaffold.GlasmioHeaderGroup
 import io.github.neoruaa.glasmio.scaffold.GlasmioHeaderSpec
 import io.github.neoruaa.glasmio.scaffold.GlasmioNavigationOperation
+import io.github.neoruaa.glasmio.scaffold.GlasmioNavigationPhase
 import io.github.neoruaa.glasmio.scaffold.GlasmioNavigationScaffold
 import io.github.neoruaa.glasmio.scaffold.GlasmioNavigationScrollState
 import io.github.neoruaa.glasmio.scaffold.GlasmioPageTitle
@@ -108,7 +111,9 @@ import io.github.neoruaa.glasmio.ui.GlasmioNavigationBar
 import io.github.neoruaa.glasmio.ui.GlasmioTabItem
 import io.github.neoruaa.glasmio.ui.GlasmioTextSelectionHost
 import io.github.neoruaa.glasmio.ui.NavigationBarSurfaceHeight
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** 底栏悬浮在系统导航栏之上额外留出的间距 */
 private val BottomBarMargin = 12.dp
@@ -303,7 +308,7 @@ private fun AppRoot(deepLink: DeepLinkState) {
 
     val bottomBackdrop = rememberSharedGlassBackdrop(navigationBackdrop, navigationBackdrop)
     val bottomBarInsets = WindowInsets.navigationBars
-    val bottomPadding by rememberUpdatedState(
+    val bottomPaddingState = rememberUpdatedState(
         bottomBarInsets.asPaddingValues().calculateBottomPadding() +
             NavigationBarSurfaceHeight + BottomBarMargin,
     )
@@ -360,18 +365,29 @@ private fun AppRoot(deepLink: DeepLinkState) {
             ) { headerPadding ->
                 CompositionLocalProvider(LocalValoBodyPadding provides headerPadding) {
                     Box(Modifier.fillMaxSize()) {
-                        val entryProvider: (EntryKey) -> NavEntry<EntryKey> = { key ->
-                            NavEntry(key = key, contentKey = key) {
-                                ValoEntryContent(
-                                    key = key,
-                                    currentKeyState = currentKeyState,
-                                    navigationBackdrop = navigationBackdrop,
-                                    navigationScrollState = navigationScrollState,
-                                    expandOnScrollUp = expandOnScrollUp,
-                                    headerEntry = ::headerEntry,
-                                    bottomPadding = bottomPadding,
-                                    onNavigate = navigate,
-                                )
+                        val entryProvider: (EntryKey) -> NavEntry<EntryKey> = remember(
+                            currentKeyState,
+                            headerMotion,
+                            navigationBackdrop,
+                            navigationScrollState,
+                            expandOnScrollUp,
+                            bottomPaddingState,
+                            navigate,
+                        ) {
+                            { key ->
+                                NavEntry(key = key, contentKey = key) {
+                                    ValoEntryContent(
+                                        key = key,
+                                        currentKeyState = currentKeyState,
+                                        headerMotion = headerMotion,
+                                        navigationBackdrop = navigationBackdrop,
+                                        navigationScrollState = navigationScrollState,
+                                        expandOnScrollUp = expandOnScrollUp,
+                                        headerEntry = ::headerEntry,
+                                        bottomPadding = bottomPaddingState.value,
+                                        onNavigate = navigate,
+                                    )
+                                }
                             }
                         }
                         // 各页签独立装饰，停在后台的页面仍保有可保存状态
@@ -494,6 +510,7 @@ private fun AppRoot(deepLink: DeepLinkState) {
 private fun ValoEntryContent(
     key: EntryKey,
     currentKeyState: State<EntryKey>,
+    headerMotion: GlasmioNavHeaderMotion,
     navigationBackdrop: LayerBackdrop,
     navigationScrollState: GlasmioNavigationScrollState,
     expandOnScrollUp: NestedScrollConnection,
@@ -502,6 +519,21 @@ private fun ValoEntryContent(
     onNavigate: (Route) -> Unit,
 ) {
     val route = key.route
+    // 二级详情页推入时先让 350ms 位移动画跑完主程，再挂载较重的详情内容与网络/图片加载，
+    // 避免动画中途触发布局尖峰掉帧；已挂载过的页面经 rememberSaveable 保持，侧滑返回时立即可见
+    var contentMounted by rememberSaveable(key.uid) { mutableStateOf(key.level == 0) }
+    LaunchedEffect(key.uid) {
+        if (!contentMounted) {
+            withFrameNanos { }
+            withTimeoutOrNull(260L) {
+                snapshotFlow {
+                    val f = headerMotion.frame.value
+                    f.phase == GlasmioNavigationPhase.Idle || f.toEntryKey != key
+                }.first { it }
+            }
+            contentMounted = true
+        }
+    }
     // 仅当前活跃页面转发滚动事件，避免直接读取 currentKey 导致所有后台保活页签在切页首帧重组
     val gatedScrollConnection = remember(key, currentKeyState, navigationScrollState, expandOnScrollUp) {
         object : NestedScrollConnection {
@@ -547,7 +579,7 @@ private fun ValoEntryContent(
                         .nestedScroll(gatedScrollConnection),
                 ) {
                     Box(Modifier.fillMaxSize()) {
-                        when (route) {
+                        if (contentMounted) when (route) {
                             Route.Home -> HomeScreen(
                                 onOpenMatch = { onNavigate(Route.Match(it)) },
                                 bottomPadding = bottomPadding,
