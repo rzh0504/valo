@@ -19,9 +19,9 @@
 ## P5 体积、baseline profile、文档
 
 - 图标资产：已按「排除资产 + 自带矢量图标」落地。`androidApp` 以 `androidResources.ignoreAssetsPattern = "*.sfc"` 排除 glasmio-icons 的全量符号分片（`packaging.resources.excludes` 对 AAR assets 无效），`ValoSymbolResolver` 覆盖界面与 Glasmio 组件用到的全部符号名（页签、返回、筛选、日历、奖杯、勾选、搜索、chevron 等）。debug APK 由 167MB 降至 90MB；release 仍需实测。
-- baseline profile：`androidApp/src/release/generated/baselineProfiles/startup-prof.txt` 仍是 miuix 版本，需用 `baselineprofile` 模块重新生成。
-- 截图：`screenshot/*.webp` 重拍（今天 / 赛程 / 比赛详情）。
-- README：删除 KMP、iOS、miuix 描述，改为纯 Android + Glasmio；补第三方许可（Glasmio、capsule、miuix 传递依赖）。
+- baseline profile：已用 `:androidApp:generateBaselineProfile` 在模拟器重新生成（用例改为点底栏切换页签），`startup-prof.txt` / `baseline-prof.txt` 已更新并含 Glasmio 与新 `AppKt` 路径。
+- 截图：`screenshot/*.webp` 仍是旧界面，待重拍（今天 / 赛程 / 比赛详情）。
+- README：已改为纯 Android + Glasmio，补充 Glasmio / miuix（传递依赖）/ Capsule 的 Apache-2.0 说明。
 - 版本号：`androidApp/build.gradle.kts` 的 `versionCode` / `versionName`（当前 15 / 1.0.14），发版时同步。
 
 ## P6 验收

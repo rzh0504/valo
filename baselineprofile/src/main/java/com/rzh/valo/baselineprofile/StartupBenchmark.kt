@@ -39,17 +39,21 @@ class StartupBenchmark {
             device.displayWidth / 2, device.displayHeight * 4 / 5, 40)
         device.waitForIdle()
 
-        // 横滑到「赛程」页：覆盖 Pager 切页 + 日期吸顶列表渲染路径，再滑回
-        device.swipe(device.displayWidth * 9 / 10, device.displayHeight / 2,
-            device.displayWidth / 10, device.displayHeight / 2, 30)
+        // 点底栏切到「赛程」：覆盖页签切换 + 日期吸顶列表渲染路径
+        val bottomBarY = device.displayHeight * 94 / 100
+        device.click(device.displayWidth * 39 / 100, bottomBarY)
         device.waitForIdle()
         repeat(2) {
             device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 4,
                 device.displayWidth / 2, device.displayHeight / 4, 40)
             device.waitForIdle()
         }
-        device.swipe(device.displayWidth / 10, device.displayHeight / 2,
-            device.displayWidth * 9 / 10, device.displayHeight / 2, 30)
+        device.swipe(device.displayWidth / 2, device.displayHeight / 4,
+            device.displayWidth / 2, device.displayHeight * 3 / 4, 40)
+        device.waitForIdle()
+
+        // 切回「今天」页签
+        device.click(device.displayWidth * 17 / 100, bottomBarY)
         device.waitForIdle()
     }
 }
