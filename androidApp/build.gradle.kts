@@ -18,7 +18,7 @@ android {
 
     defaultConfig {
         applicationId = "com.rzh.valo"
-        minSdk = 26
+        minSdk = 31
         targetSdk = 36
         versionCode = 15
         // CI 发版时由 tag 覆盖（-PvaloVersionName=x.y.z），本地构建保持默认
@@ -72,8 +72,8 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.13.0")
 
     // 桌面小组件（Android 专属）：Glance + WorkManager，配色与 shared 主题一致
-    implementation(platform("androidx.compose:compose-bom:2026.08.00"))
-    implementation("androidx.compose.material3:material3:1.5.0-alpha27")
+    implementation(platform("androidx.compose:compose-bom:2026.09.00"))
+    implementation("androidx.compose.material3:material3")
     implementation("androidx.glance:glance-appwidget:1.2.0")
     implementation("androidx.work:work-runtime-ktx:2.10.2")
     implementation("io.coil-kt.coil3:coil:3.2.0")

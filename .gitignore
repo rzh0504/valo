@@ -3,7 +3,6 @@
 build/
 shared/build/
 androidApp/build/
-iOS/
 
 # IDE
 .idea/
@@ -21,6 +20,5 @@ keystore.properties
 *.keystore
 .kotlin/
 .DS_Store
-iosApp/DerivedData/
 .delta/
 .zcodeignore

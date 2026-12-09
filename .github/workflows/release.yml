@@ -24,10 +24,9 @@ jobs:
       - name: 运行共享模块单测
         run: |
           chmod +x gradlew
-          ./gradlew :shared:testAndroidHostTest
+          ./gradlew :shared:testDebugUnitTest
 
-  # 先建 Release（带自动变更说明），Android / iOS 两个构建 job 再并行附加产物，
-  # 避免两边并发创建同一 Release 的竞争
+  # 先建 Release（带自动变更说明），Android 构建 job 再附加产物
   create-release:
     needs: test
     runs-on: ubuntu-24.04
@@ -80,50 +79,3 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: valo-${{ github.ref_name }}.apk
-
-  # 未签名 IPA：工程无共享 scheme，用 -target 构建；
-  # -derivedDataPath 与 -target 不兼容，改传 SYMROOT 指定产物目录。
-  # 模拟器包不随发版构建，需要时手动触发 ios.yml 单独出
-  ios:
-    needs: create-release
-    runs-on: macos-15
-    steps:
-      - uses: actions/checkout@v5
-
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: 21
-
-      - uses: gradle/actions/setup-gradle@v4
-
-      - name: 构建 iOS App（未签名）
-        run: |
-          chmod +x gradlew
-          xcodebuild \
-            -project iosApp/iosApp.xcodeproj \
-            -target iosApp \
-            -configuration Release \
-            -sdk iphoneos \
-            SYMROOT="$PWD/build/ios-products" \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGN_IDENTITY= \
-            build
-
-      # IPA：Payload/<App>.app 结构，供真机自签
-      - name: 打包产物
-        run: |
-          APP_PATH=$(find build/ios-products -type d -name "*.app" | head -n 1)
-          if [ -z "$APP_PATH" ]; then
-            echo "::error::未找到 .app 构建产物"
-            exit 1
-          fi
-          rm -rf Payload
-          mkdir Payload
-          cp -R "$APP_PATH" Payload/
-          zip -qr "valo-${GITHUB_REF_NAME}-ios-unsigned.ipa" Payload
-
-      - name: 上传到 GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          files: valo-${{ github.ref_name }}-ios-unsigned.ipa

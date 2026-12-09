@@ -21,4 +21,4 @@ jobs:
       - name: 运行共享模块单测与 Android Debug 编译检查
         run: |
           chmod +x gradlew
-          ./gradlew :shared:testAndroidHostTest :androidApp:compileDebugKotlin
+          ./gradlew :shared:testDebugUnitTest :androidApp:compileDebugKotlin
