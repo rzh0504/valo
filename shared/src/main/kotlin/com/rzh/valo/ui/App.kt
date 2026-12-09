@@ -2,6 +2,7 @@ package com.rzh.valo.ui
 
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -20,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -168,11 +170,11 @@ private fun AppRoot(deepLink: DeepLinkState) {
         ),
     ) { TopLevelRoutes.associateWith { mutableStateListOf(entryKey(it)) } }
     var selectedIndex by rememberSaveable { mutableIntStateOf(0) }
-    var previousIndex by rememberSaveable { mutableIntStateOf(0) }
     val selectedRoot = TopLevelRoutes[selectedIndex]
-    val previousRoot = TopLevelRoutes[previousIndex]
     val activeStack = tabStacks.getValue(selectedRoot)
-    val currentKey by rememberUpdatedState(activeStack.last())
+    val currentKeyState = rememberUpdatedState(activeStack.last())
+    val currentKey = currentKeyState.value
+    val retainedTabKeys = remember(tabStacks) { tabStacks.values.map { it.first() }.toSet() }
 
     val headerEntries = remember { mutableMapOf<EntryKey, ValoHeaderEntry>() }
     fun headerEntry(key: EntryKey): ValoHeaderEntry = headerEntries.getOrPut(key) {
@@ -198,7 +200,7 @@ private fun AppRoot(deepLink: DeepLinkState) {
             ): Offset {
                 if (consumed.y > 0f) {
                     upwardScrollPx += consumed.y
-                    val atTop = headerEntry(currentKey).pageScroll?.canScrollBackward == false
+                    val atTop = headerEntry(currentKeyState.value).pageScroll?.canScrollBackward == false
                     if (navigationScrollState.isCompact && (upwardScrollPx >= expandThresholdPx || atTop)) {
                         navigationScrollState.expand()
                         upwardScrollPx = 0f
@@ -233,7 +235,6 @@ private fun AppRoot(deepLink: DeepLinkState) {
                 }
             }
         } else {
-            previousIndex = selectedIndex
             selectedIndex = index
         }
     }
@@ -247,14 +248,17 @@ private fun AppRoot(deepLink: DeepLinkState) {
 
     // 导航回调可能被各页签的 NavEntry 长期持有（首次组合时捕获），
     // 因此不能捕获 selectedRoot 值，必须在调用时读取当前选中的页签
-    val navigate: (Route) -> Unit = { route -> push(route, TopLevelRoutes[selectedIndex]) }
-    val navigateBack: () -> Unit = {
-        val stack = tabStacks.getValue(TopLevelRoutes[selectedIndex])
-        if (stack.size > 1) {
-            stack.removeAt(stack.lastIndex)
-        } else if (selectedIndex != 0) {
-            previousIndex = selectedIndex
-            selectedIndex = 0
+    val navigate: (Route) -> Unit = remember(tabStacks) {
+        { route -> push(route, TopLevelRoutes[selectedIndex]) }
+    }
+    val navigateBack: () -> Unit = remember(tabStacks) {
+        {
+            val stack = tabStacks.getValue(TopLevelRoutes[selectedIndex])
+            if (stack.size > 1) {
+                stack.removeAt(stack.lastIndex)
+            } else if (selectedIndex != 0) {
+                selectedIndex = 0
+            }
         }
     }
 
@@ -263,7 +267,6 @@ private fun AppRoot(deepLink: DeepLinkState) {
         val matchId = deepLink.pendingMatchId ?: return@LaunchedEffect
         deepLink.pendingMatchId = null
         if (selectedIndex != 0) {
-            previousIndex = selectedIndex
             selectedIndex = 0
         }
         push(Route.Match(matchId), Route.Home)
@@ -351,7 +354,7 @@ private fun AppRoot(deepLink: DeepLinkState) {
                             NavEntry(key = key, contentKey = key) {
                                 ValoEntryContent(
                                     key = key,
-                                    currentKey = currentKey,
+                                    currentKeyState = currentKeyState,
                                     navigationBackdrop = navigationBackdrop,
                                     navigationScrollState = navigationScrollState,
                                     expandOnScrollUp = expandOnScrollUp,
@@ -372,16 +375,17 @@ private fun AppRoot(deepLink: DeepLinkState) {
                             }
                         }
                         val selectedEntries = tabEntries.getValue(selectedRoot)
-                        val activeEntries = if (previousRoot == selectedRoot) {
+                        // 对齐 Glasmio 官方示例：非首页签始终以「今天」栈顶兜底，避免连续切 tab 时底层栈频繁变化
+                        val activeEntries = if (selectedRoot == Route.Home) {
                             selectedEntries
                         } else {
-                            listOf(tabEntries.getValue(previousRoot).last()) + selectedEntries
+                            listOf(tabEntries.getValue(Route.Home).last()) + selectedEntries
                         }
                         GlasmioDecoratedNavDisplay(
                             motion = headerMotion,
                             entries = activeEntries,
                             modifier = Modifier.fillMaxSize(),
-                            retainedTabKeys = tabStacks.values.map { it.first() }.toSet(),
+                            retainedTabKeys = retainedTabKeys,
                             onBack = navigateBack,
                             transitionSpec = {
                                 if (sceneUsesTabTransition()) {
@@ -434,7 +438,7 @@ private fun AppRoot(deepLink: DeepLinkState) {
 @Composable
 private fun ValoEntryContent(
     key: EntryKey,
-    currentKey: EntryKey,
+    currentKeyState: State<EntryKey>,
     navigationBackdrop: LayerBackdrop,
     navigationScrollState: GlasmioNavigationScrollState,
     expandOnScrollUp: NestedScrollConnection,
@@ -443,6 +447,38 @@ private fun ValoEntryContent(
     onNavigate: (Route) -> Unit,
 ) {
     val route = key.route
+    // 仅当前活跃页面转发滚动事件，避免直接读取 currentKey 导致所有后台保活页签在切页首帧重组
+    val gatedScrollConnection = remember(key, currentKeyState, navigationScrollState, expandOnScrollUp) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (currentKeyState.value != key) return Offset.Zero
+                return navigationScrollState.nestedScrollConnection.onPreScroll(available, source)
+            }
+
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                if (currentKeyState.value != key) return Offset.Zero
+                navigationScrollState.nestedScrollConnection.onPostScroll(consumed, available, source)
+                expandOnScrollUp.onPostScroll(consumed, available, source)
+                return Offset.Zero
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (currentKeyState.value != key) return Velocity.Zero
+                return navigationScrollState.nestedScrollConnection.onPreFling(available)
+            }
+
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                if (currentKeyState.value != key) return Velocity.Zero
+                navigationScrollState.nestedScrollConnection.onPostFling(consumed, available)
+                expandOnScrollUp.onPostFling(consumed, available)
+                return Velocity.Zero
+            }
+        }
+    }
     CompositionLocalProvider(LocalValoHeaderEntry provides headerEntry(key)) {
         GlasmioBackdropHost(
             sampledColor = LocalGlassColors.current.groupedBackground,
@@ -451,15 +487,9 @@ private fun ValoEntryContent(
             // 弹层/菜单模糊直接采样外层 GlasmioNavigationScaffold 捕获的真实页面内容，避免只模糊纯色底
             CompositionLocalProvider(LocalBlurBackdrop provides navigationBackdrop) {
                 Box(
-                    Modifier.fillMaxSize().then(
-                        if (currentKey == key) {
-                            Modifier
-                                .nestedScroll(navigationScrollState.nestedScrollConnection)
-                                .nestedScroll(expandOnScrollUp)
-                        } else {
-                            Modifier
-                        },
-                    ),
+                    Modifier
+                        .fillMaxSize()
+                        .nestedScroll(gatedScrollConnection),
                 ) {
                     Box(Modifier.fillMaxSize()) {
                         when (route) {
@@ -559,4 +589,4 @@ private fun AnimatedContentTransitionScope<Scene<EntryKey>>.sceneUsesTabTransiti
 }
 
 private fun AnimatedContentTransitionScope<Scene<EntryKey>>.rootTabTransition(): ContentTransform =
-    fadeIn() togetherWith fadeOut()
+    fadeIn(tween(120)) togetherWith fadeOut(tween(90))
