@@ -3,6 +3,7 @@ package com.rzh.valo.ui
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -444,7 +445,8 @@ private fun AppRoot(deepLink: DeepLinkState) {
                 if (activeBottomAction != null) lastBottomAction = activeBottomAction
                 val actionProgress by animateFloatAsState(
                     targetValue = if (activeBottomAction != null) 1f else 0f,
-                    animationSpec = tween(180),
+                    // 与 GlasmioNavigationScrollState 一致的 iOS 0.3s 弹簧，收起与出现节奏同步
+                    animationSpec = spring(dampingRatio = 0.8f, stiffness = 438.6f),
                     label = "bottomActionVisibility",
                 )
                 val liftDistancePx = with(LocalDensity.current) { (NavigationBarSurfaceHeight + 10.dp).toPx() }
@@ -457,11 +459,11 @@ private fun AppRoot(deepLink: DeepLinkState) {
                                 .windowInsetsPadding(bottomBarInsets)
                                 .height(NavigationBarSurfaceHeight)
                                 .graphicsLayer {
-                                    // 底栏收起时停靠在右侧与左侧收起圆钮对齐；底栏展开时平滑上移避让；
+                                    // 底栏收起时停靠在右侧与左侧收起圆钮同高对齐；底栏展开时平滑上移避让；
                                     // 关闭 clip 避免入场缩放裁切胶囊圆弧与液态玻璃阴影
                                     val compact = navigationScrollState.compactProgress.value.coerceIn(0f, 1f)
                                     translationY = -liftDistancePx * (1f - compact)
-                                    alpha = actionProgress
+                                    alpha = actionProgress.coerceIn(0f, 1f)
                                     val s = 0.88f + 0.12f * actionProgress
                                     scaleX = s
                                     scaleY = s
@@ -473,7 +475,8 @@ private fun AppRoot(deepLink: DeepLinkState) {
                                 onClick = action.onClick,
                                 backdrop = bottomBackdrop,
                                 emphasis = GlassEmphasis.Prominent,
-                                size = GlasmioButtonSize.Medium,
+                                size = GlasmioButtonSize.Large,
+                                modifier = Modifier.height(CompactBottomControlSize),
                             ) {
                                 SfIcon(action.iconName, null, size = 18.dp)
                                 Spacer(Modifier.width(6.dp))

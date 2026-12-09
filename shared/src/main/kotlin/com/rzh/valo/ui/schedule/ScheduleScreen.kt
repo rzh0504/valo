@@ -79,10 +79,16 @@ fun ScheduleScreen(
     }
     val scrolledPastToday by remember(state.days, todayIndex) {
         derivedStateOf {
-            // 布局信息未就绪的首帧不显示，避免进页时按钮闪现
-            todayIndex != null &&
-                listState.layoutInfo.visibleItemsInfo.isNotEmpty() &&
-                listState.layoutInfo.visibleItemsInfo.none { it.key == "day_${state.days[todayIndex].date}" }
+            // 布局信息未就绪的首帧不显示；以顶栏下沿（offset = 0）为界，
+            // 避免「今天」已滚进顶栏模糊区后仍在 visibleItemsInfo 中导致按钮滞后出现
+            val visible = listState.layoutInfo.visibleItemsInfo
+            if (todayIndex == null || visible.isEmpty()) {
+                false
+            } else {
+                val todayKey = "day_${state.days[todayIndex].date}"
+                val todayItem = visible.firstOrNull { it.key == todayKey }
+                todayItem == null || todayItem.offset + todayItem.size <= 0
+            }
         }
     }
     val customWindow = state.isCustomWindow
