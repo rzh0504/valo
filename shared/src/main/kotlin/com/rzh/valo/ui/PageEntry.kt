@@ -3,12 +3,9 @@ package com.rzh.valo.ui
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
@@ -127,30 +124,6 @@ internal fun ValoTabPage(
         topBarBlurProgress = { if (blurEnabled) scrollEdge.value else 0f },
     ) { padding ->
         content(ValoPageLayout(title, padding, listState, collapseProgress))
-    }
-}
-
-/** 页签根页（固定条版）：列表上方有常驻控件条（如赛程的日期区间），粘性头固定在常驻条下方 */
-@Composable
-internal fun ValoPinnedTabPage(
-    bottomPadding: Dp,
-    listState: LazyListState = rememberLazyListState(),
-    pinned: @Composable () -> Unit,
-    content: @Composable (PaddingValues) -> Unit,
-) {
-    BindValoPageScroll(listState)
-    val scrollEdge = rememberGlasmioHeaderScrollEdgeState(listState)
-    val blurEnabled = LocalHeaderBlurEnabled.current
-    GlasmioPageBody(
-        contentPadding = valoBodyPadding(bottomPadding),
-        scrollBarState = listState,
-        topBarBlurProgress = { if (blurEnabled) scrollEdge.value else 0f },
-    ) { padding ->
-        Column(Modifier.fillMaxSize()) {
-            Spacer(Modifier.height(padding.calculateTopPadding()))
-            pinned()
-            content(padding)
-        }
     }
 }
 

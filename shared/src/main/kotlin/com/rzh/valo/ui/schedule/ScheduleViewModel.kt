@@ -9,7 +9,6 @@ import com.rzh.valo.data.SettingsStore
 import com.rzh.valo.data.TournamentFilterMeta
 import com.rzh.valo.data.epochToLocalDate
 import com.rzh.valo.data.filterBySchedule
-import com.rzh.valo.data.formatCnDate
 import com.rzh.valo.data.nowMillis
 import com.rzh.valo.data.plusDays
 import com.rzh.valo.data.startOfDayMillis
@@ -44,35 +43,14 @@ data class ScheduleUiState(
     val error: String? = null,
     val days: List<DayGroup> = emptyList(),
     val totalCount: Int = 0,
-    /** 相对默认窗口偏移的周数 */
-    val weekOffset: Int = 0,
-    /** 日期选择器选定的自定义区间（含两端）；非空时优先于周平移 */
+    /** 日期选择器选定的自定义区间（含两端）；非空时替代默认的近程窗口 */
     val customStart: LocalDate? = null,
     val customEnd: LocalDate? = null,
     val filter: Int = ScheduleFilter.ALL,
     /** 赛程过滤是否偏离默认设置，用于入口高亮与空态提示 */
     val filterActive: Boolean = false,
 ) {
-    val isDefaultWindow: Boolean get() = weekOffset == 0 && customStart == null
-
-    /** 自定义区间下周平移无意义 */
-    val canShiftWeek: Boolean get() = customStart == null
-
-    val windowLabel: String
-        get() {
-            if (customStart != null) {
-                val end = customEnd ?: customStart
-                return if (end == customStart) {
-                    formatCnDate(customStart)
-                } else {
-                    "${formatCnDate(customStart)} – ${formatCnDate(end)}"
-                }
-            }
-            val today = todayCn()
-            val start = today.plusDays(weekOffset * 7 - ScheduleViewModel.DEFAULT_PAST_DAYS)
-            val end = today.plusDays(ScheduleViewModel.DEFAULT_FUTURE_DAYS + weekOffset * 7)
-            return "${formatCnDate(start)} – ${formatCnDate(end)}"
-        }
+    val isCustomWindow: Boolean get() = customStart != null
 }
 
 class ScheduleViewModel(
@@ -134,11 +112,7 @@ class ScheduleViewModel(
     private fun loadCached() {
         lastRequestedAt = nowMillis()
         viewModelScope.launch {
-            val (start, end) = currentWindow(
-                _state.value.weekOffset,
-                _state.value.customStart,
-                _state.value.customEnd,
-            )
+            val (start, end) = currentWindow(_state.value.customStart, _state.value.customEnd)
             val cached = repository.cachedSchedule(start, end)
             if (cached.isNotEmpty()) {
                 items = cached
@@ -153,24 +127,22 @@ class ScheduleViewModel(
         lastRequestedAt = nowMillis()
         loadJob?.cancel()
         fetchFilterMeta()
-        val requestedOffset = _state.value.weekOffset
         val requestedCustomStart = _state.value.customStart
         val requestedCustomEnd = _state.value.customEnd
-        val isDefaultWindow = requestedOffset == 0 && requestedCustomStart == null
+        val isCustomWindow = requestedCustomStart != null
         loadJob = viewModelScope.launch {
             _state.update { it.copy(loading = it.days.isEmpty(), refreshing = force, error = null) }
             try {
-                val (start, end) = currentWindow(requestedOffset, requestedCustomStart, requestedCustomEnd)
+                val (start, end) = currentWindow(requestedCustomStart, requestedCustomEnd)
                 val list = repository.schedule(start, end, force)
-                if (_state.value.weekOffset != requestedOffset ||
-                    _state.value.customStart != requestedCustomStart ||
+                if (_state.value.customStart != requestedCustomStart ||
                     _state.value.customEnd != requestedCustomEnd
                 ) {
                     return@launch
                 }
                 items = list
                 // 仅默认窗口写快照，小组件始终消费"近期"数据
-                if (isDefaultWindow) repository.saveSnapshot(list, start, end)
+                if (!isCustomWindow) repository.saveSnapshot(list, start, end)
                 recompute(loading = false, refreshing = false, error = null)
             } catch (e: CancellationException) {
                 throw e
@@ -181,20 +153,12 @@ class ScheduleViewModel(
         }
     }
 
-    fun shiftWeek(delta: Int) {
-        if (!_state.value.canShiftWeek) return
-        items = emptyList()
-        _state.update {
-            it.copy(weekOffset = it.weekOffset + delta, days = emptyList(), totalCount = 0)
-        }
-        loadInternal(force = false)
-    }
-
+    /** 自定义区间回到默认的近程窗口（昨天起） */
     fun backToDefault() {
-        if (_state.value.isDefaultWindow) return
+        if (!_state.value.isCustomWindow) return
         items = emptyList()
         _state.update {
-            it.copy(weekOffset = 0, customStart = null, customEnd = null, days = emptyList(), totalCount = 0)
+            it.copy(customStart = null, customEnd = null, days = emptyList(), totalCount = 0)
         }
         loadCached()
     }
@@ -203,7 +167,7 @@ class ScheduleViewModel(
     fun setCustomRange(start: LocalDate, end: LocalDate) {
         items = emptyList()
         _state.update {
-            it.copy(customStart = start, customEnd = end, weekOffset = 0, days = emptyList(), totalCount = 0)
+            it.copy(customStart = start, customEnd = end, days = emptyList(), totalCount = 0)
         }
         loadInternal(force = false)
     }
@@ -246,24 +210,25 @@ class ScheduleViewModel(
         }
     }
 
-    /** 默认窗口：过去 7 天 + 未来 14 天（含两端，end 换算为次日零点的左闭右开）；左右箭头按周平移。自定义区间优先。 */
-    private fun currentWindow(
-        weekOffset: Int,
-        customStart: LocalDate?,
-        customEnd: LocalDate?,
-    ): Pair<Long, Long> {
+    /**
+     * 默认窗口：昨天 0 点（左闭）起向后取，远期上界仅用于接口分页，
+     * 实际列表受接口页数上限自然截断。自定义区间优先。
+     */
+    private fun currentWindow(customStart: LocalDate?, customEnd: LocalDate?): Pair<Long, Long> {
         if (customStart != null) {
             val end = (customEnd ?: customStart).plusDays(1)
             return customStart.startOfDayMillis() to end.startOfDayMillis()
         }
         val today = todayCn()
-        val start = today.plusDays(weekOffset * 7 - DEFAULT_PAST_DAYS).startOfDayMillis()
-        val end = today.plusDays(DEFAULT_FUTURE_DAYS + weekOffset * 7 + 1).startOfDayMillis()
+        val start = today.plusDays(-DEFAULT_PAST_DAYS).startOfDayMillis()
+        val end = today.plusDays(FUTURE_HORIZON_DAYS + 1).startOfDayMillis()
         return start to end
     }
 
     companion object {
-        const val DEFAULT_PAST_DAYS = 7
-        const val DEFAULT_FUTURE_DAYS = 14
+        /** 默认窗口向前多看 1 天（昨天） */
+        const val DEFAULT_PAST_DAYS = 1
+        /** 远期上界；列表实际按接口分页上限截断 */
+        const val FUTURE_HORIZON_DAYS = 365
     }
 }

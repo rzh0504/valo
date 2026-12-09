@@ -176,8 +176,8 @@ private fun AppRoot(deepLink: DeepLinkState) {
 
     val headerEntries = remember { mutableMapOf<EntryKey, ValoHeaderEntry>() }
     fun headerEntry(key: EntryKey): ValoHeaderEntry = headerEntries.getOrPut(key) {
-        // 赛程页顶栏常驻紧凑样式（日期区间条固定在标题下方，不再滚动折叠）
-        ValoHeaderEntry(alwaysCompact = key.level > 0 || key.route == Route.Schedule)
+        // 页签根页用可折叠大标题；推入的详情页标题常驻紧凑样式
+        ValoHeaderEntry(alwaysCompact = key.level > 0)
     }
 
     val scope = rememberCoroutineScope()
