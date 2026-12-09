@@ -62,18 +62,17 @@ fun AboutScreen(bottomPadding: Dp) {
             }
         }
 
-        if (showDisclaimer) {
-            GlasmioAlertDialog(
-                onDismissRequest = { showDisclaimer = false },
-                title = "免责声明",
-                message = "本应用仅为赛程查询工具，请合理使用；仅供个人学习和研究使用，" +
-                    "不得用于商业用途，请勿高频请求接口。\n\n" +
-                    "数据可能存在延迟或疏漏，赛程与赛果以赛事官方发布为准。\n\n" +
-                    "本应用与 Riot Games 无关，VALORANT 及相关标识归其各自所有者所有。",
-                buttons = listOf(
-                    GlasmioAlertButtonSpec("知道了", { showDisclaimer = false }),
-                ),
-            )
-        }
+        GlasmioAlertDialog(
+            onDismissRequest = { showDisclaimer = false },
+            visible = showDisclaimer,
+            title = "免责声明",
+            message = "本应用仅为赛程查询工具，请合理使用；仅供个人学习和研究使用，" +
+                "不得用于商业用途，请勿高频请求接口。\n\n" +
+                "数据可能存在延迟或疏漏，赛程与赛果以赛事官方发布为准。\n\n" +
+                "本应用与 Riot Games 无关，VALORANT 及相关标识归其各自所有者所有。",
+            buttons = listOf(
+                GlasmioAlertButtonSpec("知道了", { showDisclaimer = false }),
+            ),
+        )
     }
 }

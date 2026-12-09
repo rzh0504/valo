@@ -110,6 +110,14 @@ class TournamentListViewModel(
         persistIfEnabled()
     }
 
+    /** 一键重置所有筛选维度为默认 */
+    fun resetFilters() {
+        updateFilters {
+            it.copy(zone = TournamentZones.ALL, level = null, year = null, status = 0)
+        }
+        persistIfEnabled()
+    }
+
     private fun updateFilters(transform: (TournamentListUiState) -> TournamentListUiState) {
         _state.update { current ->
             val next = transform(current)

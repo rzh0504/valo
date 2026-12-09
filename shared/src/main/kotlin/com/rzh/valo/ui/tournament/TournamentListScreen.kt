@@ -20,6 +20,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -63,6 +65,7 @@ import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalEdgeToEdge
 import io.github.neoruaa.glasmio.ui.GlasmioBottomSheet
 import io.github.neoruaa.glasmio.ui.GlasmioButton
 import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
+import io.github.neoruaa.glasmio.ui.GlasmioSheetToolbarButton
 import io.github.neoruaa.glasmio.ui.GlasmioSheetTopToolbar
 import io.github.neoruaa.glasmio.ui.GlasmioSwitch
 import io.github.neoruaa.glasmio.ui.LocalGlasmioSheetContentPadding
@@ -112,40 +115,68 @@ fun TournamentListScreen(
         when {
             state.loading -> TournamentSkeleton(layout)
 
-            state.error != null && state.items.isEmpty() -> ErrorPane(
-                modifier = Modifier.fillMaxSize().padding(layout.padding),
-                message = state.error!!,
-                onRetry = { viewModel.refresh() },
-            )
-
             else -> GlasmioPullToRefreshBox(
                 isRefreshing = state.refreshing,
                 onRefresh = { viewModel.refresh() },
                 modifier = Modifier.fillMaxSize(),
                 indicatorPadding = PaddingValues(top = layout.padding.calculateTopPadding()),
             ) {
-                TournamentList(state, layout, onOpenTournament)
+                if (state.error != null && state.items.isEmpty()) {
+                    ErrorPane(
+                        modifier = Modifier.fillMaxSize().padding(layout.padding),
+                        message = state.error!!,
+                        onRetry = { viewModel.refresh() },
+                    )
+                } else {
+                    TournamentList(state, layout, onOpenTournament)
+                }
             }
         }
 
-        if (showFilterSheet) {
-            FilterSheet(state, viewModel, onDismiss = { showFilterSheet = false })
-        }
+        FilterSheet(
+            visible = showFilterSheet,
+            state = state,
+            viewModel = viewModel,
+            onDismiss = { showFilterSheet = false },
+        )
     }
 }
 
 /** 筛选弹层：赛区 / 等级 / 年份 / 状态 + 顶栏「保存筛选」（对齐号角网页赛事页，全为客户端过滤） */
 @Composable
 private fun FilterSheet(
+    visible: Boolean,
     state: TournamentListUiState,
     viewModel: TournamentListViewModel,
     onDismiss: () -> Unit,
 ) {
     GlasmioBottomSheet(
         onDismissRequest = onDismiss,
+        visible = visible,
         title = "筛选",
         fitContent = true,
-        topBar = { GlasmioSheetTopToolbar("筛选") },
+        topBar = {
+            GlasmioSheetTopToolbar(
+                title = "筛选",
+                navigation = if (state.filterActive()) {
+                    {
+                        GlasmioButton(
+                            onClick = { viewModel.resetFilters() },
+                            size = GlasmioButtonSize.Small,
+                        ) {
+                            Text("重置")
+                        }
+                    }
+                } else {
+                    null
+                },
+                actions = {
+                    GlasmioSheetToolbarButton(onClick = onDismiss) {
+                        SfIcon("xmark", "关闭")
+                    }
+                },
+            )
+        },
     ) {
         val sheetPadding = LocalGlasmioSheetContentPadding.current
         Column(
@@ -441,7 +472,9 @@ private fun ErrorPane(modifier: Modifier = Modifier, message: String, onRetry: (
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
-        modifier = modifier.padding(32.dp),
+        modifier = modifier
+            .verticalScroll(rememberScrollState())
+            .padding(32.dp),
     ) {
         Text(
             message,

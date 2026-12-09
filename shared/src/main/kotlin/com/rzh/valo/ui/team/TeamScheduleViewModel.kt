@@ -191,6 +191,22 @@ class TeamScheduleViewModel(
         }
     }
 
+    /** 重置弹层内的筛选条件（搜索词、比赛状态、时间范围） */
+    fun resetSheetFilters() {
+        rangeMatches = emptyList()
+        _state.update {
+            it.copy(
+                statusFilter = ScheduleFilter.ALL,
+                query = "",
+                rangePreset = null,
+                rangeLabel = null,
+                rangeStart = null,
+                rangeEnd = null,
+            )
+        }
+        recompute()
+    }
+
     /** 默认视图向历史继续回溯（仅"全部"tab 下可用；赛事/范围视图数据已完整） */
     fun loadMore() {
         val s = _state.value

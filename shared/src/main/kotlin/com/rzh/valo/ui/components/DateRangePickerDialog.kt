@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,14 +53,23 @@ fun DateRangePickerDialog(
     initialEnd: LocalDate?,
     onConfirm: (LocalDate, LocalDate) -> Unit,
     onDismiss: () -> Unit,
+    visible: Boolean = true,
 ) {
     var start by remember { mutableStateOf(initialStart) }
     var end by remember { mutableStateOf(initialEnd) }
     // 月历游标：所选区间的锚点月份（默认当前月）
     var monthAnchor by remember { mutableStateOf((initialStart ?: initialEnd ?: todayOrAnchor()).withDayOfMonth(1)) }
+    LaunchedEffect(visible) {
+        if (visible) {
+            start = initialStart
+            end = initialEnd
+            monthAnchor = (initialStart ?: initialEnd ?: todayOrAnchor()).withDayOfMonth(1)
+        }
+    }
 
     GlasmioBottomSheet(
         onDismissRequest = onDismiss,
+        visible = visible,
         title = "选择日期范围",
         // 内容高度自适应，避免全高留白
         fitContent = true,

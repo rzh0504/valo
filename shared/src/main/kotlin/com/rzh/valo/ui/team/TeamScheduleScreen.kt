@@ -62,6 +62,7 @@ import io.github.neoruaa.glasmio.ui.GlasmioBottomSheet
 import io.github.neoruaa.glasmio.ui.GlasmioButton
 import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
 import io.github.neoruaa.glasmio.ui.GlasmioSearchBar
+import io.github.neoruaa.glasmio.ui.GlasmioSheetToolbarButton
 import io.github.neoruaa.glasmio.ui.GlasmioSheetTopToolbar
 import io.github.neoruaa.glasmio.ui.LocalGlasmioSheetContentPadding
 
@@ -137,28 +138,26 @@ fun TeamScheduleScreen(
             }
         }
 
-        if (showFilterSheet) {
-            FilterSheet(
-                state = state,
-                viewModel = viewModel,
-                onPickCustomRange = {
-                    showFilterSheet = false
-                    showRangePicker = true
-                },
-                onDismiss = { showFilterSheet = false },
-            )
-        }
-        if (showRangePicker) {
-            DateRangePickerDialog(
-                initialStart = state.rangeStart,
-                initialEnd = state.rangeEnd,
-                onConfirm = { start, end ->
-                    viewModel.setRange("custom", "${formatCnDate(start)} – ${formatCnDate(end)}", start, end)
-                    showRangePicker = false
-                },
-                onDismiss = { showRangePicker = false },
-            )
-        }
+        FilterSheet(
+            visible = showFilterSheet,
+            state = state,
+            viewModel = viewModel,
+            onPickCustomRange = {
+                showFilterSheet = false
+                showRangePicker = true
+            },
+            onDismiss = { showFilterSheet = false },
+        )
+        DateRangePickerDialog(
+            visible = showRangePicker,
+            initialStart = state.rangeStart,
+            initialEnd = state.rangeEnd,
+            onConfirm = { start, end ->
+                viewModel.setRange("custom", "${formatCnDate(start)} – ${formatCnDate(end)}", start, end)
+                showRangePicker = false
+            },
+            onDismiss = { showRangePicker = false },
+        )
     }
 }
 
@@ -264,17 +263,51 @@ private fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FilterSheet(
+    visible: Boolean,
     state: TeamScheduleUiState,
     viewModel: TeamScheduleViewModel,
     onPickCustomRange: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     var query by remember { mutableStateOf(TextFieldValue(state.query)) }
+    LaunchedEffect(visible, state.query) {
+        if (visible && query.text != state.query) {
+            query = TextFieldValue(state.query)
+        }
+    }
+    val hasSheetFilters = state.statusFilter != ScheduleFilter.ALL ||
+        state.query.isNotBlank() ||
+        state.rangeStart != null
     GlasmioBottomSheet(
         onDismissRequest = onDismiss,
+        visible = visible,
         title = "筛选",
         fitContent = true,
-        topBar = { GlasmioSheetTopToolbar("筛选") },
+        topBar = {
+            GlasmioSheetTopToolbar(
+                title = "筛选",
+                navigation = if (hasSheetFilters) {
+                    {
+                        GlasmioButton(
+                            onClick = {
+                                query = TextFieldValue("")
+                                viewModel.resetSheetFilters()
+                            },
+                            size = GlasmioButtonSize.Small,
+                        ) {
+                            Text("重置")
+                        }
+                    }
+                } else {
+                    null
+                },
+                actions = {
+                    GlasmioSheetToolbarButton(onClick = onDismiss) {
+                        SfIcon("xmark", "关闭")
+                    }
+                },
+            )
+        },
     ) {
         val sheetPadding = LocalGlasmioSheetContentPadding.current
         Column(
