@@ -49,7 +49,7 @@ import com.rzh.valo.ui.ValoLargeTitle
 import com.rzh.valo.ui.ValoPageLayout
 import com.rzh.valo.ui.ValoTabPage
 import com.rzh.valo.ui.components.OnResumeEffect
-import com.rzh.valo.ui.components.SkeletonMatchCard
+import com.rzh.valo.ui.components.SkeletonBlock
 import com.rzh.valo.ui.components.TeamLogo
 import com.rzh.valo.ui.components.ValoCard
 import com.rzh.valo.ui.components.rememberSkeletonPulse
@@ -291,7 +291,41 @@ private fun TournamentSkeleton(layout: ValoPageLayout) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "title") { ValoLargeTitle(layout.title, layout.collapseProgress) }
-        items(count = 4, key = { "card_$it" }) { SkeletonMatchCard(pulse) }
+        items(count = 5, key = { "card_$it" }) { SkeletonTournamentCard(pulse) }
+    }
+}
+
+/** 赛事骨架卡：行高与结构对齐 [TournamentCard]，加载完成时不跳版 */
+@Composable
+private fun SkeletonTournamentCard(pulse: androidx.compose.runtime.State<Float>) {
+    ValoCard {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.height(40.dp),
+            ) {
+                SkeletonBlock(Modifier.size(36.dp), pulse, squircleShape(8.dp))
+                Spacer(Modifier.width(10.dp))
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    SkeletonBlock(Modifier.fillMaxWidth(0.7f).height(16.dp), pulse, squircleShape(4.dp))
+                    SkeletonBlock(Modifier.fillMaxWidth(0.3f).height(12.dp), pulse, squircleShape(4.dp))
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.height(18.dp),
+            ) {
+                SkeletonBlock(Modifier.size(18.dp, 16.dp), pulse, squircleShape(4.dp))
+                Spacer(Modifier.width(6.dp))
+                SkeletonBlock(Modifier.size(88.dp, 13.dp), pulse)
+                Spacer(Modifier.weight(1f))
+                SkeletonBlock(Modifier.size(64.dp, 14.dp), pulse)
+            }
+        }
     }
 }
 

@@ -46,6 +46,7 @@ import com.rzh.valo.data.MatchStatus
 import com.rzh.valo.data.Participant
 import com.rzh.valo.data.formatTime
 import io.github.neoruaa.glasmio.core.GlasmioTheme
+import io.github.neoruaa.glasmio.core.systemGray4
 import io.github.neoruaa.glasmio.core.systemGray5
 import io.github.neoruaa.glasmio.scaffold.GlasmioProgressIndicator
 
@@ -149,18 +150,18 @@ fun rememberSkeletonPulse(): State<Float> {
     )
 }
 
-/** 骨架灰块 */
+/** 骨架灰块（卡片底色为 systemGray5，占位块用深一档的 systemGray4 保证可见） */
 @Composable
 fun SkeletonBlock(modifier: Modifier = Modifier, pulse: State<Float>, shape: Shape = Capsule()) {
     Box(
         modifier
             .clip(shape)
-            .background(GlasmioTheme.colors.systemGray5)
+            .background(GlasmioTheme.colors.systemGray4)
             .graphicsLayer { alpha = pulse.value },
     )
 }
 
-/** 骨架比赛卡：行结构与 [MatchCard] 一致，加载完成时不跳版 */
+/** 骨架比赛卡：行高、间距与 [MatchCard] 逐行对齐，加载完成时不跳版 */
 @Composable
 fun SkeletonMatchCard(pulse: State<Float>, modifier: Modifier = Modifier) {
     Column(
@@ -170,21 +171,37 @@ fun SkeletonMatchCard(pulse: State<Float>, modifier: Modifier = Modifier) {
             .background(valoCardColor())
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SkeletonBlock(Modifier.size(48.dp, 14.dp), pulse)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.height(26.dp),
+        ) {
+            SkeletonBlock(Modifier.size(40.dp, 14.dp), pulse)
+            Spacer(Modifier.width(8.dp))
+            SkeletonBlock(Modifier.size(52.dp, 24.dp), pulse)
             Spacer(Modifier.weight(1f))
-            SkeletonBlock(Modifier.size(36.dp, 14.dp), pulse)
+            SkeletonBlock(Modifier.size(32.dp, 14.dp), pulse)
         }
-        Spacer(Modifier.height(16.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SkeletonBlock(Modifier.weight(1f).height(22.dp), pulse, squircleShape(4.dp))
-            Spacer(Modifier.width(28.dp))
-            SkeletonBlock(Modifier.size(44.dp, 26.dp), pulse, squircleShape(4.dp))
-            Spacer(Modifier.width(28.dp))
-            SkeletonBlock(Modifier.weight(1f).height(22.dp), pulse, squircleShape(4.dp))
+        Spacer(Modifier.height(10.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.height(30.dp),
+        ) {
+            SkeletonBlock(Modifier.weight(1f).height(18.dp), pulse, squircleShape(4.dp))
+            Spacer(Modifier.width(8.dp))
+            SkeletonBlock(Modifier.size(30.dp), pulse, squircleShape(8.dp))
+            Spacer(Modifier.width(10.dp))
+            Box(Modifier.width(76.dp), contentAlignment = Alignment.Center) {
+                SkeletonBlock(Modifier.size(44.dp, 24.dp), pulse, squircleShape(4.dp))
+            }
+            Spacer(Modifier.width(10.dp))
+            SkeletonBlock(Modifier.size(30.dp), pulse, squircleShape(8.dp))
+            Spacer(Modifier.width(8.dp))
+            SkeletonBlock(Modifier.weight(1f).height(18.dp), pulse, squircleShape(4.dp))
         }
-        Spacer(Modifier.height(16.dp))
-        SkeletonBlock(Modifier.fillMaxWidth(0.6f).height(12.dp), pulse)
+        Spacer(Modifier.height(10.dp))
+        Box(Modifier.height(20.dp), contentAlignment = Alignment.CenterStart) {
+            SkeletonBlock(Modifier.fillMaxWidth(0.55f).height(14.dp), pulse)
+        }
     }
 }
 
