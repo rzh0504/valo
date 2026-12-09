@@ -7,16 +7,9 @@ import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
 /**
- * 轻量内置矢量图标集（Material 24dp 路径），用于底栏页签与列表行箭头；
- * 其余界面图标统一走 Glasmio 的 SF 符号。
+ * 轻量内置矢量图标集（Material 24dp 路径），由 [ValoSymbolResolver] 统一映射给 Glasmio 的 `SfIcon`。
  */
 object ValoIcons {
-
-    val KeyboardArrowRight: ImageVector by lazy {
-        materialIcon("KeyboardArrowRight", autoMirror = true) {
-            add("M9.29,15.88L13.17,12L9.29,8.12c-0.39,-0.39 -0.39,-1.02 0,-1.41c0.39,-0.39 1.02,-0.39 1.41,0l4.59,4.59c0.39,0.39 0.39,1.02 0,1.41L10.7,17.3c-0.39,0.39 -1.02,0.39 -1.41,0C8.91,16.91 8.9,16.27 9.29,15.88z")
-        }
-    }
 
     val ExitToApp: ImageVector by lazy {
         materialIcon("ExitToApp", autoMirror = true) {

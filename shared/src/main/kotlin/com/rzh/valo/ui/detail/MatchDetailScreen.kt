@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -48,7 +47,6 @@ import com.rzh.valo.ui.ValoDetailPage
 import com.rzh.valo.ui.components.StatusPill
 import com.rzh.valo.ui.components.TeamLogo
 import com.rzh.valo.ui.components.bouncyPress
-import com.rzh.valo.ui.icons.ValoIcons
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.IosPageHorizontalPadding
 import io.github.neoruaa.glasmio.core.systemGray5
@@ -386,11 +384,11 @@ private fun LinkPill(link: LinkInfo) {
             overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.width(4.dp))
-        Icon(
-            ValoIcons.ExitToApp,
+        SfIcon(
+            "arrow.up.right.square",
             contentDescription = "打开",
             tint = colors.secondaryContent,
-            modifier = Modifier.size(12.dp),
+            size = 12.dp,
         )
     }
 }

@@ -33,6 +33,7 @@ object ValoSymbolResolver : GlasmioIconResolver {
         "trophy" -> ValoIcons.EmojiEvents
         "line.3.horizontal.decrease" -> ValoIcons.FilterList
         "magnifyingglass" -> ValoIcons.Search
+        "arrow.up.right.square" -> ValoIcons.ExitToApp
         "progress.indicator" -> MaterialGlasmioIconResolver.resolve("progress.indicator")
 
         else -> null
