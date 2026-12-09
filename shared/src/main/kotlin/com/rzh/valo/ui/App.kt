@@ -36,10 +36,14 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavEntry
@@ -180,6 +184,37 @@ private fun AppRoot(deepLink: DeepLinkState) {
     val navigationScrollState = rememberGlasmioNavigationScrollState(
         scrollState = headerEntry(currentKey).pageScroll,
     )
+    // Glasmio 默认仅在顶/底边缘回弹时展开底栏，容易与下拉刷新冲突；
+    // 补充向上滚动监听：列表向回滚动超过阈值或刚到达顶部即展开底栏，无需触发下拉刷新
+    val expandThresholdPx = with(LocalDensity.current) { 24.dp.toPx() }
+    val expandOnScrollUp = remember(navigationScrollState, expandThresholdPx) {
+        object : NestedScrollConnection {
+            private var upwardScrollPx = 0f
+
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                if (consumed.y > 0f) {
+                    upwardScrollPx += consumed.y
+                    val atTop = headerEntry(currentKey).pageScroll?.canScrollBackward == false
+                    if (navigationScrollState.isCompact && (upwardScrollPx >= expandThresholdPx || atTop)) {
+                        navigationScrollState.expand()
+                        upwardScrollPx = 0f
+                    }
+                } else if (consumed.y < 0f) {
+                    upwardScrollPx = 0f
+                }
+                return Offset.Zero
+            }
+
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                upwardScrollPx = 0f
+                return Velocity.Zero
+            }
+        }
+    }
     // 切换页面/页签时展开悬浮底栏，避免切入短内容页后底栏卡在折叠态
     LaunchedEffect(currentKey) {
         navigationScrollState.expand()
@@ -319,6 +354,7 @@ private fun AppRoot(deepLink: DeepLinkState) {
                                     currentKey = currentKey,
                                     navigationBackdrop = navigationBackdrop,
                                     navigationScrollState = navigationScrollState,
+                                    expandOnScrollUp = expandOnScrollUp,
                                     headerEntry = ::headerEntry,
                                     bottomPadding = bottomPadding,
                                     onNavigate = navigate,
@@ -401,6 +437,7 @@ private fun ValoEntryContent(
     currentKey: EntryKey,
     navigationBackdrop: LayerBackdrop,
     navigationScrollState: GlasmioNavigationScrollState,
+    expandOnScrollUp: NestedScrollConnection,
     headerEntry: (EntryKey) -> ValoHeaderEntry,
     bottomPadding: Dp,
     onNavigate: (Route) -> Unit,
@@ -416,7 +453,9 @@ private fun ValoEntryContent(
                 Box(
                     Modifier.fillMaxSize().then(
                         if (currentKey == key) {
-                            Modifier.nestedScroll(navigationScrollState.nestedScrollConnection)
+                            Modifier
+                                .nestedScroll(navigationScrollState.nestedScrollConnection)
+                                .nestedScroll(expandOnScrollUp)
                         } else {
                             Modifier
                         },
