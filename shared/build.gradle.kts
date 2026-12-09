@@ -4,13 +4,13 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
-val miuixVersion = "0.9.4"
+val glasmioVersion = "0.1.6"
 val ktorVersion = "3.2.2"
 val coilVersion = "3.2.0"
 
 android {
     namespace = "com.rzh.valo.shared"
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
 
     defaultConfig {
         minSdk = 31
@@ -33,11 +33,9 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.animation:animation")
 
-    // UI：miuix（HyperOS 风格组件库），迁移到 Glasmio 后移除
-    implementation("top.yukonga.miuix.kmp:miuix-ui:$miuixVersion")
-    implementation("top.yukonga.miuix.kmp:miuix-preference:$miuixVersion")
-    implementation("top.yukonga.miuix.kmp:miuix-nav:$miuixVersion")
-    implementation("top.yukonga.miuix.kmp:miuix-squircle:$miuixVersion")
+    // UI：Glasmio（iOS 液态玻璃设计语言），附带 Navigation3 运行时；
+    // glasmio-scaffold 以 api 传递 miuix-navigation3-ui，依赖树仍会带入 miuix（无法移除）
+    implementation("io.github.neoruaa.glasmio:glasmio-scaffold:$glasmioVersion")
 
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")

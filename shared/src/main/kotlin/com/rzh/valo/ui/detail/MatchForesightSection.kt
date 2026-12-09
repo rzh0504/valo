@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.kyant.shapes.Capsule
 import com.rzh.valo.data.MapRecord
 import com.rzh.valo.data.MatchItem
 import com.rzh.valo.data.Participant
@@ -28,47 +30,38 @@ import com.rzh.valo.ui.components.StatsTableCell
 import com.rzh.valo.ui.components.StatsTableHeaderRow
 import com.rzh.valo.ui.components.StatusPill
 import com.rzh.valo.ui.components.TeamLogo
-import com.rzh.valo.ui.components.squircleShape
 import com.rzh.valo.ui.components.tableZebraColor
+import io.github.neoruaa.glasmio.core.GlasmioTheme
+import io.github.neoruaa.glasmio.core.systemGray5
+import io.github.neoruaa.glasmio.ui.GlasmioCard
+import io.github.neoruaa.glasmio.scaffold.GlasmioProgressIndicator
 import kotlin.math.roundToInt
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CardDefaults
-import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
-import top.yukonga.miuix.kmp.basic.Surface
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 // ---------- 赛前前瞻 ----------
 
 @Composable
 internal fun ForesightSection(foresight: ForesightUiState, main: Participant, guest: Participant) {
-    val scheme = MiuixTheme.colorScheme
     Column(Modifier.fillMaxWidth()) {
         Text(
             "赛前前瞻",
-            style = MiuixTheme.textStyles.headline2,
+            style = GlasmioTheme.textStyles.title3,
             fontWeight = FontWeight.SemiBold,
+            color = GlasmioTheme.colors.content,
         )
         Spacer(Modifier.height(10.dp))
         when {
-            foresight.loading -> Card(
-                cornerRadius = 16.dp,
-                colors = CardDefaults.defaultColors(color = scheme.surfaceContainer),
-            ) {
+            foresight.loading -> GlasmioCard(Modifier.fillMaxWidth()) {
                 Box(
                     Modifier.fillMaxWidth().padding(vertical = 28.dp),
                     contentAlignment = Alignment.Center,
-                ) { InfiniteProgressIndicator() }
+                ) { GlasmioProgressIndicator() }
             }
 
-            foresight.failed -> Card(
-                cornerRadius = 16.dp,
-                colors = CardDefaults.defaultColors(color = scheme.surfaceContainer),
-            ) {
+            foresight.failed -> GlasmioCard(Modifier.fillMaxWidth()) {
                 Text(
                     "前瞻数据加载失败",
-                    style = MiuixTheme.textStyles.body2,
-                    color = scheme.onSurfaceVariantSummary,
+                    style = GlasmioTheme.textStyles.body,
+                    color = GlasmioTheme.colors.secondaryContent,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp),
                 )
@@ -88,7 +81,7 @@ internal fun ForesightSection(foresight: ForesightUiState, main: Participant, gu
                             ) {
                                 Text(
                                     main.displayName,
-                                    style = MiuixTheme.textStyles.footnote1,
+                                    style = GlasmioTheme.textStyles.footnote,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -100,8 +93,9 @@ internal fun ForesightSection(foresight: ForesightUiState, main: Participant, gu
                             Spacer(Modifier.width(12.dp))
                             Text(
                                 "${fight.mainScoreCount?.win ?: 0} : ${fight.guestScoreCount?.win ?: 0}",
-                                style = MiuixTheme.textStyles.title3,
+                                style = GlasmioTheme.textStyles.title3,
                                 fontWeight = FontWeight.Bold,
+                                color = GlasmioTheme.colors.content,
                             )
                             Spacer(Modifier.width(12.dp))
                             Row(
@@ -112,7 +106,7 @@ internal fun ForesightSection(foresight: ForesightUiState, main: Participant, gu
                                 Spacer(Modifier.width(6.dp))
                                 Text(
                                     guest.displayName,
-                                    style = MiuixTheme.textStyles.footnote1,
+                                    style = GlasmioTheme.textStyles.footnote,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -149,7 +143,7 @@ internal fun ForesightSection(foresight: ForesightUiState, main: Participant, gu
 /** 单张地图的双方历史胜率行（斑马行），占优一侧高亮 */
 @Composable
 private fun MapRecordRow(index: Int, map: MapRecord) {
-    val scheme = MiuixTheme.colorScheme
+    val colors = GlasmioTheme.colors
     val mainBetter = map.mainWins * map.guestMatches > map.guestWins * map.mainMatches
     val guestBetter = map.guestWins * map.mainMatches > map.mainWins * map.guestMatches
     Row(
@@ -157,7 +151,7 @@ private fun MapRecordRow(index: Int, map: MapRecord) {
         modifier = Modifier
             .fillMaxWidth()
             .height(40.dp)
-            .background(tableZebraColor(index, scheme))
+            .background(tableZebraColor(index))
             .padding(start = 12.dp),
     ) {
         TeamLogo(map.icon, size = 22)
@@ -165,15 +159,16 @@ private fun MapRecordRow(index: Int, map: MapRecord) {
         Column(Modifier.weight(1f)) {
             Text(
                 map.displayName,
-                style = MiuixTheme.textStyles.body2,
+                style = GlasmioTheme.textStyles.body,
+                color = colors.content,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             if (!map.nameEn.isNullOrBlank() && map.nameEn != map.displayName) {
                 Text(
                     map.nameEn,
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = scheme.onSurfaceVariantSummary,
+                    style = GlasmioTheme.textStyles.caption2,
+                    color = colors.secondaryContent,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -187,16 +182,16 @@ private fun MapRecordRow(index: Int, map: MapRecord) {
 /** 单侧胜率单元格：有场次显示百分比（占优高亮），无数据显示占位符 */
 @Composable
 private fun MapRateCell(wins: Int, matches: Int, highlight: Boolean) {
-    val scheme = MiuixTheme.colorScheme
+    val colors = GlasmioTheme.colors
     Box(Modifier.width(72.dp).fillMaxHeight(), contentAlignment = Alignment.Center) {
         Text(
             if (matches > 0) "${(wins * 100.0 / matches).roundToInt()}%" else "—",
-            style = MiuixTheme.textStyles.body2,
+            style = GlasmioTheme.textStyles.body,
             fontWeight = if (highlight) FontWeight.SemiBold else FontWeight.Normal,
             color = when {
-                highlight -> scheme.primary
-                matches == 0 -> scheme.onSurfaceVariantSummary
-                else -> scheme.onSurface
+                highlight -> colors.accent
+                matches == 0 -> colors.secondaryContent
+                else -> colors.content
             },
             maxLines = 1,
         )
@@ -208,7 +203,7 @@ private fun MapRateCell(wins: Int, matches: Int, highlight: Boolean) {
 /** 历史交手表行（以 [team] 视角，斑马行）：对手 | 日期 | 比分 | 结果 */
 @Composable
 private fun TeamRecentRow(index: Int, team: Participant, match: MatchItem) {
-    val scheme = MiuixTheme.colorScheme
+    val colors = GlasmioTheme.colors
     val versus = match.versus ?: return
     val side = teamSide(versus, team)
     if (side == 0) return
@@ -222,7 +217,7 @@ private fun TeamRecentRow(index: Int, team: Participant, match: MatchItem) {
         modifier = Modifier
             .fillMaxWidth()
             .height(40.dp)
-            .background(tableZebraColor(index, scheme))
+            .background(tableZebraColor(index))
             .padding(start = 12.dp),
     ) {
         TeamLogo(opponent?.icon, size = 22)
@@ -230,14 +225,15 @@ private fun TeamRecentRow(index: Int, team: Participant, match: MatchItem) {
         Column(Modifier.weight(1f)) {
             Text(
                 opponent?.displayName ?: "待定",
-                style = MiuixTheme.textStyles.body2,
+                style = GlasmioTheme.textStyles.body,
+                color = colors.content,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 match.group?.nameMain ?: match.tournament?.nameMain.orEmpty(),
-                style = MiuixTheme.textStyles.footnote2,
-                color = scheme.onSurfaceVariantSummary,
+                style = GlasmioTheme.textStyles.caption2,
+                color = colors.secondaryContent,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -253,17 +249,20 @@ private fun TeamRecentRow(index: Int, team: Participant, match: MatchItem) {
 /** 胜负结果胶囊：胜用主色容器，负用中性灰 */
 @Composable
 private fun ResultPill(won: Boolean) {
-    val scheme = MiuixTheme.colorScheme
-    Surface(
-        shape = squircleShape(8.dp),
-        color = if (won) scheme.primaryContainer else scheme.surfaceContainerHighest,
-        contentColor = if (won) scheme.onPrimaryContainer else scheme.onSurfaceVariantSummary,
+    val colors = GlasmioTheme.colors
+    Box(
+        modifier = Modifier
+            .background(
+                color = if (won) colors.accent.copy(alpha = 0.16f) else colors.systemGray5,
+                shape = Capsule(),
+            )
+            .padding(horizontal = 8.dp, vertical = 3.dp),
     ) {
         Text(
             if (won) "胜" else "负",
-            style = MiuixTheme.textStyles.footnote1,
+            style = GlasmioTheme.textStyles.footnote,
             fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            color = if (won) colors.accent else colors.secondaryContent,
         )
     }
 }

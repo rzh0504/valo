@@ -8,7 +8,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -21,8 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -40,17 +38,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.kyant.shapes.Capsule
 import com.rzh.valo.data.HaojiaoApi
 import com.rzh.valo.data.MatchItem
 import com.rzh.valo.data.MatchStatus
 import com.rzh.valo.data.Participant
 import com.rzh.valo.data.formatTime
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CardDefaults
-import top.yukonga.miuix.kmp.basic.Surface
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.PressFeedbackType
+import io.github.neoruaa.glasmio.core.GlasmioTheme
+import io.github.neoruaa.glasmio.core.systemGray5
+import io.github.neoruaa.glasmio.ui.GlasmioCard
+import io.github.neoruaa.glasmio.scaffold.GlasmioProgressIndicator
 
 /** 未开赛的相对开赛时间；已到点/已开赛返回 null */
 fun relativeStartLabel(startTime: Long, now: Long = com.rzh.valo.data.nowMillis()): String? {
@@ -63,7 +60,7 @@ fun relativeStartLabel(startTime: Long, now: Long = com.rzh.valo.data.nowMillis(
     }
 }
 
-/** Expressive 按压回弹：按下去轻微缩小，松手弹回 */
+/** 按压回弹：按下去轻微缩小，松手弹回 */
 fun Modifier.bouncyPress(interactionSource: MutableInteractionSource): Modifier = composed {
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -81,8 +78,8 @@ fun Modifier.bouncyPress(interactionSource: MutableInteractionSource): Modifier 
 @Composable
 fun TeamLogo(path: String?, size: Int, modifier: Modifier = Modifier, shape: Shape? = null) {
     val url = HaojiaoApi.imageUrl(path)
-    val background = MiuixTheme.colorScheme.surfaceVariant
-    val resolvedShape = shape ?: RoundedCornerShape(4.dp)
+    val background = GlasmioTheme.colors.systemGray5
+    val resolvedShape = shape ?: squircleShape(8.dp)
     if (url != null) {
         AsyncImage(
             model = url,
@@ -105,31 +102,44 @@ fun TeamLogo(path: String?, size: Int, modifier: Modifier = Modifier, shape: Sha
 
 @Composable
 fun StatusPill(status: Int, modifier: Modifier = Modifier) {
-    val scheme = MiuixTheme.colorScheme
+    val colors = GlasmioTheme.colors
     val (label, container, content) = when {
-        status == MatchStatus.LIVE -> Triple("进行中", scheme.primaryContainer, scheme.onPrimaryContainer)
-        status == MatchStatus.FINISHED -> Triple("已结束", scheme.surfaceContainerHighest, scheme.onSurfaceVariantSummary)
-        else -> Triple("未开始", scheme.secondaryContainer, scheme.onSecondaryContainer)
+        status == MatchStatus.LIVE -> Triple(
+            "进行中",
+            colors.accent.copy(alpha = 0.16f),
+            colors.accent,
+        )
+        status == MatchStatus.FINISHED -> Triple("已结束", colors.systemGray5, colors.secondaryContent)
+        else -> Triple("未开始", colors.systemGray5, colors.content)
     }
-    Surface(shape = CircleShape, color = container, contentColor = content, modifier = modifier) {
+    Box(
+        modifier = modifier
+            .clip(Capsule())
+            .background(container),
+    ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
         ) {
             if (status == MatchStatus.LIVE) LiveDot(color = content)
-            Text(label, style = MiuixTheme.textStyles.footnote1, fontWeight = FontWeight.SemiBold)
+            Text(
+                label,
+                style = GlasmioTheme.textStyles.footnote,
+                fontWeight = FontWeight.SemiBold,
+                color = content,
+            )
         }
     }
 }
 
 @Composable
-fun LiveDot(color: Color = MiuixTheme.colorScheme.primary) {
+fun LiveDot(color: Color = GlasmioTheme.colors.accent) {
     // A static marker avoids one frame-clock animation per live card on the home list.
     Box(
         Modifier
             .padding(end = 6.dp)
             .size(7.dp)
-            .clip(CircleShape)
+            .clip(Capsule())
             .background(color),
     )
 }
@@ -154,28 +164,25 @@ fun SkeletonCards(modifier: Modifier = Modifier, cards: Int = 4) {
 
 @Composable
 private fun SkeletonCard() {
-    val scheme = MiuixTheme.colorScheme
-    val block = scheme.surfaceContainerHighest
-    Card(
-        cornerRadius = 16.dp,
-        colors = CardDefaults.defaultColors(color = scheme.surfaceContainer),
-    ) {
+    val colors = GlasmioTheme.colors
+    val block = colors.systemGray5
+    GlasmioCard(Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
             Row {
-                Box(Modifier.size(48.dp, 14.dp).clip(CircleShape).background(block))
+                Box(Modifier.size(48.dp, 14.dp).clip(Capsule()).background(block))
                 Spacer(Modifier.weight(1f))
-                Box(Modifier.size(36.dp, 14.dp).clip(CircleShape).background(block))
+                Box(Modifier.size(36.dp, 14.dp).clip(Capsule()).background(block))
             }
             Spacer(Modifier.height(16.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f).height(22.dp).clip(RoundedCornerShape(4.dp)).background(block))
+                Box(Modifier.weight(1f).height(22.dp).clip(squircleShape(4.dp)).background(block))
                 Spacer(Modifier.width(28.dp))
-                Box(Modifier.size(44.dp, 26.dp).clip(RoundedCornerShape(4.dp)).background(block))
+                Box(Modifier.size(44.dp, 26.dp).clip(squircleShape(4.dp)).background(block))
                 Spacer(Modifier.width(28.dp))
-                Box(Modifier.weight(1f).height(22.dp).clip(RoundedCornerShape(4.dp)).background(block))
+                Box(Modifier.weight(1f).height(22.dp).clip(squircleShape(4.dp)).background(block))
             }
             Spacer(Modifier.height(16.dp))
-            Box(Modifier.fillMaxWidth(0.6f).height(12.dp).clip(CircleShape).background(block))
+            Box(Modifier.fillMaxWidth(0.6f).height(12.dp).clip(Capsule()).background(block))
         }
     }
 }
@@ -187,11 +194,11 @@ fun LoadingPane(modifier: Modifier = Modifier, label: String = "正在获取赛�
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator()
+        GlasmioProgressIndicator()
         Text(
             label,
-            style = MiuixTheme.textStyles.body2,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            style = GlasmioTheme.textStyles.subheadline,
+            color = GlasmioTheme.colors.secondaryContent,
         )
     }
 }
@@ -204,25 +211,20 @@ fun MatchCard(
     /** 未开赛时在时间旁追加相对开赛时间（仅今天页使用，跨天窗口无意义） */
     showCountdown: Boolean = false,
 ) {
-    val scheme = MiuixTheme.colorScheme
+    val colors = GlasmioTheme.colors
     val versus = item.versus
     val main = versus?.mainCamp?.firstOrNull()
     val guest = versus?.guestCamp?.firstOrNull()
     val mainWon = item.isFinished && versus?.isMainWin == 1
     val guestWon = item.isFinished && versus?.isMainWin == 2
 
-    Card(
-        onClick = onClick,
-        cornerRadius = 16.dp,
-        pressFeedbackType = PressFeedbackType.Sink,
-        modifier = modifier,
-    ) {
+    GlasmioCard(onClick = onClick, modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     formatTime(item.startTime),
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = scheme.onSurfaceVariantSummary,
+                    style = GlasmioTheme.textStyles.footnote,
+                    color = colors.secondaryContent,
                 )
                 Spacer(Modifier.width(8.dp))
                 StatusPill(item.status)
@@ -231,16 +233,16 @@ fun MatchCard(
                         Spacer(Modifier.width(8.dp))
                         Text(
                             label,
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = scheme.primary,
+                            style = GlasmioTheme.textStyles.footnote,
+                            color = colors.accent,
                         )
                     }
                 }
                 Spacer(Modifier.weight(1f))
                 Text(
                     "BO${item.boNum}",
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = scheme.onSurfaceVariantSummary,
+                    style = GlasmioTheme.textStyles.footnote,
+                    color = colors.secondaryContent,
                 )
             }
             Spacer(Modifier.height(10.dp))
@@ -254,8 +256,8 @@ fun MatchCard(
             Spacer(Modifier.height(10.dp))
             Text(
                 subtitle(item),
-                style = MiuixTheme.textStyles.body2,
-                color = scheme.onSurfaceVariantSummary,
+                style = GlasmioTheme.textStyles.subheadline,
+                color = colors.secondaryContent,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -274,7 +276,7 @@ private fun subtitle(item: MatchItem): String {
 
 @Composable
 private fun TeamSide(participant: Participant?, winner: Boolean, alignEnd: Boolean, modifier: Modifier = Modifier) {
-    val scheme = MiuixTheme.colorScheme
+    val colors = GlasmioTheme.colors
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = if (alignEnd) Arrangement.End else Arrangement.Start,
@@ -283,9 +285,9 @@ private fun TeamSide(participant: Participant?, winner: Boolean, alignEnd: Boole
         if (alignEnd) {
             Text(
                 participant?.displayName ?: "待定",
-                style = MiuixTheme.textStyles.body1,
+                style = GlasmioTheme.textStyles.body,
                 fontWeight = if (winner) FontWeight.Bold else FontWeight.Normal,
-                color = if (winner) scheme.primary else scheme.onSurface,
+                color = if (winner) colors.accent else colors.content,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.End,
@@ -297,9 +299,9 @@ private fun TeamSide(participant: Participant?, winner: Boolean, alignEnd: Boole
             Spacer(Modifier.width(8.dp))
             Text(
                 participant?.displayName ?: "待定",
-                style = MiuixTheme.textStyles.body1,
+                style = GlasmioTheme.textStyles.body,
                 fontWeight = if (winner) FontWeight.Bold else FontWeight.Normal,
-                color = if (winner) scheme.primary else scheme.onSurface,
+                color = if (winner) colors.accent else colors.content,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -310,7 +312,7 @@ private fun TeamSide(participant: Participant?, winner: Boolean, alignEnd: Boole
 @Composable
 private fun ScoreCenter(item: MatchItem, modifier: Modifier = Modifier) {
     val versus = item.versus
-    val scheme = MiuixTheme.colorScheme
+    val colors = GlasmioTheme.colors
     val showScore = (item.isLive || item.isFinished) && versus?.mainCamp?.isNotEmpty() == true
     Box(modifier, contentAlignment = Alignment.Center) {
         if (showScore) {
@@ -318,16 +320,16 @@ private fun ScoreCenter(item: MatchItem, modifier: Modifier = Modifier) {
                 ScoreText(versus.mainScore ?: "0", item.isFinished && versus.isMainWin == 1)
                 Text(
                     " : ",
-                    style = MiuixTheme.textStyles.body1,
-                    color = scheme.onSurfaceVariantSummary,
+                    style = GlasmioTheme.textStyles.body,
+                    color = colors.secondaryContent,
                 )
                 ScoreText(versus.guestScore ?: "0", item.isFinished && versus.isMainWin == 2)
             }
         } else {
             Text(
                 "vs",
-                style = MiuixTheme.textStyles.body1,
-                color = scheme.onSurfaceVariantSummary,
+                style = GlasmioTheme.textStyles.body,
+                color = colors.secondaryContent,
             )
         }
     }
@@ -335,10 +337,11 @@ private fun ScoreCenter(item: MatchItem, modifier: Modifier = Modifier) {
 
 @Composable
 private fun ScoreText(score: String, isWinner: Boolean) {
+    val colors = GlasmioTheme.colors
     Text(
         score,
-        style = MiuixTheme.textStyles.title2,
+        style = GlasmioTheme.textStyles.title2,
         fontWeight = if (isWinner) FontWeight.Bold else FontWeight.Normal,
-        color = if (isWinner) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+        color = if (isWinner) colors.accent else colors.content,
     )
 }

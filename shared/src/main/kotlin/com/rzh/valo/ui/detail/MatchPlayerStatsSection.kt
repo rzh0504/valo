@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -15,26 +14,26 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.kyant.capsule.ContinuousRoundedRectangle
 import com.rzh.valo.data.MapRoundData
 import com.rzh.valo.data.PlayerMapStats
 import com.rzh.valo.data.PlayerMatchStats
 import com.rzh.valo.data.RoundTeam
 import com.rzh.valo.data.formatFixed
 import com.rzh.valo.ui.components.TeamLogo
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CardDefaults
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.rzh.valo.ui.components.tableHeaderBandColor
+import com.rzh.valo.ui.components.tableZebraColor
+import io.github.neoruaa.glasmio.core.GlasmioTheme
+import io.github.neoruaa.glasmio.ui.GlasmioCard
 
 // ---------- 数据面板：分队卡片 + 固定选手列 + 可横向滚动的数据列 ----------
 
@@ -117,15 +116,10 @@ internal fun TeamStatsCard(
     rows: List<StatsRow>,
     onOpenPlayer: (String, String, String) -> Unit,
 ) {
-    val scheme = MiuixTheme.colorScheme
+    val colors = GlasmioTheme.colors
     val statsScroll = rememberScrollState()
-    val headerBand = scheme.onSurface.copy(alpha = 0.035f)
-    val oddRow = scheme.onSurface.copy(alpha = 0.025f)
-    Card(
-        cornerRadius = 16.dp,
-        insideMargin = PaddingValues(0.dp),
-        colors = CardDefaults.defaultColors(color = scheme.surfaceContainer),
-    ) {
+    val headerBand = tableHeaderBandColor()
+    GlasmioCard(Modifier.fillMaxWidth()) {
         Column {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -135,14 +129,20 @@ internal fun TeamStatsCard(
                 Spacer(Modifier.width(8.dp))
                 Text(
                     team?.short ?: team?.name ?: "队伍",
-                    style = MiuixTheme.textStyles.body1,
+                    style = GlasmioTheme.textStyles.body,
                     fontWeight = FontWeight.Bold,
+                    color = colors.content,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
                 if (score != null) {
-                    Text(score, style = MiuixTheme.textStyles.body1, fontWeight = FontWeight.Bold)
+                    Text(
+                        score,
+                        style = GlasmioTheme.textStyles.body,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.content,
+                    )
                 }
             }
             Row(Modifier.fillMaxWidth()) {
@@ -153,8 +153,8 @@ internal fun TeamStatsCard(
                     ) {
                         Text(
                             "选手",
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = scheme.onSurfaceVariantSummary,
+                            style = GlasmioTheme.textStyles.footnote,
+                            color = colors.secondaryContent,
                             modifier = Modifier.padding(start = 12.dp),
                         )
                     }
@@ -165,7 +165,7 @@ internal fun TeamStatsCard(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(36.dp)
-                                .background(if (index % 2 == 1) oddRow else Color.Transparent)
+                                .background(tableZebraColor(index))
                                 .then(
                                     if (playerId != null) {
                                         Modifier.clickable {
@@ -182,7 +182,7 @@ internal fun TeamStatsCard(
                                     TeamLogo(
                                         icon,
                                         size = 18,
-                                        shape = RoundedCornerShape(6.dp),
+                                        shape = ContinuousRoundedRectangle(6.dp),
                                         modifier = Modifier.offset(x = (j * 12).dp).zIndex(-j.toFloat()),
                                     )
                                 }
@@ -190,7 +190,8 @@ internal fun TeamStatsCard(
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 row.name,
-                                style = MiuixTheme.textStyles.footnote1,
+                                style = GlasmioTheme.textStyles.footnote,
+                                color = colors.content,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -207,7 +208,7 @@ internal fun TeamStatsCard(
                         Row(
                             Modifier
                                 .height(36.dp)
-                                .background(if (index % 2 == 1) oddRow else Color.Transparent),
+                                .background(tableZebraColor(index)),
                         ) {
                             row.cells.forEach { StatCell(it, header = false, width = 68.dp) }
                         }
@@ -221,13 +222,13 @@ internal fun TeamStatsCard(
 
 @Composable
 private fun StatCell(value: String, header: Boolean, width: Dp) {
-    val scheme = MiuixTheme.colorScheme
+    val colors = GlasmioTheme.colors
     Box(Modifier.width(width).fillMaxHeight(), contentAlignment = Alignment.Center) {
         Text(
             value,
-            style = MiuixTheme.textStyles.footnote1,
+            style = GlasmioTheme.textStyles.footnote,
             fontWeight = if (header) FontWeight.Normal else FontWeight.Medium,
-            color = if (header) scheme.onSurfaceVariantSummary else scheme.onSurface,
+            color = if (header) colors.secondaryContent else colors.content,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

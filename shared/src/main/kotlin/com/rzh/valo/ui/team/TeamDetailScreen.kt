@@ -5,12 +5,12 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,11 +21,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import com.rzh.valo.ui.icons.ValoIcons
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -33,7 +33,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.rzh.valo.data.RosterMember
 import com.rzh.valo.data.TeamBase
@@ -44,32 +46,30 @@ import com.rzh.valo.data.formatCnDate
 import com.rzh.valo.data.formatTime
 import com.rzh.valo.ui.LocalAppContainer
 import com.rzh.valo.ui.Route
+import com.rzh.valo.ui.ValoDetailPage
 import com.rzh.valo.ui.components.LoadingPane
 import com.rzh.valo.ui.components.SectionCard
 import com.rzh.valo.ui.components.StatsTableCard
 import com.rzh.valo.ui.components.StatsTableCell
 import com.rzh.valo.ui.components.StatsTableHeaderRow
 import com.rzh.valo.ui.components.TeamLogo
+import com.rzh.valo.ui.components.squircleShape
 import com.rzh.valo.ui.components.tableZebraColor
+import com.rzh.valo.ui.icons.ValoIcons
+import io.github.neoruaa.glasmio.core.GlasmioTheme
+import io.github.neoruaa.glasmio.core.systemGray5
+import io.github.neoruaa.glasmio.glass.GlassEmphasis
+import io.github.neoruaa.glasmio.scaffold.GlasmioPullToRefreshBox
+import io.github.neoruaa.glasmio.ui.GlasmioButton
+import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
+import io.github.neoruaa.glasmio.ui.GlasmioCard
 import kotlin.math.roundToInt
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CardDefaults
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.PullToRefresh
-import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.overScrollVertical
 
 /** 战队详情：基础信息、近期比赛、地图胜率、赛事名次与选手名单，近期比赛行可点进比赛详情 */
 @Composable
 fun TeamDetailScreen(
     route: Route.TeamInfo,
-    onBack: () -> Unit,
+    bottomPadding: Dp,
     onOpenSchedule: () -> Unit,
     onOpenRewards: () -> Unit,
     onOpenPlayer: (String, String, String) -> Unit,
@@ -87,47 +87,42 @@ fun TeamDetailScreen(
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    val scrollBehavior = MiuixScrollBehavior()
-    Scaffold(
-        topBar = {
-            SmallTopAppBar(
-                title = state.base?.displayName?.ifBlank { route.name }?.ifBlank { "战队详情" } ?: route.name.ifBlank { "战队详情" },
-                scrollBehavior = scrollBehavior,
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(ValoIcons.ArrowBack, contentDescription = "返回")
-                    }
-                },
-            )
-        },
-    ) { padding ->
-        PullToRefresh(
+    ValoDetailPage(bottomPadding = bottomPadding) { padding, scrollState ->
+        GlasmioPullToRefreshBox(
             isRefreshing = state.refreshing,
             onRefresh = viewModel::refresh,
-            modifier = Modifier.padding(padding).fillMaxSize(),
+            modifier = Modifier.fillMaxSize(),
+            indicatorPadding = PaddingValues(top = padding.calculateTopPadding()),
         ) {
             when {
                 state.loading -> LoadingPane(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().padding(padding),
                     label = "正在获取战队数据",
                 )
+
                 state.failed -> Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
-                    modifier = Modifier.fillMaxSize().padding(32.dp),
+                    modifier = Modifier.fillMaxSize().padding(padding).padding(32.dp),
                 ) {
-                    Text("战队数据加载失败", textAlign = TextAlign.Center)
+                    Text(
+                        "战队数据加载失败",
+                        style = GlasmioTheme.textStyles.body,
+                        color = GlasmioTheme.colors.secondaryContent,
+                        textAlign = TextAlign.Center,
+                    )
                     Spacer(Modifier.height(12.dp))
-                    TextButton(text = "重试", onClick = viewModel::retry)
+                    GlasmioButton(onClick = viewModel::retry, size = GlasmioButtonSize.Medium) {
+                        Text("重试")
+                    }
                 }
+
                 else -> Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .overScrollVertical()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp),
+                        .verticalScroll(scrollState)
+                        .padding(padding),
                 ) {
-                    Spacer(Modifier.height(4.dp))
                     TeamHeaderCard(state.base, route)
                     Spacer(Modifier.height(12.dp))
                     if (state.detailsLoading) {
@@ -170,23 +165,22 @@ private fun RecentMatchesSection(
     onOpenMatch: (String) -> Unit,
     onOpenSchedule: () -> Unit,
 ) {
-    val scheme = MiuixTheme.colorScheme
     StatsTableCard(title = "近期比赛", action = {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .clickable(onClick = onOpenSchedule)
-                    .padding(start = 8.dp, top = 2.dp, bottom = 2.dp),
+            modifier = Modifier
+                .clickable(onClick = onOpenSchedule)
+                .padding(start = 8.dp, top = 2.dp, bottom = 2.dp),
         ) {
             Text(
                 "全部赛程",
-                style = MiuixTheme.textStyles.footnote1,
-                color = scheme.primary,
+                style = GlasmioTheme.textStyles.footnote,
+                color = GlasmioTheme.colors.accent,
             )
-            Icon(
+            androidx.compose.material3.Icon(
                 ValoIcons.KeyboardArrowRight,
                 contentDescription = "进入全部赛程",
-                tint = scheme.primary,
+                tint = GlasmioTheme.colors.accent,
                 modifier = Modifier.size(14.dp),
             )
         }
@@ -194,8 +188,8 @@ private fun RecentMatchesSection(
         if (matches.isEmpty()) {
             Text(
                 "暂无近期比赛",
-                style = MiuixTheme.textStyles.body2,
-                color = scheme.onSurfaceVariantSummary,
+                style = GlasmioTheme.textStyles.body,
+                color = GlasmioTheme.colors.secondaryContent,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),
             )
@@ -210,7 +204,7 @@ private fun RecentMatchesSection(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(tableZebraColor(index, scheme))
+                        .background(tableZebraColor(index))
                         .clickable { onOpenMatch(match.matchId) }
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                 ) {
@@ -223,14 +217,14 @@ private fun RecentMatchesSection(
                         Column(Modifier.weight(1f)) {
                             Text(
                                 match.opponent?.displayName ?: "待定",
-                                style = MiuixTheme.textStyles.body2,
+                                style = GlasmioTheme.textStyles.body,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
                                 meta,
-                                style = MiuixTheme.textStyles.footnote2,
-                                color = scheme.onSurfaceVariantSummary,
+                                style = GlasmioTheme.textStyles.footnote,
+                                color = GlasmioTheme.colors.secondaryContent,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -268,18 +262,14 @@ private fun DetailsSkeleton() {
 
 @Composable
 private fun SkeletonTable(rows: Int) {
-    val scheme = MiuixTheme.colorScheme
-    val block = scheme.surfaceContainerHighest
-    Card(
-        cornerRadius = 16.dp,
-        colors = CardDefaults.defaultColors(color = scheme.surfaceContainer),
-    ) {
+    val block = GlasmioTheme.colors.systemGray5
+    GlasmioCard(Modifier.fillMaxWidth()) {
         Column(
             Modifier.fillMaxWidth().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             repeat(rows) {
-                Box(Modifier.fillMaxWidth().height(16.dp).clip(RoundedCornerShape(4.dp)).background(block))
+                Box(Modifier.fillMaxWidth().height(16.dp).clip(squircleShape(4.dp)).background(block))
             }
         }
     }
@@ -288,11 +278,7 @@ private fun SkeletonTable(rows: Int) {
 /** 头部：徽标居中，下方一行赛区 · 地点 · 成立时间（不展示简介文本） */
 @Composable
 private fun TeamHeaderCard(base: TeamBase?, route: Route.TeamInfo) {
-    val scheme = MiuixTheme.colorScheme
-    Card(
-        cornerRadius = 16.dp,
-        colors = CardDefaults.defaultColors(color = scheme.surfaceContainer),
-    ) {
+    GlasmioCard(Modifier.fillMaxWidth()) {
         Column(
             Modifier.fillMaxWidth().padding(vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -307,8 +293,8 @@ private fun TeamHeaderCard(base: TeamBase?, route: Route.TeamInfo) {
                 Spacer(Modifier.height(10.dp))
                 Text(
                     meta.joinToString(" · "),
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = scheme.onSurfaceVariantSummary,
+                    style = GlasmioTheme.textStyles.footnote,
+                    color = GlasmioTheme.colors.secondaryContent,
                     textAlign = TextAlign.Center,
                 )
             }
@@ -319,7 +305,6 @@ private fun TeamHeaderCard(base: TeamBase?, route: Route.TeamInfo) {
 /** 逐图胜率（仅近期打过的图，按场次降序） */
 @Composable
 private fun TeamMapCard(maps: List<TeamMapStats>) {
-    val scheme = MiuixTheme.colorScheme
     StatsTableCard(title = "地图胜率") {
         StatsTableHeaderRow("地图", listOf("场次" to 56.dp, "胜率" to 56.dp))
         maps.forEachIndexed { index, map ->
@@ -329,7 +314,7 @@ private fun TeamMapCard(maps: List<TeamMapStats>) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(36.dp)
-                    .background(tableZebraColor(index, scheme)),
+                    .background(tableZebraColor(index)),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -339,7 +324,7 @@ private fun TeamMapCard(maps: List<TeamMapStats>) {
                     Spacer(Modifier.width(8.dp))
                     Text(
                         map.displayName,
-                        style = MiuixTheme.textStyles.body2,
+                        style = GlasmioTheme.textStyles.body,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -354,7 +339,6 @@ private fun TeamMapCard(maps: List<TeamMapStats>) {
 /** 赛事名次与奖金（最近 5 条），标题右侧可进入全部名次 */
 @Composable
 private fun TeamRewardCard(rewards: List<TeamReward>, onOpenRewards: () -> Unit) {
-    val scheme = MiuixTheme.colorScheme
     StatsTableCard(
         title = "赛事名次",
         action = if (rewards.size > REWARD_PREVIEW_COUNT) {
@@ -367,13 +351,13 @@ private fun TeamRewardCard(rewards: List<TeamReward>, onOpenRewards: () -> Unit)
                 ) {
                     Text(
                         "查看全部",
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = scheme.primary,
+                        style = GlasmioTheme.textStyles.footnote,
+                        color = GlasmioTheme.colors.accent,
                     )
-                    Icon(
+                    androidx.compose.material3.Icon(
                         ValoIcons.KeyboardArrowRight,
                         contentDescription = "查看全部赛事名次",
-                        tint = scheme.primary,
+                        tint = GlasmioTheme.colors.accent,
                         modifier = Modifier.size(14.dp),
                     )
                 }
@@ -407,7 +391,6 @@ private fun TeamRosterCard(
 
 @Composable
 private fun RosterRow(member: RosterMember, onOpenPlayer: (String, String, String) -> Unit) {
-    val scheme = MiuixTheme.colorScheme
     val person = member.person
     val career = member.career
     val playerId = person?.id?.takeIf { it.isNotBlank() && career?.type == 1 }
@@ -429,7 +412,7 @@ private fun RosterRow(member: RosterMember, onOpenPlayer: (String, String, Strin
                 }
             ),
     ) {
-        TeamLogo(person?.icon, size = 36, shape = RoundedCornerShape(50))
+        TeamLogo(person?.icon, size = 36, shape = CircleShape)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -439,7 +422,7 @@ private fun RosterRow(member: RosterMember, onOpenPlayer: (String, String, Strin
                 }
                 Text(
                     career?.idName.orEmpty(),
-                    style = MiuixTheme.textStyles.body2,
+                    style = GlasmioTheme.textStyles.body,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -452,8 +435,8 @@ private fun RosterRow(member: RosterMember, onOpenPlayer: (String, String, Strin
                 if (tag.isNotEmpty()) {
                     Text(
                         tag,
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = scheme.onSurfaceVariantSummary,
+                        style = GlasmioTheme.textStyles.footnote,
+                        color = GlasmioTheme.colors.secondaryContent,
                     )
                 }
             }
@@ -462,8 +445,8 @@ private fun RosterRow(member: RosterMember, onOpenPlayer: (String, String, Strin
                     person?.name?.takeIf { it.isNotBlank() },
                     career?.roleLabel?.takeIf { it.isNotBlank() },
                 ).joinToString(" · "),
-                style = MiuixTheme.textStyles.footnote2,
-                color = scheme.onSurfaceVariantSummary,
+                style = GlasmioTheme.textStyles.footnote,
+                color = GlasmioTheme.colors.secondaryContent,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -471,16 +454,16 @@ private fun RosterRow(member: RosterMember, onOpenPlayer: (String, String, Strin
         member.joinDate?.takeIf { it.isNotBlank() }?.let {
             Text(
                 it,
-                style = MiuixTheme.textStyles.footnote2,
-                color = scheme.onSurfaceVariantSummary,
+                style = GlasmioTheme.textStyles.footnote,
+                color = GlasmioTheme.colors.secondaryContent,
             )
         }
         if (playerId != null) {
             Spacer(Modifier.width(4.dp))
-            Icon(
+            androidx.compose.material3.Icon(
                 ValoIcons.KeyboardArrowRight,
                 contentDescription = "进入选手详情",
-                tint = scheme.onSurfaceVariantSummary,
+                tint = GlasmioTheme.colors.tertiaryContent,
                 modifier = Modifier.size(16.dp),
             )
         }

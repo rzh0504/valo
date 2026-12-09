@@ -26,16 +26,6 @@ enum class ThemeMode(val id: Int, val label: String) {
     }
 }
 
-/** 底部导航栏样式 */
-enum class NavBarStyle(val id: Int, val label: String) {
-    DEFAULT(0, "默认"),
-    FLOATING(1, "悬浮");
-
-    companion object {
-        fun from(id: Int): NavBarStyle = entries.firstOrNull { it.id == id } ?: DEFAULT
-    }
-}
-
 /** 赛程过滤设置：系列为屏蔽集（目录外放行），赛区/级别为白名单（空集表示不限制） */
 data class ScheduleFilterSettings(
     val hiddenSeries: Set<String> = emptySet(),
@@ -96,7 +86,6 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     private val hiddenSeriesRevisionKey = intPreferencesKey("schedule_hidden_series_revision")
     private val scheduleZonesKey = stringSetPreferencesKey("schedule_zones")
     private val scheduleLevelsKey = stringSetPreferencesKey("schedule_levels")
-    private val navBarStyleKey = intPreferencesKey("nav_bar_style")
     private val tournamentSaveFiltersKey = booleanPreferencesKey("tournament_save_filters")
     private val tournamentZoneKey = stringPreferencesKey("tournament_zone")
     private val tournamentLevelKey = stringPreferencesKey("tournament_level")
@@ -111,10 +100,6 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
 
     val themeMode: Flow<ThemeMode> = safeData.map {
         ThemeMode.from(it[themeKey] ?: ThemeMode.SYSTEM.id)
-    }
-
-    val navigationBarStyle: Flow<NavBarStyle> = safeData.map {
-        NavBarStyle.from(it[navBarStyleKey] ?: NavBarStyle.DEFAULT.id)
     }
 
     /** 赛程过滤设置；读取异常时回退默认值而不是让界面一直等待 */
@@ -146,10 +131,6 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setThemeMode(mode: ThemeMode) {
         dataStore.edit { it[themeKey] = mode.id }
-    }
-
-    suspend fun setNavigationBarStyle(style: NavBarStyle) {
-        dataStore.edit { it[navBarStyleKey] = style.id }
     }
 
     suspend fun setTournamentFiltersSaved(enabled: Boolean) {

@@ -8,9 +8,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,12 +23,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,17 +44,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kyant.capsule.ContinuousRoundedRectangle
 import com.rzh.valo.data.MapRoundData
 import com.rzh.valo.data.RoundData
 import com.rzh.valo.data.RoundEntry
 import com.rzh.valo.data.RoundTeam
 import com.rzh.valo.ui.components.TeamLogo
-import com.rzh.valo.ui.components.bouncyPress
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CardDefaults
-import top.yukonga.miuix.kmp.basic.Surface
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.neoruaa.glasmio.core.GlasmioTheme
+import io.github.neoruaa.glasmio.core.systemGray5
+import io.github.neoruaa.glasmio.glass.GlassEmphasis
+import io.github.neoruaa.glasmio.ui.GlasmioButton
+import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
+import io.github.neoruaa.glasmio.ui.GlasmioCard
 
 // ---------- 地图与小局 ----------
 
@@ -79,8 +77,9 @@ internal fun MapsSection(
     Column(Modifier.fillMaxWidth()) {
         Text(
             "比赛数据",
-            style = MiuixTheme.textStyles.headline2,
+            style = GlasmioTheme.textStyles.title3,
             fontWeight = FontWeight.SemiBold,
+            color = GlasmioTheme.colors.content,
         )
         Spacer(Modifier.height(10.dp))
         LazyRow(
@@ -153,60 +152,49 @@ internal fun MapsSection(
     }
 }
 
-/** 地图选择药丸（Miaopu 风格）：单行文案，选中淡蓝底蓝字，未选中灰底；弹性按压替代矩形水波纹 */
+/** 地图选择胶囊：选中为强调玻璃，未选中为常规玻璃 */
 @Composable
 private fun MapPill(label: String, selected: Boolean, onClick: () -> Unit) {
-    val scheme = MiuixTheme.colorScheme
-    val interaction = remember { MutableInteractionSource() }
-    Surface(
-        shape = RoundedCornerShape(50),
-        color = if (selected) scheme.primary.copy(alpha = 0.12f) else scheme.surfaceContainerHighest,
-        contentColor = if (selected) scheme.primary else scheme.onSurface,
-        modifier = Modifier
-            .bouncyPress(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+    GlasmioButton(
+        onClick = onClick,
+        emphasis = if (selected) GlassEmphasis.Prominent else GlassEmphasis.Regular,
+        size = GlasmioButtonSize.Medium,
     ) {
-        Text(
-            label,
-            style = MiuixTheme.textStyles.body2,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
+        Text(label, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
     }
 }
 
 @Composable
 private fun MapPanel(map: MapRoundData) {
-    val scheme = MiuixTheme.colorScheme
-    Card(
-        cornerRadius = 16.dp,
-        colors = CardDefaults.defaultColors(color = scheme.surfaceContainer),
-    ) {
+    val colors = GlasmioTheme.colors
+    GlasmioCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     map.map?.displayName ?: "地图",
-                    style = MiuixTheme.textStyles.title3,
+                    style = GlasmioTheme.textStyles.title3,
                     fontWeight = FontWeight.Bold,
+                    color = colors.content,
                 )
                 Spacer(Modifier.weight(1f))
                 Text(
                     "${map.mainScore?.total ?: 0} : ${map.guestScore?.total ?: 0}",
-                    style = MiuixTheme.textStyles.title2,
+                    style = GlasmioTheme.textStyles.title2,
                     fontWeight = FontWeight.Bold,
+                    color = colors.content,
                 )
             }
             Text(
                 map.map?.nameEn.orEmpty(),
-                style = MiuixTheme.textStyles.body2,
-                color = scheme.onSurfaceVariantSummary,
+                style = GlasmioTheme.textStyles.body,
+                color = colors.secondaryContent,
             )
             if (map.isOvertime) {
                 Spacer(Modifier.height(4.dp))
                 Text(
                     "加时赛",
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = scheme.primary,
+                    style = GlasmioTheme.textStyles.footnote,
+                    color = colors.accent,
                 )
             }
 
@@ -223,7 +211,7 @@ private fun MapPanel(map: MapRoundData) {
 /** 逐回合网格图例 */
 @Composable
 private fun RoundGridLegend(showUnplayed: Boolean) {
-    val scheme = MiuixTheme.colorScheme
+    val colors = GlasmioTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -231,15 +219,20 @@ private fun RoundGridLegend(showUnplayed: Boolean) {
         ) {
             LegendCell(DEFENSE_WIN_COLOR, "防守胜")
             LegendCell(ATTACK_WIN_COLOR, "进攻胜")
-            LegendCell(scheme.surfaceContainerHighest, "落败")
+            LegendCell(colors.systemGray5, "落败")
             if (showUnplayed) {
+                val shape = ContinuousRoundedRectangle(3.dp)
                 Box(
                     Modifier
                         .size(10.dp)
-                        .clip(RoundedCornerShape(3.dp))
-                        .border(1.dp, scheme.outline, RoundedCornerShape(3.dp)),
+                        .clip(shape)
+                        .border(1.dp, colors.tertiaryContent, shape),
                 )
-                Text("未赛", style = MiuixTheme.textStyles.footnote2, color = scheme.onSurfaceVariantSummary)
+                Text(
+                    "未赛",
+                    style = GlasmioTheme.textStyles.caption2,
+                    color = colors.secondaryContent,
+                )
             }
         }
         Row(
@@ -256,21 +249,27 @@ private fun RoundGridLegend(showUnplayed: Boolean) {
 
 @Composable
 private fun LegendCell(color: Color, label: String) {
-    val scheme = MiuixTheme.colorScheme
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(color))
+        Box(Modifier.size(10.dp).clip(ContinuousRoundedRectangle(3.dp)).background(color))
         Spacer(Modifier.width(4.dp))
-        Text(label, style = MiuixTheme.textStyles.footnote2, color = scheme.onSurfaceVariantSummary)
+        Text(
+            label,
+            style = GlasmioTheme.textStyles.caption2,
+            color = GlasmioTheme.colors.secondaryContent,
+        )
     }
 }
 
 @Composable
 private fun LegendIcon(mode: Int, label: String) {
-    val scheme = MiuixTheme.colorScheme
     Row(verticalAlignment = Alignment.CenterVertically) {
-        WinIcon(mode, size = 11, tint = scheme.onSurfaceVariantSummary)
+        WinIcon(mode, size = 11, tint = GlasmioTheme.colors.secondaryContent)
         Spacer(Modifier.width(4.dp))
-        Text(label, style = MiuixTheme.textStyles.footnote2, color = scheme.onSurfaceVariantSummary)
+        Text(
+            label,
+            style = GlasmioTheme.textStyles.caption2,
+            color = GlasmioTheme.colors.secondaryContent,
+        )
     }
 }
 
@@ -296,7 +295,7 @@ internal fun gridCellCount(map: MapRoundData): Int {
 
 @Composable
 private fun RoundGrid(map: MapRoundData) {
-    val scheme = MiuixTheme.colorScheme
+    val colors = GlasmioTheme.colors
     val total = gridCellCount(map)
     Column(
         Modifier
@@ -314,7 +313,7 @@ private fun RoundGrid(map: MapRoundData) {
                         fontSize = 8.sp,
                         lineHeight = 10.sp,
                         maxLines = 1,
-                        color = scheme.onSurfaceVariantSummary,
+                        color = colors.secondaryContent,
                     )
                 }
                 if (i < total - 1) Spacer(Modifier.width(2.dp))
@@ -352,9 +351,9 @@ private fun TeamSlot(team: RoundTeam?) {
         Spacer(Modifier.width(6.dp))
         Text(
             team?.short ?: team?.name.orEmpty(),
-            style = MiuixTheme.textStyles.footnote2,
+            style = GlasmioTheme.textStyles.caption2,
             fontWeight = FontWeight.SemiBold,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            color = GlasmioTheme.colors.secondaryContent,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.width(38.dp),
@@ -364,26 +363,26 @@ private fun TeamSlot(team: RoundTeam?) {
 
 @Composable
 private fun RoundCellBox(entry: RoundEntry?, teamId: Int) {
-    val scheme = MiuixTheme.colorScheme
-    val shape = RoundedCornerShape(3.dp)
+    val colors = GlasmioTheme.colors
+    val shape = ContinuousRoundedRectangle(3.dp)
     when {
         entry == null || entry.winTeam == 0 -> Box(
             Modifier
                 .size(CELL_SIZE)
                 .clip(shape)
-                .border(1.dp, scheme.outline.copy(alpha = 0.6f), shape),
+                .border(1.dp, colors.tertiaryContent, shape),
         )
         entry.winTeam != teamId -> Box(
             Modifier
                 .size(CELL_SIZE)
                 .clip(shape)
-                .background(scheme.surfaceContainerHighest),
+                .background(colors.systemGray5),
         )
         else -> {
             val bg = when (entry.winCamp) {
                 1 -> DEFENSE_WIN_COLOR
                 2 -> ATTACK_WIN_COLOR
-                else -> scheme.primary
+                else -> colors.accent
             }
             Box(
                 Modifier

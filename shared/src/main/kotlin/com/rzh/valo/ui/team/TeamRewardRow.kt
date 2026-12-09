@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -17,8 +18,7 @@ import com.rzh.valo.data.TeamReward
 import com.rzh.valo.ui.components.StatsTableCell
 import com.rzh.valo.ui.components.StatsTableHeaderRow
 import com.rzh.valo.ui.components.tableZebraColor
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.neoruaa.glasmio.core.GlasmioTheme
 
 private val RESULT_WIDTH = 68.dp
 private val BONUS_WIDTH = 68.dp
@@ -35,28 +35,27 @@ internal fun RewardTableHeader() {
 /** 名次行：赛事名独占首行，名次与日期（不含时分秒）位于次行，右侧为战绩与奖金 */
 @Composable
 internal fun RewardRow(reward: TeamReward, index: Int) {
-    val scheme = MiuixTheme.colorScheme
     val date = reward.date?.substringBefore(' ').orEmpty()
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .background(tableZebraColor(index, scheme))
+            .background(tableZebraColor(index))
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         Column(Modifier.weight(1f)) {
             Text(
                 reward.group?.nameMain.orEmpty(),
-                style = MiuixTheme.textStyles.body2,
+                style = GlasmioTheme.textStyles.body,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     reward.rank.orEmpty(),
-                    style = MiuixTheme.textStyles.footnote1,
+                    style = GlasmioTheme.textStyles.footnote,
                     fontWeight = FontWeight.SemiBold,
-                    color = scheme.primary,
+                    color = GlasmioTheme.colors.accent,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -64,8 +63,8 @@ internal fun RewardRow(reward: TeamReward, index: Int) {
                     Spacer(Modifier.width(6.dp))
                     Text(
                         date,
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = scheme.onSurfaceVariantSummary,
+                        style = GlasmioTheme.textStyles.footnote,
+                        color = GlasmioTheme.colors.secondaryContent,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

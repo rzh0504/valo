@@ -4,12 +4,12 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,11 +17,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import com.rzh.valo.ui.icons.ValoIcons
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,8 +28,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -44,35 +41,40 @@ import com.rzh.valo.data.TOURNAMENT_ZONE_OPTIONS
 import com.rzh.valo.data.TournamentItem
 import com.rzh.valo.data.TournamentZones
 import com.rzh.valo.data.epochToLocalDate
+import com.rzh.valo.ui.BindValoHeaderActions
 import com.rzh.valo.ui.LocalAppContainer
+import com.rzh.valo.ui.ValoLargeTitle
+import com.rzh.valo.ui.ValoPageLayout
+import com.rzh.valo.ui.ValoTabPage
 import com.rzh.valo.ui.components.OnResumeEffect
 import com.rzh.valo.ui.components.SkeletonCards
 import com.rzh.valo.ui.components.TeamLogo
 import com.rzh.valo.ui.components.squircleShape
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CardDefaults
-import top.yukonga.miuix.kmp.basic.Checkbox
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.PullToRefresh
-import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
-import top.yukonga.miuix.kmp.basic.Surface
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.PressFeedbackType
-import top.yukonga.miuix.kmp.utils.overScrollVertical
+import io.github.neoruaa.glasmio.core.GlasmioTheme
+import io.github.neoruaa.glasmio.core.systemGray5
+import io.github.neoruaa.glasmio.glass.GlassEmphasis
+import io.github.neoruaa.glasmio.icons.SfIcon
+import io.github.neoruaa.glasmio.scaffold.GlasmioHeaderAction
+import io.github.neoruaa.glasmio.scaffold.GlasmioPullToRefreshBox
+import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalContentPadding
+import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalEdgeToEdge
+import io.github.neoruaa.glasmio.ui.GlasmioBottomSheet
+import io.github.neoruaa.glasmio.ui.GlasmioButton
+import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
+import io.github.neoruaa.glasmio.ui.GlasmioCard
+import io.github.neoruaa.glasmio.ui.GlasmioSheetTopToolbar
+import io.github.neoruaa.glasmio.ui.GlasmioSwitch
 import kotlinx.datetime.LocalDate
 
-/** 主页签「赛事」：全量赛事列表，按年份分组，bottomsheet 筛选，点击进入赛事详情 */
+/** 该列表筛选是否有偏离默认设置（用于入口高亮） */
+private fun TournamentListUiState.filterActive(): Boolean =
+    zone != TournamentZones.ALL || level != null || year != null || status != 0
+
+/** 主页签「赛事」：全量赛事列表，按年份分组，弹层筛选，点击进入赛事详情 */
 @Composable
 fun TournamentListScreen(
     onOpenTournament: (String, String) -> Unit,
-    // 悬浮底栏高度：让列表末项能滚出栏顶（默认样式为 0，由外层 pager 垫高）
-    extraBottomPadding: Dp = 0.dp,
+    bottomPadding: Dp,
 ) {
     val container = LocalAppContainer.current
     val viewModel: TournamentListViewModel = viewModel(key = "tournament_list") {
@@ -81,90 +83,91 @@ fun TournamentListScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     OnResumeEffect { viewModel.onResume() }
     var showFilterSheet by remember { mutableStateOf(false) }
+    val listState = rememberLazyListState()
 
-    val scrollBehavior = MiuixScrollBehavior()
-    Scaffold(
-        // 底部安全区由外层 MainTabs 的 bottomBar 统一处理，内层不再叠加
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = {
-            SmallTopAppBar(
-                title = "赛事",
-                scrollBehavior = scrollBehavior,
-                actions = {
-                    IconButton(onClick = { showFilterSheet = true }) {
-                        Icon(
-                            ValoIcons.FilterList,
-                            contentDescription = "筛选",
-                            tint = MiuixTheme.colorScheme.primary,
-                        )
-                    }
-                },
+    BindValoHeaderActions(
+        listOf(
+            GlasmioHeaderAction(
+                key = "tournaments.filter",
+                visualKey = "line.3.horizontal.decrease",
+                contentDescription = "筛选",
+                onClick = { showFilterSheet = true },
+            ) {
+                SfIcon(
+                    "line.3.horizontal.decrease",
+                    null,
+                    tint = if (state.filterActive()) {
+                        GlasmioTheme.colors.accent
+                    } else {
+                        GlasmioTheme.colors.content
+                    },
+                )
+            },
+        ),
+    )
+
+    ValoTabPage(title = "赛事", bottomPadding = bottomPadding, listState = listState) { layout ->
+        when {
+            state.loading -> SkeletonCards(
+                Modifier
+                    .fillMaxSize()
+                    .padding(layout.padding)
+                    .padding(top = 8.dp),
             )
-        },
-    ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
-            when {
-                state.loading -> SkeletonCards(
-                    Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 20.dp)
-                        .padding(top = 8.dp),
-                )
 
-                state.error != null && state.items.isEmpty() -> ErrorPane(
-                    modifier = Modifier.fillMaxSize(),
-                    message = state.error!!,
-                    onRetry = { viewModel.refresh() },
-                )
+            state.error != null && state.items.isEmpty() -> ErrorPane(
+                modifier = Modifier.fillMaxSize().padding(layout.padding),
+                message = state.error!!,
+                onRetry = { viewModel.refresh() },
+            )
 
-                else -> PullToRefresh(
-                    isRefreshing = state.refreshing,
-                    onRefresh = { viewModel.refresh() },
-                    modifier = Modifier.fillMaxSize(),
-                    topAppBarScrollBehavior = scrollBehavior,
-                ) {
-                    TournamentList(state, onOpenTournament, extraBottomPadding)
-                }
+            else -> GlasmioPullToRefreshBox(
+                isRefreshing = state.refreshing,
+                onRefresh = { viewModel.refresh() },
+                modifier = Modifier.fillMaxSize(),
+                indicatorPadding = PaddingValues(top = layout.padding.calculateTopPadding()),
+            ) {
+                TournamentList(state, layout, onOpenTournament)
             }
+        }
 
-            // miuix 弹层依赖根 Scaffold 注册，必须位于 Scaffold content 子树内
-            if (showFilterSheet) {
-                FilterSheet(state, viewModel, onDismiss = { showFilterSheet = false })
-            }
+        if (showFilterSheet) {
+            FilterSheet(state, viewModel, onDismiss = { showFilterSheet = false })
         }
     }
 }
 
-/** 筛选 bottomsheet：赛区 / 等级 / 年份 / 状态 + 右上角「保存筛选」（对齐号角网页赛事页，全为客户端过滤） */
+/** 筛选弹层：赛区 / 等级 / 年份 / 状态 + 顶栏「保存筛选」（对齐号角网页赛事页，全为客户端过滤） */
 @Composable
 private fun FilterSheet(
     state: TournamentListUiState,
     viewModel: TournamentListViewModel,
     onDismiss: () -> Unit,
 ) {
-    OverlayBottomSheet(
-        show = true,
-        title = "筛选",
+    GlasmioBottomSheet(
         onDismissRequest = onDismiss,
-        endAction = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "保存筛选",
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
-                // miuix Checkbox 内部 requiredSize(26dp) 写死，只能缩放渲染
-                Checkbox(
-                    state = ToggleableState(state.saveFilters),
-                    onClick = { viewModel.setSaveFilters(!state.saveFilters) },
-                    modifier = Modifier.scale(0.75f),
-                )
-            }
+        title = "筛选",
+        topBar = {
+            GlasmioSheetTopToolbar("筛选", actions = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "保存筛选",
+                        style = GlasmioTheme.textStyles.footnote,
+                        color = GlasmioTheme.colors.secondaryContent,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    GlasmioSwitch(
+                        checked = state.saveFilters,
+                        onCheckedChange = { viewModel.setSaveFilters(it) },
+                    )
+                }
+            })
         },
     ) {
         Column(
             Modifier
                 .fillMaxWidth()
+                .padding(horizontal = 16.dp)
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -213,12 +216,12 @@ private fun FilterSheet(
 
 /** 一行筛选：左侧维度标签 + 横向滚动胶囊（单行不换行） */
 @Composable
-private fun FilterSection(label: String, chips: LazyListScope.() -> Unit) {
+private fun FilterSection(label: String, chips: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             label,
-            style = MiuixTheme.textStyles.footnote2,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            style = GlasmioTheme.textStyles.footnote,
+            color = GlasmioTheme.colors.secondaryContent,
             modifier = Modifier.width(36.dp),
         )
         LazyRow(
@@ -230,23 +233,17 @@ private fun FilterSection(label: String, chips: LazyListScope.() -> Unit) {
     }
 }
 
-/** miuix 风格筛选胶囊（与战队赛程页/赛事详情页同款，紧凑内边距） */
+/** Glasmio 筛选胶囊：选中为强调玻璃 */
 @Composable
 private fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    val scheme = MiuixTheme.colorScheme
-    Card(
+    GlasmioButton(
         onClick = onClick,
-        cornerRadius = 16.dp,
-        insideMargin = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-        colors = CardDefaults.defaultColors(
-            color = if (selected) scheme.primaryContainer else scheme.surfaceContainer,
-        ),
+        emphasis = if (selected) GlassEmphasis.Prominent else GlassEmphasis.Regular,
+        size = GlasmioButtonSize.Small,
     ) {
         Text(
             label,
-            style = MiuixTheme.textStyles.footnote1,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (selected) scheme.onPrimaryContainer else scheme.onSurface,
             maxLines = 1,
         )
     }
@@ -256,23 +253,27 @@ private fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
 @Composable
 private fun TournamentList(
     state: TournamentListUiState,
+    layout: ValoPageLayout,
     onOpenTournament: (String, String) -> Unit,
-    extraBottomPadding: Dp,
 ) {
     LazyColumn(
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp + extraBottomPadding),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        state = layout.listState,
         modifier = Modifier
             .fillMaxSize()
-            .overScrollVertical(),
+            .glasmioHorizontalEdgeToEdge()
+            .consumeWindowInsets(layout.padding),
+        contentPadding = glasmioHorizontalContentPadding(layout.padding),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        item(key = "title") { ValoLargeTitle(layout.title, layout.collapseProgress) }
+
         val groups = state.groups
         if (groups.isEmpty()) {
             item(key = "empty") {
                 Text(
                     "暂无赛事",
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    style = GlasmioTheme.textStyles.body,
+                    color = GlasmioTheme.colors.secondaryContent,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(vertical = 64.dp),
                 )
@@ -298,13 +299,13 @@ private fun TournamentList(
 private fun YearHeader(year: Int) {
     Text(
         "${year}年",
-        style = MiuixTheme.textStyles.body1,
-        color = MiuixTheme.colorScheme.primary,
+        style = GlasmioTheme.textStyles.body,
+        color = GlasmioTheme.colors.accent,
         fontWeight = FontWeight.SemiBold,
         modifier = Modifier
             .fillMaxWidth()
             // 吸顶时遮住下方的卡片，必须是不透明底色
-            .background(MiuixTheme.colorScheme.surface)
+            .background(GlasmioTheme.colors.groupedBackground)
             .padding(vertical = 6.dp),
     )
 }
@@ -315,14 +316,8 @@ private fun TournamentCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val scheme = MiuixTheme.colorScheme
     Box(modifier) {
-        Card(
-            onClick = onClick,
-            cornerRadius = 16.dp,
-            pressFeedbackType = PressFeedbackType.Sink,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
+        GlasmioCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TeamLogo(item.icon, size = 36)
@@ -331,7 +326,7 @@ private fun TournamentCard(
                         // 完整赛事名（网页 name_full 规则），单行截断
                         Text(
                             item.displayName,
-                            style = MiuixTheme.textStyles.body2,
+                            style = GlasmioTheme.textStyles.body,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -340,8 +335,8 @@ private fun TournamentCard(
                         item.zoneName?.let { zone ->
                             Text(
                                 zone.removeSuffix("赛区").trim(),
-                                style = MiuixTheme.textStyles.footnote2,
-                                color = scheme.onSurfaceVariantSummary,
+                                style = GlasmioTheme.textStyles.footnote,
+                                color = GlasmioTheme.colors.secondaryContent,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -354,24 +349,24 @@ private fun TournamentCard(
                     Spacer(Modifier.width(6.dp))
                     Text(
                         tournamentDateRange(item),
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = scheme.onSurfaceVariantSummary,
+                        style = GlasmioTheme.textStyles.footnote,
+                        color = GlasmioTheme.colors.secondaryContent,
                     )
                     Spacer(Modifier.weight(1f))
                     // 已结束赛事：右下角奖杯 + 冠军队标 + 队名
                     if (item.isFinished && item.champion != null) {
-                        Icon(
-                            ValoIcons.EmojiEvents,
-                            contentDescription = "冠军",
-                            tint = scheme.primary,
-                            modifier = Modifier.size(14.dp),
+                        SfIcon(
+                            "trophy",
+                            "冠军",
+                            size = 14.dp,
+                            tint = GlasmioTheme.colors.accent,
                         )
                         Spacer(Modifier.width(4.dp))
                         TeamLogo(item.champion.icon, size = 18)
                         Spacer(Modifier.width(4.dp))
                         Text(
                             item.champion.displayName,
-                            style = MiuixTheme.textStyles.footnote1,
+                            style = GlasmioTheme.textStyles.footnote,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -385,7 +380,7 @@ private fun TournamentCard(
             Box(
                 Modifier
                     .matchParentSize()
-                    .border(1.dp, scheme.primary, squircleShape(16.dp)),
+                    .border(1.dp, GlasmioTheme.colors.accent, squircleShape(16.dp)),
             )
         }
     }
@@ -395,16 +390,16 @@ private fun TournamentCard(
 @Composable
 private fun LevelBadge(level: String?) {
     if (level.isNullOrBlank()) return
-    Surface(
-        shape = RoundedCornerShape(4.dp),
-        color = MiuixTheme.colorScheme.surfaceContainerHighest,
+    Box(
+        Modifier
+            .background(GlasmioTheme.colors.systemGray5, squircleShape(4.dp))
+            .padding(horizontal = 5.dp, vertical = 2.dp),
     ) {
         Text(
             level,
-            style = MiuixTheme.textStyles.footnote2,
+            style = GlasmioTheme.textStyles.caption2,
             fontWeight = FontWeight.SemiBold,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+            color = GlasmioTheme.colors.secondaryContent,
         )
     }
 }
@@ -433,8 +428,15 @@ private fun ErrorPane(modifier: Modifier = Modifier, message: String, onRetry: (
         verticalArrangement = Arrangement.Center,
         modifier = modifier.padding(32.dp),
     ) {
-        Text(message, style = MiuixTheme.textStyles.body2, textAlign = TextAlign.Center)
+        Text(
+            message,
+            style = GlasmioTheme.textStyles.body,
+            color = GlasmioTheme.colors.secondaryContent,
+            textAlign = TextAlign.Center,
+        )
         Spacer(Modifier.height(12.dp))
-        TextButton(text = "重试", onClick = onRetry)
+        GlasmioButton(onClick = onRetry, size = GlasmioButtonSize.Medium) {
+            Text("重试")
+        }
     }
 }

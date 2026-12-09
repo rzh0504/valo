@@ -1,33 +1,59 @@
 package com.rzh.valo.ui
 
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PagerDefaults
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModelStore
-import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.rememberDecoratedNavEntries
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.scene.Scene
 import com.rzh.valo.data.AppContainer
-import com.rzh.valo.data.NavBarStyle
 import com.rzh.valo.data.Participant
 import com.rzh.valo.data.ThemeMode
 import com.rzh.valo.ui.detail.MatchDetailScreen
 import com.rzh.valo.ui.home.HomeScreen
+import com.rzh.valo.ui.icons.ValoSymbolResolver
 import com.rzh.valo.ui.player.PlayerDetailScreen
 import com.rzh.valo.ui.schedule.ScheduleScreen
 import com.rzh.valo.ui.settings.AboutScreen
@@ -39,14 +65,39 @@ import com.rzh.valo.ui.team.TeamScheduleScreen
 import com.rzh.valo.ui.theme.ValoTheme
 import com.rzh.valo.ui.tournament.TournamentListScreen
 import com.rzh.valo.ui.tournament.TournamentScreen
-import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.NavigationBar
-import top.yukonga.miuix.kmp.basic.NavigationBarItem
-import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.nav.core.NavDisplay
-import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
-import top.yukonga.miuix.kmp.utils.PagerNavigationSpringSpec
-import top.yukonga.miuix.kmp.utils.springAnimateToPage
+import io.github.neoruaa.glasmio.core.GlasmioTheme
+import io.github.neoruaa.glasmio.core.LocalGlassColors
+import io.github.neoruaa.glasmio.glass.GlasmioBackdropHost
+import io.github.neoruaa.glasmio.glass.GlasmioBackdropProvider
+import io.github.neoruaa.glasmio.glass.LocalBlurBackdrop
+import io.github.neoruaa.glasmio.glass.render.backdrops.LayerBackdrop
+import io.github.neoruaa.glasmio.glass.render.backdrops.rememberLayerBackdrop
+import io.github.neoruaa.glasmio.glass.rememberSharedGlassBackdrop
+import io.github.neoruaa.glasmio.icons.GlasmioIconProvider
+import io.github.neoruaa.glasmio.icons.SfIcon
+import io.github.neoruaa.glasmio.icons.SfSymbol
+import io.github.neoruaa.glasmio.scaffold.GlasmioHeaderAction
+import io.github.neoruaa.glasmio.scaffold.GlasmioHeaderGroup
+import io.github.neoruaa.glasmio.scaffold.GlasmioHeaderSpec
+import io.github.neoruaa.glasmio.scaffold.GlasmioNavigationOperation
+import io.github.neoruaa.glasmio.scaffold.GlasmioNavigationScaffold
+import io.github.neoruaa.glasmio.scaffold.GlasmioNavigationScrollState
+import io.github.neoruaa.glasmio.scaffold.GlasmioPageTitle
+import io.github.neoruaa.glasmio.scaffold.glasmioNavigationScrollHint
+import io.github.neoruaa.glasmio.scaffold.navigation.GlasmioDecoratedNavDisplay
+import io.github.neoruaa.glasmio.scaffold.navigation.GlasmioNavHeaderMotion
+import io.github.neoruaa.glasmio.scaffold.navigation.iosPopTransitionSpec
+import io.github.neoruaa.glasmio.scaffold.navigation.iosPredictivePopTransitionSpec
+import io.github.neoruaa.glasmio.scaffold.navigation.iosTransitionSpec
+import io.github.neoruaa.glasmio.scaffold.rememberGlasmioNavigationScrollState
+import io.github.neoruaa.glasmio.ui.CompactBottomControlSize
+import io.github.neoruaa.glasmio.ui.GlasmioNavigationBar
+import io.github.neoruaa.glasmio.ui.GlasmioTabItem
+import io.github.neoruaa.glasmio.ui.GlasmioTextSelectionHost
+import io.github.neoruaa.glasmio.ui.NavigationBarSurfaceHeight
+
+/** 底栏悬浮在系统导航栏之上额外留出的间距 */
+private val BottomBarMargin = 12.dp
 
 /** 小组件点击比赛行携带的深链；由平台入口写入，App 消费后清空 */
 class DeepLinkState {
@@ -57,18 +108,10 @@ val LocalAppContainer = staticCompositionLocalOf<AppContainer> { error("No AppCo
 
 val LocalVersionName = staticCompositionLocalOf { "" }
 
-/** 设置变更后刷新桌面小组件的平台回调（Android 实现，其他平台为空） */
+/** 设置变更后刷新桌面小组件的平台回调 */
 val LocalWidgetRefresher = staticCompositionLocalOf<(suspend () -> Unit)?> { null }
 
-/** 兜底 ViewModelStoreOwner：保证 iOS 等无 Activity 宿主的平台 viewModel() 可用 */
-private class AppViewModelStoreOwner : ViewModelStoreOwner {
-    override val viewModelStore: ViewModelStore = ViewModelStore()
-}
-
-/**
- * 应用根组件：主题 + miuix-nav 导航。
- * 平台入口（androidApp / iOS）构造 [AppContainer] 后调用。
- */
+/** 应用根组件：Glasmio 主题 + Navigation3 导航 */
 @Composable
 fun App(
     container: AppContainer,
@@ -77,198 +120,389 @@ fun App(
     onWidgetDataChanged: (suspend () -> Unit)? = null,
 ) {
     val themeMode by container.settingsStore.themeMode.collectAsStateWithLifecycle(ThemeMode.SYSTEM)
-    val existingOwner = LocalViewModelStoreOwner.current
-    val fallbackOwner = if (existingOwner == null) remember { AppViewModelStoreOwner() } else null
-    if (fallbackOwner != null) {
-        DisposableEffect(fallbackOwner) {
-            onDispose { fallbackOwner.viewModelStore.clear() }
-        }
-    }
-    val viewModelStoreOwner = existingOwner ?: fallbackOwner!!
-
     ValoTheme(themeMode = themeMode) {
         CompositionLocalProvider(
             LocalAppContainer provides container,
             LocalVersionName provides versionName,
             LocalWidgetRefresher provides onWidgetDataChanged,
-            LocalViewModelStoreOwner provides viewModelStoreOwner,
         ) {
-            AppRoot(deepLink)
+            GlasmioIconProvider(resolver = ValoSymbolResolver) {
+                AppRoot(deepLink)
+            }
         }
     }
 }
 
 @Composable
 private fun AppRoot(deepLink: DeepLinkState) {
-    val backStack = rememberNavBackStack<Route>(Route.Main)
-    val navigator = remember { Navigator(backStack) }
-    val openMatch: (String) -> Unit = { navigator.push(Route.Match(it)) }
-    val openTournament: (String, String) -> Unit = { id, name -> navigator.push(Route.Tournament(id, name)) }
-    val openTeam: (String, String, String, String) -> Unit = { id, name, short, icon ->
-        navigator.push(Route.TeamInfo(id, name, short, icon))
-    }
-    val openPlayer: (String, String, String) -> Unit = { id, name, icon ->
-        navigator.push(Route.Player(id, name, icon))
+    val layoutDirection = LocalLayoutDirection.current
+    val navigationDensity = LocalDensity.current.density
+    // 每个页签各持一条返回栈；切页签只换显示的栈，栈内页面状态（含滚动位置）原样保留
+    val tabStacks = rememberSaveable(
+        saver = listSaver<Map<Route, SnapshotStateList<EntryKey>>, String>(
+            save = { stacks ->
+                TopLevelRoutes.map { tab ->
+                    stacks.getValue(tab).joinToString("\n") { entryJson.encodeToString(it) }
+                }
+            },
+            restore = { saved ->
+                TopLevelRoutes.mapIndexed { index, tab ->
+                    val keys = saved.getOrNull(index)
+                        ?.split('\n')
+                        ?.filter { it.isNotBlank() }
+                        ?.map { entryJson.decodeFromString<EntryKey>(it) }
+                    tab to (keys?.takeIf { it.firstOrNull()?.route == tab } ?: listOf(entryKey(tab)))
+                        .toMutableStateList()
+                }.toMap()
+            },
+        ),
+    ) { TopLevelRoutes.associateWith { mutableStateListOf(entryKey(it)) } }
+    var selectedIndex by rememberSaveable { mutableIntStateOf(0) }
+    var previousIndex by rememberSaveable { mutableIntStateOf(0) }
+    val selectedRoot = TopLevelRoutes[selectedIndex]
+    val previousRoot = TopLevelRoutes[previousIndex]
+    val activeStack = tabStacks.getValue(selectedRoot)
+    val currentKey by rememberUpdatedState(activeStack.last())
+
+    val headerEntries = remember { mutableMapOf<EntryKey, ValoHeaderEntry>() }
+    fun headerEntry(key: EntryKey): ValoHeaderEntry = headerEntries.getOrPut(key) {
+        ValoHeaderEntry(alwaysCompact = key.level > 0)
     }
 
-    // 小组件深链：进入应用后跳转比赛详情
+    fun selectTab(index: Int) {
+        if (index == selectedIndex) {
+            val stack = tabStacks.getValue(TopLevelRoutes[index])
+            if (stack.size > 1) stack.subList(1, stack.size).clear()
+        } else {
+            previousIndex = selectedIndex
+            selectedIndex = index
+        }
+    }
+
+    fun push(route: Route, tab: Route) {
+        val stack = tabStacks.getValue(tab)
+        if (stack.last().route != route) {
+            stack.add(entryKey(route, tab = tab, level = stack.size))
+        }
+    }
+
+    val navigate: (Route) -> Unit = { route -> push(route, selectedRoot) }
+    val navigateBack: () -> Unit = {
+        val stack = tabStacks.getValue(selectedRoot)
+        if (stack.size > 1) {
+            stack.removeAt(stack.lastIndex)
+        } else if (selectedIndex != 0) {
+            previousIndex = selectedIndex
+            selectedIndex = 0
+        }
+    }
+
+    // 小组件深链：回到「今天」页签并打开比赛详情
     LaunchedEffect(deepLink.pendingMatchId) {
-        deepLink.pendingMatchId?.let {
-            navigator.push(Route.Match(it))
-            deepLink.pendingMatchId = null
+        val matchId = deepLink.pendingMatchId ?: return@LaunchedEffect
+        deepLink.pendingMatchId = null
+        if (selectedIndex != 0) {
+            previousIndex = selectedIndex
+            selectedIndex = 0
         }
+        push(Route.Match(matchId), Route.Home)
     }
 
-    NavDisplay(
-        backStack = backStack,
-        onBack = { navigator.pop() },
-    ) {
-        entry<Route.Main> {
-            MainTabs(
-                onOpenMatch = openMatch,
-                onOpenTournament = openTournament,
-                onOpenScheduleFilter = { navigator.push(Route.ScheduleFilter) },
-                onOpenAbout = { navigator.push(Route.About) },
-            )
+    val navigationBackdrop = rememberLayerBackdrop()
+    val headerMotion = remember {
+        GlasmioNavHeaderMotion(tabStacks.getValue(Route.Home).last()) { from, to, pop ->
+            if (usesTabTransition(from as EntryKey, to as EntryKey)) {
+                GlasmioNavigationOperation.Tab
+            } else if (pop) {
+                GlasmioNavigationOperation.Pop
+            } else {
+                GlasmioNavigationOperation.Push
+            }
         }
-        entry<Route.Match> { route ->
-            MatchDetailScreen(
-                matchId = route.matchId,
-                onBack = { navigator.pop() },
-                onOpenTeamInfo = { participant: Participant? ->
-                    val id = participant?.id
-                    if (!id.isNullOrBlank()) {
-                        navigator.push(
-                            Route.TeamInfo(
-                                teamId = id,
-                                name = participant.nameMain.orEmpty().ifBlank { participant.displayName },
-                                short = participant.nameShort.orEmpty(),
-                                icon = participant.icon.orEmpty(),
+    }
+    SideEffect {
+        val frame = headerMotion.frame.value
+        headerEntries.keys.retainAll(
+            tabStacks.values.flatten().toSet() + setOf(frame.fromEntryKey, frame.toEntryKey),
+        )
+    }
+
+    val navigationScrollState = rememberGlasmioNavigationScrollState(
+        scrollState = headerEntry(currentKey).pageScroll,
+    )
+    val bottomBackdrop = rememberSharedGlassBackdrop(navigationBackdrop, navigationBackdrop)
+    val bottomBarInsets = WindowInsets.navigationBars
+    val bottomPadding by rememberUpdatedState(
+        bottomBarInsets.asPaddingValues().calculateBottomPadding() +
+            NavigationBarSurfaceHeight + BottomBarMargin,
+    )
+    val tabItems = remember {
+        listOf(
+            GlasmioTabItem<Route>(Route.Home, "今天", SfSymbol.Clock),
+            GlasmioTabItem<Route>(Route.Schedule, "赛程", SfSymbol.SquareStack),
+            GlasmioTabItem<Route>(Route.Tournaments, "赛事", SfSymbol.Layers),
+            GlasmioTabItem<Route>(Route.Settings, "设置", SfSymbol.Gearshape),
+        )
+    }
+
+    GlasmioTextSelectionHost(backdrop = navigationBackdrop) {
+        Box(Modifier.fillMaxSize()) {
+            GlasmioNavigationScaffold(
+                contentBackdrop = navigationBackdrop,
+                motion = headerMotion,
+                header = { entryKey ->
+                    val key = entryKey as EntryKey
+                    GlasmioHeaderSpec(
+                        title = key.route.pageTitle(),
+                        leading = if (key.level == 0) {
+                            emptyList()
+                        } else {
+                            listOf(
+                                GlasmioHeaderGroup(
+                                    key = "navigation",
+                                    actions = listOf(
+                                        GlasmioHeaderAction(
+                                            key = "navigation.back",
+                                            visualKey = "chevron.backward",
+                                            contentDescription = "返回",
+                                            onClick = { if (activeStack.last() == key) navigateBack() },
+                                        ) {
+                                            SfIcon(
+                                                SfSymbol.ChevronBack,
+                                                null,
+                                                modifier = Modifier.offset(x = (-2).dp),
+                                                mirrored = true,
+                                            )
+                                        },
+                                    ),
+                                ),
                             )
-                        )
-                    }
-                },
-                onOpenTournament = openTournament,
-                onOpenPlayer = openPlayer,
-            )
-        }
-        entry<Route.TeamInfo> { route ->
-            TeamDetailScreen(
-                route = route,
-                onBack = { navigator.pop() },
-                onOpenSchedule = {
-                    navigator.push(
-                        Route.TeamSchedule(
-                            teamId = route.teamId,
-                            name = route.name,
-                            short = route.short,
-                            icon = route.icon,
-                        )
+                        },
+                        trailing = listOf(GlasmioHeaderGroup("primary", headerEntry(key).actions.orEmpty())),
+                        scrollState = headerEntry(key).scroll,
                     )
                 },
-                onOpenRewards = {
-                    navigator.push(Route.TeamRewards(route.teamId, route.name))
-                },
-                onOpenPlayer = openPlayer,
-                onOpenMatch = openMatch,
-            )
-        }
-        entry<Route.Player> { route ->
-            PlayerDetailScreen(
-                playerId = route.playerId,
-                fallbackName = route.name,
-                fallbackIcon = route.icon,
-                onBack = { navigator.pop() },
-                onOpenTeam = openTeam,
-                onOpenMatch = openMatch,
-            )
-        }
-        entry<Route.TeamRewards> { route ->
-            TeamRewardsScreen(
-                route = route,
-                onBack = { navigator.pop() },
-            )
-        }
-        entry<Route.TeamSchedule> { route ->
-            TeamScheduleScreen(
-                route = route,
-                onBack = { navigator.pop() },
-                onOpenMatch = openMatch,
-                onOpenTournament = openTournament,
-            )
-        }
-        entry<Route.Tournament> { route ->
-            TournamentScreen(
-                tournamentId = route.tournamentId,
-                tournamentName = route.name,
-                onBack = { navigator.pop() },
-                onOpenMatch = openMatch,
-            )
-        }
-        entry<Route.ScheduleFilter> {
-            ScheduleFilterScreen(onBack = { navigator.pop() })
-        }
-        entry<Route.About> {
-            AboutScreen(onBack = { navigator.pop() })
-        }
-    }
-}
-
-@Composable
-private fun MainTabs(
-    onOpenMatch: (String) -> Unit,
-    onOpenTournament: (String, String) -> Unit,
-    onOpenScheduleFilter: () -> Unit,
-    onOpenAbout: () -> Unit,
-) {
-    // 页签即 pager 页：点底部栏弹簧滑动到目标页（miuix example 惯用形态），
-    // 页间也支持横滑；各页 rememberSaveable 状态由 pager 内置的 holder 保管
-    val pagerState = rememberPagerState(pageCount = { 4 })
-    val scope = rememberCoroutineScope()
-    val navBarStyle by LocalAppContainer.current.settingsStore.navigationBarStyle
-        .collectAsStateWithLifecycle(NavBarStyle.DEFAULT)
-
-    Scaffold(
-        bottomBar = {
-            MainNavigationBar(
-                // targetPage 在点击动画开始时即指向目标页、手势翻页过半后跟随，高亮始终领先于落位
-                currentIndex = pagerState.targetPage,
-                onSelect = { index -> scope.launch { pagerState.springAnimateToPage(index) } },
-                style = navBarStyle,
-                pagerState = pagerState,
-            )
-        },
-    ) { padding ->
-        // 默认样式：整宽不透明栏，内容止于栏上方；悬浮样式：内容从栏下方穿过，
-        // 栏高改为各页列表的底部留白，末项可滚出栏顶
-        val floating = navBarStyle == NavBarStyle.FLOATING
-        val barHeight = padding.calculateBottomPadding()
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier
-                .fillMaxSize()
-                .then(if (floating) Modifier else Modifier.padding(bottom = barHeight)),
-            flingBehavior = PagerDefaults.flingBehavior(
-                state = pagerState,
-                snapAnimationSpec = PagerNavigationSpringSpec,
-            ),
-            verticalAlignment = Alignment.Top,
-        ) { page ->
-            val extraBottom = if (floating) barHeight else 0.dp
-            when (page) {
-                0 -> HomeScreen(onOpenMatch = onOpenMatch, extraBottomPadding = extraBottom)
-                1 -> ScheduleScreen(
-                    onOpenMatch = onOpenMatch,
-                    onOpenScheduleFilter = onOpenScheduleFilter,
-                    extraBottomPadding = extraBottom,
-                )
-                2 -> TournamentListScreen(onOpenTournament = onOpenTournament, extraBottomPadding = extraBottom)
-                else -> SettingsScreen(
-                    onOpenScheduleFilter = onOpenScheduleFilter,
-                    onOpenAbout = onOpenAbout,
-                    extraBottomPadding = extraBottom,
+            ) { headerPadding ->
+                CompositionLocalProvider(LocalValoBodyPadding provides headerPadding) {
+                    Box(Modifier.fillMaxSize()) {
+                        val entryProvider: (EntryKey) -> NavEntry<EntryKey> = { key ->
+                            NavEntry(key = key, contentKey = key) {
+                                ValoEntryContent(
+                                    key = key,
+                                    currentKey = currentKey,
+                                    navigationScrollState = navigationScrollState,
+                                    headerEntry = ::headerEntry,
+                                    bottomPadding = bottomPadding,
+                                    onNavigate = navigate,
+                                )
+                            }
+                        }
+                        // 各页签独立装饰，停在后台的页面仍保有可保存状态
+                        val tabEntries = TopLevelRoutes.associateWith { tab ->
+                            key(tab) {
+                                rememberDecoratedNavEntries(
+                                    backStack = tabStacks.getValue(tab),
+                                    entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator()),
+                                    entryProvider = entryProvider,
+                                )
+                            }
+                        }
+                        val selectedEntries = tabEntries.getValue(selectedRoot)
+                        val activeEntries = if (previousRoot == selectedRoot) {
+                            selectedEntries
+                        } else {
+                            listOf(tabEntries.getValue(previousRoot).last()) + selectedEntries
+                        }
+                        GlasmioDecoratedNavDisplay(
+                            motion = headerMotion,
+                            entries = activeEntries,
+                            modifier = Modifier.fillMaxSize(),
+                            retainedTabKeys = tabStacks.values.map { it.first() }.toSet(),
+                            onBack = navigateBack,
+                            transitionSpec = {
+                                if (sceneUsesTabTransition()) {
+                                    rootTabTransition()
+                                } else {
+                                    iosTransitionSpec<EntryKey>(layoutDirection, navigationDensity).invoke(this)
+                                }
+                            },
+                            popTransitionSpec = {
+                                if (sceneUsesTabTransition()) {
+                                    rootTabTransition()
+                                } else {
+                                    iosPopTransitionSpec<EntryKey>(layoutDirection, navigationDensity).invoke(this)
+                                }
+                            },
+                            predictivePopTransitionSpec = { swipeEdge ->
+                                if (sceneUsesTabTransition()) {
+                                    rootTabTransition()
+                                } else {
+                                    iosPredictivePopTransitionSpec<EntryKey>(layoutDirection, navigationDensity)
+                                        .invoke(this, swipeEdge)
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+            GlasmioBackdropProvider(bottomBackdrop) {
+                GlasmioNavigationBar(
+                    items = tabItems,
+                    selectedKey = selectedRoot,
+                    onSelected = { selectTab(TopLevelRoutes.indexOf(it)) },
+                    onReselect = { selectTab(TopLevelRoutes.indexOf(it)) },
+                    onExpand = navigationScrollState::expand,
+                    compactProgress = navigationScrollState.compactProgress,
+                    compactSize = CompactBottomControlSize,
+                    backdrop = bottomBackdrop,
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .padding(bottom = BottomBarMargin)
+                        .glasmioNavigationScrollHint(navigationScrollState.scrollHintProgress)
+                        .windowInsetsPadding(bottomBarInsets),
                 )
             }
         }
     }
 }
+
+@Composable
+private fun ValoEntryContent(
+    key: EntryKey,
+    currentKey: EntryKey,
+    navigationScrollState: GlasmioNavigationScrollState,
+    headerEntry: (EntryKey) -> ValoHeaderEntry,
+    bottomPadding: Dp,
+    onNavigate: (Route) -> Unit,
+) {
+    val route = key.route
+    CompositionLocalProvider(LocalValoHeaderEntry provides headerEntry(key)) {
+        GlasmioBackdropHost(
+            sampledColor = LocalGlassColors.current.groupedBackground,
+            modifier = Modifier.fillMaxSize(),
+        ) { pageBackdrop ->
+            // 页面内弹层复用本页的后备层，避免每页再套一层全屏采样
+            CompositionLocalProvider(LocalBlurBackdrop provides pageBackdrop) {
+                Box(
+                    Modifier.fillMaxSize().then(
+                        if (currentKey == key) {
+                            Modifier.nestedScroll(navigationScrollState.nestedScrollConnection)
+                        } else {
+                            Modifier
+                        },
+                    ),
+                ) {
+                    Box(Modifier.fillMaxSize()) {
+                        when (route) {
+                            Route.Home -> HomeScreen(
+                                onOpenMatch = { onNavigate(Route.Match(it)) },
+                                bottomPadding = bottomPadding,
+                            )
+                            Route.Schedule -> ScheduleScreen(
+                                onOpenMatch = { onNavigate(Route.Match(it)) },
+                                onOpenScheduleFilter = { onNavigate(Route.ScheduleFilter) },
+                                bottomPadding = bottomPadding,
+                            )
+                            Route.Tournaments -> TournamentListScreen(
+                                onOpenTournament = { id, name -> onNavigate(Route.Tournament(id, name)) },
+                                bottomPadding = bottomPadding,
+                            )
+                            Route.Settings -> SettingsScreen(
+                                onOpenScheduleFilter = { onNavigate(Route.ScheduleFilter) },
+                                onOpenAbout = { onNavigate(Route.About) },
+                                bottomPadding = bottomPadding,
+                            )
+                            is Route.Tournament -> TournamentScreen(
+                                tournamentId = route.tournamentId,
+                                tournamentName = route.name,
+                                onOpenMatch = { onNavigate(Route.Match(it)) },
+                                bottomPadding = bottomPadding,
+                            )
+                            Route.ScheduleFilter -> ScheduleFilterScreen(bottomPadding = bottomPadding)
+                            Route.About -> AboutScreen(bottomPadding = bottomPadding)
+                            is Route.TeamInfo -> TeamDetailScreen(
+                                route = route,
+                                bottomPadding = bottomPadding,
+                                onOpenSchedule = {
+                                    onNavigate(
+                                        Route.TeamSchedule(
+                                            teamId = route.teamId,
+                                            name = route.name,
+                                            short = route.short,
+                                            icon = route.icon,
+                                        ),
+                                    )
+                                },
+                                onOpenRewards = { onNavigate(Route.TeamRewards(route.teamId, route.name)) },
+                                onOpenPlayer = { id, name, icon -> onNavigate(Route.Player(id, name, icon)) },
+                                onOpenMatch = { onNavigate(Route.Match(it)) },
+                            )
+                            is Route.TeamSchedule -> TeamScheduleScreen(
+                                route = route,
+                                bottomPadding = bottomPadding,
+                                onOpenMatch = { onNavigate(Route.Match(it)) },
+                                onOpenTournament = { id, name -> onNavigate(Route.Tournament(id, name)) },
+                            )
+                            is Route.TeamRewards -> TeamRewardsScreen(route = route, bottomPadding = bottomPadding)
+                            is Route.Player -> PlayerDetailScreen(
+                                playerId = route.playerId,
+                                fallbackName = route.name,
+                                fallbackIcon = route.icon,
+                                bottomPadding = bottomPadding,
+                                onOpenTeam = { teamId, name, short, icon ->
+                                    onNavigate(Route.TeamInfo(teamId, name, short, icon))
+                                },
+                                onOpenMatch = { onNavigate(Route.Match(it)) },
+                            )
+                            is Route.Match -> MatchDetailScreen(
+                                matchId = route.matchId,
+                                bottomPadding = bottomPadding,
+                                onOpenTeamInfo = { participant: Participant? ->
+                                    val id = participant?.id
+                                    if (!id.isNullOrBlank()) {
+                                        onNavigate(
+                                            Route.TeamInfo(
+                                                teamId = id,
+                                                name = participant.nameMain.orEmpty()
+                                                    .ifBlank { participant.displayName },
+                                                short = participant.nameShort.orEmpty(),
+                                                icon = participant.icon.orEmpty(),
+                                            ),
+                                        )
+                                    }
+                                },
+                                onOpenPlayer = { id, name, icon -> onNavigate(Route.Player(id, name, icon)) },
+                                onOpenTournament = { id, name -> onNavigate(Route.Tournament(id, name)) },
+                            )
+                            else -> PendingPage(route.pageTitle(), bottomPadding)
+                        }
+                    }
+                    GlasmioPageTitle(key)
+                }
+            }
+        }
+    }
+}
+
+/** 尚未迁移到 Glasmio 的页面占位（P3 逐页替换） */
+@Composable
+private fun PendingPage(title: String, bottomPadding: Dp) {
+    val scrollState = rememberScrollState()
+    ValoDetailPage(bottomPadding = bottomPadding, scrollState = scrollState) { padding, state ->
+        Column(
+            Modifier.fillMaxSize().verticalScroll(state).padding(padding),
+        ) {
+            Text(title, style = GlasmioTheme.textStyles.body)
+        }
+    }
+}
+
+private fun AnimatedContentTransitionScope<Scene<EntryKey>>.sceneUsesTabTransition(): Boolean {
+    val from = initialState.entries.last().contentKey as EntryKey
+    val to = targetState.entries.last().contentKey as EntryKey
+    return usesTabTransition(from, to)
+}
+
+private fun AnimatedContentTransitionScope<Scene<EntryKey>>.rootTabTransition(): ContentTransform =
+    fadeIn() togetherWith fadeOut()

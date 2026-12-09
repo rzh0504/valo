@@ -1,19 +1,25 @@
 package com.rzh.valo.ui.settings
 
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.rzh.valo.data.NavBarStyle
 import com.rzh.valo.data.SERIES_CATALOG
 import com.rzh.valo.data.ScheduleFilterSettings
 import com.rzh.valo.data.TOURNAMENT_LEVELS
@@ -22,20 +28,17 @@ import com.rzh.valo.data.ThemeMode
 import com.rzh.valo.ui.LocalAppContainer
 import com.rzh.valo.ui.LocalVersionName
 import com.rzh.valo.ui.LocalWidgetRefresher
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.TopAppBar
-import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
-import top.yukonga.miuix.kmp.utils.overScrollVertical
-
-/** 主题模式下拉选项（顺序与 ThemeMode.entries 一致） */
-private val THEME_LABELS = ThemeMode.entries.map { it.label }
-
-/** 导航栏样式下拉选项（顺序与 NavBarStyle.entries 一致） */
-private val NAV_BAR_LABELS = NavBarStyle.entries.map { it.label }
+import com.rzh.valo.ui.ValoLargeTitle
+import com.rzh.valo.ui.ValoTabPage
+import io.github.neoruaa.glasmio.core.GlasmioTheme
+import io.github.neoruaa.glasmio.icons.SfIcon
+import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalContentPadding
+import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalEdgeToEdge
+import io.github.neoruaa.glasmio.ui.GlasmioBottomSheet
+import io.github.neoruaa.glasmio.ui.GlasmioGroupedList
+import io.github.neoruaa.glasmio.ui.GlasmioListRow
+import io.github.neoruaa.glasmio.ui.GlasmioSectionTitle
+import io.github.neoruaa.glasmio.ui.GlasmioSheetTopToolbar
 
 /** 设置页入口的摘要：已勾选（显示）的系列数 + 生效中的赛区/级别 */
 private fun filterSummary(settings: ScheduleFilterSettings): String {
@@ -64,89 +67,132 @@ private fun updateSummary(state: UpdateCheck): String? = when (state) {
 fun SettingsScreen(
     onOpenScheduleFilter: () -> Unit,
     onOpenAbout: () -> Unit,
-    // 悬浮底栏高度：让列表末项能滚出栏顶（默认样式为 0，由外层 pager 垫高）
-    extraBottomPadding: Dp = 0.dp,
+    bottomPadding: Dp,
 ) {
     val container = LocalAppContainer.current
     val versionName = LocalVersionName.current
     val widgetRefresher = LocalWidgetRefresher.current
-    val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+    val uriHandler = LocalUriHandler.current
     val viewModel: SettingsViewModel = viewModel(key = "settings") {
         SettingsViewModel(container, widgetRefresher, currentVersion = versionName)
     }
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
-    val navigationBarStyle by viewModel.navigationBarStyle.collectAsStateWithLifecycle()
     val filterSettings by viewModel.filterSettings.collectAsStateWithLifecycle()
     val updateCheck by viewModel.updateCheck.collectAsStateWithLifecycle()
-    val scrollBehavior = MiuixScrollBehavior()
+    var showThemeSheet by remember { mutableStateOf(false) }
 
-    Scaffold(
-        // 底部安全区由外层 MainTabs 的 bottomBar 统一处理，内层不再叠加
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = {
-            TopAppBar(
-                title = "设置",
-                scrollBehavior = scrollBehavior,
-            )
-        },
-    ) { padding ->
+    ValoTabPage(title = "设置", bottomPadding = bottomPadding) { layout ->
         LazyColumn(
-            contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = 24.dp + extraBottomPadding),
+            state = layout.listState,
             modifier = Modifier
                 .fillMaxSize()
-                .overScrollVertical()
-                .nestedScroll(scrollBehavior.nestedScrollConnection),
+                .glasmioHorizontalEdgeToEdge()
+                .consumeWindowInsets(layout.padding),
+            contentPadding = glasmioHorizontalContentPadding(layout.padding),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            item(key = "title") { ValoLargeTitle(layout.title, layout.collapseProgress) }
+
             item(key = "appearance") {
-                SmallTitle(text = "外观")
-                Card(modifier = Modifier.padding(horizontal = 12.dp)) {
-                    OverlayDropdownPreference(
-                        items = THEME_LABELS,
-                        selectedIndex = themeMode.id,
-                        title = "主题模式",
-                        summary = "选择应用的深浅色跟随方式",
-                        onSelectedIndexChange = { viewModel.setThemeMode(ThemeMode.from(it)) },
-                    )
-                    OverlayDropdownPreference(
-                        items = NAV_BAR_LABELS,
-                        selectedIndex = navigationBarStyle.id,
-                        title = "导航栏样式",
-                        summary = "底部导航栏使用常规或悬浮样式",
-                        onSelectedIndexChange = { viewModel.setNavigationBarStyle(NavBarStyle.from(it)) },
-                    )
+                Column {
+                    GlasmioSectionTitle("外观")
+                    GlasmioGroupedList {
+                        GlasmioListRow(
+                            title = "主题模式",
+                            detail = themeMode.label,
+                            showTopSeparator = false,
+                            onClick = { showThemeSheet = true },
+                        )
+                    }
                 }
             }
+
             item(key = "filter") {
-                SmallTitle(text = "赛程过滤")
-                Card(modifier = Modifier.padding(horizontal = 12.dp)) {
-                    ArrowPreference(
-                        title = "管理过滤项",
-                        summary = filterSummary(filterSettings),
-                        onClick = onOpenScheduleFilter,
-                    )
+                Column {
+                    GlasmioSectionTitle("赛程过滤")
+                    GlasmioGroupedList {
+                        GlasmioListRow(
+                            title = "管理过滤项",
+                            subtitle = filterSummary(filterSettings),
+                            showTopSeparator = false,
+                            onClick = onOpenScheduleFilter,
+                        )
+                    }
                 }
             }
+
             item(key = "app") {
-                SmallTitle(text = "应用")
-                Card(modifier = Modifier.padding(horizontal = 12.dp)) {
-                    ArrowPreference(
-                        title = "关于",
-                        summary = versionName.ifBlank { "1.0.14" },
-                        onClick = onOpenAbout,
-                    )
-                    ArrowPreference(
-                        title = "检查更新",
-                        summary = updateSummary(updateCheck),
-                        onClick = {
-                            when (val u = updateCheck) {
-                                is UpdateCheck.Available -> runCatching { uriHandler.openUri(u.url) }
-                                else -> viewModel.checkUpdate()
-                            }
-                        },
-                        enabled = updateCheck != UpdateCheck.Checking,
-                    )
+                Column {
+                    GlasmioSectionTitle("应用")
+                    GlasmioGroupedList {
+                        GlasmioListRow(
+                            title = "关于",
+                            detail = versionName.ifBlank { "1.0.14" },
+                            showTopSeparator = false,
+                            onClick = onOpenAbout,
+                        )
+                        GlasmioListRow(
+                            title = "检查更新",
+                            subtitle = updateSummary(updateCheck),
+                            enabled = updateCheck != UpdateCheck.Checking,
+                            showTopSeparator = true,
+                            showDisclosure = false,
+                            onClick = {
+                                when (val u = updateCheck) {
+                                    is UpdateCheck.Available -> runCatching { uriHandler.openUri(u.url) }
+                                    else -> viewModel.checkUpdate()
+                                }
+                            },
+                        )
+                    }
                 }
             }
         }
+
+        if (showThemeSheet) {
+            ThemeSheet(
+                themeMode = themeMode,
+                onSelect = { mode ->
+                    viewModel.setThemeMode(mode)
+                    showThemeSheet = false
+                },
+                onDismiss = { showThemeSheet = false },
+            )
+        }
+    }
+}
+
+/** 主题模式选择弹层：单选 + 勾选标记 */
+@Composable
+private fun ThemeSheet(
+    themeMode: ThemeMode,
+    onSelect: (ThemeMode) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    GlasmioBottomSheet(
+        onDismissRequest = onDismiss,
+        title = "主题模式",
+        topBar = { GlasmioSheetTopToolbar("主题模式") },
+    ) {
+        GlasmioGroupedList {
+            ThemeMode.entries.forEachIndexed { index, mode ->
+                GlasmioListRow(
+                    title = mode.label,
+                    showTopSeparator = index > 0,
+                    onClick = { onSelect(mode) },
+                    trailing = {
+                        if (mode == themeMode) {
+                            SfIcon(
+                                "checkmark",
+                                null,
+                                size = 17.dp,
+                                tint = GlasmioTheme.colors.accent,
+                            )
+                        }
+                    },
+                )
+            }
+        }
+        Spacer(Modifier.height(24.dp))
     }
 }

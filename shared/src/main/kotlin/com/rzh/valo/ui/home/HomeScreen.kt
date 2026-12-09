@@ -1,55 +1,53 @@
 package com.rzh.valo.ui.home
 
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.rzh.valo.data.MatchItem
 import com.rzh.valo.data.MatchStatus
 import com.rzh.valo.data.formatCnDateWithWeekday
 import com.rzh.valo.ui.LocalAppContainer
+import com.rzh.valo.ui.ValoLargeTitle
+import com.rzh.valo.ui.ValoPageLayout
+import com.rzh.valo.ui.ValoTabPage
 import com.rzh.valo.ui.components.MatchCard
 import com.rzh.valo.ui.components.OnResumeEffect
 import com.rzh.valo.ui.components.SkeletonCards
-import com.rzh.valo.ui.components.bouncyPress
-import com.rzh.valo.ui.components.squircleShape
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.PullToRefresh
-import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.Surface
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TopAppBar
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.overScrollVertical
+import io.github.neoruaa.glasmio.core.GlasmioTheme
+import io.github.neoruaa.glasmio.glass.GlassEmphasis
+import io.github.neoruaa.glasmio.scaffold.GlasmioPullToRefreshBox
+import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalContentPadding
+import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalEdgeToEdge
+import io.github.neoruaa.glasmio.ui.GlasmioButton
+import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
 
 @Composable
 fun HomeScreen(
     onOpenMatch: (String) -> Unit,
-    // 悬浮底栏高度：让列表末项能滚出栏顶（默认样式为 0，由外层 pager 垫高）
-    extraBottomPadding: Dp = 0.dp,
+    // 悬浮底栏高度：让列表末项能滚出栏顶
+    bottomPadding: Dp,
 ) {
     val container = LocalAppContainer.current
     val viewModel: HomeViewModel = viewModel(key = "home") {
@@ -60,38 +58,28 @@ fun HomeScreen(
     // 回到前台时静默再验证，进程存活的热启动不再滞留旧数据
     OnResumeEffect { viewModel.onResume() }
 
-    val scrollBehavior = MiuixScrollBehavior()
-    Scaffold(
-        // 底部安全区由外层 MainTabs 的 bottomBar 统一处理，内层不再叠加
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = {
-            TopAppBar(
-                title = "今天",
-                largeTitle = formatCnDateWithWeekday(state.date),
-                scrollBehavior = scrollBehavior,
-            )
-        },
-    ) { padding ->
-        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().padding(padding)) {
+    ValoTabPage(title = "今天", bottomPadding = bottomPadding) { layout ->
+        GlasmioPullToRefreshBox(
+            isRefreshing = state.refreshing,
+            onRefresh = { viewModel.refresh() },
+            modifier = Modifier.fillMaxSize(),
+            indicatorPadding = PaddingValues(top = layout.padding.calculateTopPadding()),
+        ) {
             when {
                 state.loading -> SkeletonCards(
                     Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 20.dp)
+                        .padding(layout.padding)
                         .padding(top = 8.dp),
                 )
                 state.error != null && !state.hasMatches -> HomeError(
                     message = state.error!!,
                     onRetry = { viewModel.refresh() },
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(layout.padding),
                 )
-                else -> PullToRefresh(
-                    isRefreshing = state.refreshing,
-                    onRefresh = { viewModel.refresh() },
-                    modifier = Modifier.fillMaxSize(),
-                    topAppBarScrollBehavior = scrollBehavior,
-                ) {
-                    HomeContent(state, viewModel, onOpenMatch, extraBottomPadding)
-                }
+                else -> HomeContent(state, viewModel, onOpenMatch, layout)
             }
         }
     }
@@ -102,15 +90,19 @@ private fun HomeContent(
     state: HomeUiState,
     viewModel: HomeViewModel,
     onOpenMatch: (String) -> Unit,
-    extraBottomPadding: Dp,
+    layout: ValoPageLayout,
 ) {
     LazyColumn(
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp + extraBottomPadding),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        state = layout.listState,
         modifier = Modifier
             .fillMaxSize()
-            .overScrollVertical(),
+            .glasmioHorizontalEdgeToEdge()
+            .consumeWindowInsets(layout.padding),
+        contentPadding = glasmioHorizontalContentPadding(layout.padding),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        item(key = "title") { ValoLargeTitle(layout.title, layout.collapseProgress) }
+        item(key = "date") { DateLine(state.date) }
         item(key = "hero") { HeroHeader(state, viewModel) }
 
         if (!state.hasMatches) {
@@ -138,8 +130,8 @@ private fun HomeContent(
             item(key = "filterEmpty") {
                 Text(
                     "该状态下今天没有比赛",
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    style = GlasmioTheme.textStyles.body,
+                    color = GlasmioTheme.colors.secondaryContent,
                     modifier = Modifier.fillMaxWidth().padding(vertical = 40.dp),
                     textAlign = TextAlign.Center,
                 )
@@ -148,10 +140,10 @@ private fun HomeContent(
     }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.section(
+private fun LazyListScope.section(
     key: String,
     title: String,
-    matches: List<com.rzh.valo.data.MatchItem>,
+    matches: List<MatchItem>,
     onOpenMatch: (String) -> Unit,
 ) {
     if (matches.isEmpty()) return
@@ -165,6 +157,16 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(
             showCountdown = true,
         )
     }
+}
+
+@Composable
+private fun DateLine(date: kotlinx.datetime.LocalDate) {
+    Text(
+        formatCnDateWithWeekday(date),
+        style = GlasmioTheme.textStyles.subheadline,
+        color = GlasmioTheme.colors.secondaryContent,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+    )
 }
 
 @Composable
@@ -191,52 +193,38 @@ private fun HeroHeader(state: HomeUiState, viewModel: HomeViewModel) {
     }
 }
 
-/** 可点击的状态筛选胶囊：选中实色，未选中灰色；计数为 0 且未选中时置灰禁点（避免进入空筛选态） */
+/** 状态筛选胶囊：选中为强调玻璃，计数为 0 且未选中时置灰禁点（避免进入空筛选态） */
 @Composable
 private fun SummaryChip(label: String, count: Int, selected: Boolean, onClick: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    val scheme = MiuixTheme.colorScheme
-    val enabled = count > 0 || selected
-    Surface(
-        shape = squircleShape(16.dp),
-        color = if (selected) scheme.primary else scheme.surfaceContainerHighest,
-        contentColor = if (selected) scheme.onPrimary else scheme.onSurfaceVariantSummary,
-        modifier = Modifier
-            .alpha(if (enabled) 1f else 0.45f)
-            .bouncyPress(interaction)
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                enabled = enabled,
-                onClick = onClick,
-            ),
+    GlasmioButton(
+        onClick = onClick,
+        enabled = count > 0 || selected,
+        emphasis = if (selected) GlassEmphasis.Prominent else GlassEmphasis.Regular,
+        size = GlasmioButtonSize.Medium,
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-        ) {
-            Text(label, style = MiuixTheme.textStyles.footnote1, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.width(5.dp))
-            Text("$count", style = MiuixTheme.textStyles.footnote1)
-        }
+        Text(label, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.width(4.dp))
+        Text("$count")
     }
 }
 
 @Composable
 private fun SectionTitle(title: String, count: Int) {
-    val scheme = MiuixTheme.colorScheme
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(top = 8.dp, bottom = 2.dp, start = 4.dp),
+    ) {
         Text(
             title,
-            style = MiuixTheme.textStyles.headline2,
+            style = GlasmioTheme.textStyles.title3,
             fontWeight = FontWeight.SemiBold,
-            color = scheme.onSurface,
+            color = GlasmioTheme.colors.content,
         )
         Spacer(Modifier.width(6.dp))
         Text(
             "$count",
-            style = MiuixTheme.textStyles.footnote1,
-            color = scheme.onSurfaceVariantSummary,
+            style = GlasmioTheme.textStyles.footnote,
+            color = GlasmioTheme.colors.secondaryContent,
         )
     }
 }
@@ -250,27 +238,34 @@ private fun EmptyToday() {
     ) {
         Text(
             "今天没有比赛",
-            style = MiuixTheme.textStyles.headline2,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            style = GlasmioTheme.textStyles.title3,
+            color = GlasmioTheme.colors.secondaryContent,
         )
         Spacer(Modifier.height(4.dp))
         Text(
             "近期比赛会显示在赛程中",
-            style = MiuixTheme.textStyles.body2,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            style = GlasmioTheme.textStyles.body,
+            color = GlasmioTheme.colors.secondaryContent,
         )
     }
 }
 
 @Composable
-private fun HomeError(message: String, onRetry: () -> Unit) {
+private fun HomeError(message: String, onRetry: () -> Unit, modifier: Modifier = Modifier) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
-        modifier = Modifier.fillMaxSize().padding(32.dp),
+        modifier = modifier.padding(32.dp),
     ) {
-        Text(message, style = MiuixTheme.textStyles.body2)
+        Text(
+            message,
+            style = GlasmioTheme.textStyles.body,
+            color = GlasmioTheme.colors.secondaryContent,
+            textAlign = TextAlign.Center,
+        )
         Spacer(Modifier.height(12.dp))
-        TextButton(text = "重试", onClick = onRetry)
+        GlasmioButton(onClick = onRetry, size = GlasmioButtonSize.Medium) {
+            Text("重试")
+        }
     }
 }

@@ -1,7 +1,6 @@
 package com.rzh.valo.ui.team
 
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +9,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,8 +20,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import com.rzh.valo.ui.icons.ValoIcons
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -32,42 +31,43 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.rzh.valo.data.formatCnDate
 import com.rzh.valo.data.minusMonths
-import com.rzh.valo.data.plusDays
 import com.rzh.valo.data.todayCn
+import com.rzh.valo.ui.BindValoHeaderActions
 import com.rzh.valo.ui.LocalAppContainer
 import com.rzh.valo.ui.Route
+import com.rzh.valo.ui.ValoLazyDetailPage
 import com.rzh.valo.ui.components.DateRangePickerDialog
 import com.rzh.valo.ui.components.LoadingPane
 import com.rzh.valo.ui.components.MatchCard
 import com.rzh.valo.ui.components.OnResumeEffect
-import com.rzh.valo.ui.components.TeamLogo
 import com.rzh.valo.ui.schedule.ScheduleFilter
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CardDefaults
-import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.PullToRefresh
-import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
-import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.overScrollVertical
+import io.github.neoruaa.glasmio.core.GlasmioTheme
+import io.github.neoruaa.glasmio.glass.GlassEmphasis
+import io.github.neoruaa.glasmio.icons.SfIcon
+import io.github.neoruaa.glasmio.scaffold.GlasmioHeaderAction
+import io.github.neoruaa.glasmio.scaffold.GlasmioProgressIndicator
+import io.github.neoruaa.glasmio.scaffold.GlasmioPullToRefreshBox
+import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalContentPadding
+import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalEdgeToEdge
+import io.github.neoruaa.glasmio.ui.GlasmioBottomSheet
+import io.github.neoruaa.glasmio.ui.GlasmioButton
+import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
+import io.github.neoruaa.glasmio.ui.GlasmioSearchBar
+import io.github.neoruaa.glasmio.ui.GlasmioSheetTopToolbar
 
 @Composable
 fun TeamScheduleScreen(
     route: Route.TeamSchedule,
-    onBack: () -> Unit,
+    bottomPadding: Dp,
     onOpenMatch: (String) -> Unit,
     onOpenTournament: (String, String) -> Unit = { _, _ -> },
 ) {
@@ -92,161 +92,96 @@ fun TeamScheduleScreen(
     }
     LaunchedEffect(nearEnd) { if (nearEnd) viewModel.loadMore() }
 
-    val scrollBehavior = MiuixScrollBehavior()
-    Scaffold(
-        topBar = {
-            SmallTopAppBar(
-                title = state.teamName,
-                scrollBehavior = scrollBehavior,
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(ValoIcons.ArrowBack, contentDescription = "返回")
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { showFilterSheet = true }) {
-                        Icon(
-                            ValoIcons.Tune,
-                            contentDescription = "筛选",
-                            tint = if (state.hasActiveFilters) {
-                                MiuixTheme.colorScheme.primary
-                            } else {
-                                MiuixTheme.colorScheme.onSurface
-                            },
-                        )
-                    }
-                },
-            )
-        },
-    ) { padding ->
-        // miuix 弹层（OverlayDialog/OverlayBottomSheet）依赖根 Scaffold 注册，
-        // 必须位于 Scaffold content 子树内，否则静默不可见
-        Box(Modifier.fillMaxSize()) {
-            when {
-                state.loading || (state.loadingMore && state.groups.isEmpty()) -> Box(
-                    Modifier.fillMaxSize().padding(padding),
-                    contentAlignment = Alignment.Center,
-                ) { LoadingPane(label = "正在获取战队赛程") }
-
-                state.error != null && state.groups.isEmpty() -> Box(Modifier.fillMaxSize().padding(padding)) {
-                    ErrorPane(state.error!!, viewModel::retry)
-                }
-
-                else -> Column(Modifier.fillMaxSize().padding(padding)) {
-                    TournamentTabs(state, viewModel, onOpenTournament)
-                    PullToRefresh(
-                        isRefreshing = state.refreshing,
-                        onRefresh = viewModel::refresh,
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        TeamList(state, listState, viewModel, onOpenMatch)
-                    }
-                }
-            }
-
-            if (showFilterSheet) {
-                FilterSheet(
-                    state = state,
-                    viewModel = viewModel,
-                    onPickCustomRange = {
-                        showFilterSheet = false
-                        showRangePicker = true
+    BindValoHeaderActions(
+        listOf(
+            GlasmioHeaderAction(
+                key = "team.schedule.filter",
+                visualKey = "line.3.horizontal.decrease",
+                contentDescription = "筛选",
+                onClick = { showFilterSheet = true },
+            ) {
+                SfIcon(
+                    "line.3.horizontal.decrease",
+                    null,
+                    tint = if (state.hasActiveFilters) {
+                        GlasmioTheme.colors.accent
+                    } else {
+                        GlasmioTheme.colors.content
                     },
-                    onDismiss = { showFilterSheet = false },
                 )
-            }
-            if (showRangePicker) {
-                DateRangePickerDialog(
-                    initialStart = state.rangeStart,
-                    initialEnd = state.rangeEnd,
-                    onConfirm = { start, end ->
-                        viewModel.setRange("custom", "${formatCnDate(start)} – ${formatCnDate(end)}", start, end)
-                        showRangePicker = false
-                    },
-                    onDismiss = { showRangePicker = false },
-                )
-            }
-        }
-    }
-}
-
-/** 赛事 tab：全部 + 该战队出现过的赛事（按最近一场时间倒序）；选中赛事时可进入赛事主页 */
-@Composable
-private fun TournamentTabs(
-    state: TeamScheduleUiState,
-    viewModel: TeamScheduleViewModel,
-    onOpenTournament: (String, String) -> Unit,
-) {
-    if (state.tabs.isEmpty()) return
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-    ) {
-        item(key = "all") {
-            FilterChip(
-                label = "全部",
-                selected = state.selectedTabId == null,
-                onClick = { viewModel.selectTab(null) },
-            )
-        }
-        items(state.tabs, key = { it.tournamentId }) { tab ->
-            FilterChip(
-                label = tab.label,
-                selected = state.selectedTabId == tab.tournamentId,
-                onClick = { viewModel.selectTab(tab.tournamentId) },
-            )
-        }
-    }
-    val selectedTab = state.tabs.find { it.tournamentId == state.selectedTabId }
-    if (selectedTab != null) {
-        TextButton(
-            text = "查看「${selectedTab.label}」赛事主页",
-            onClick = { onOpenTournament(selectedTab.tournamentId, selectedTab.label) },
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-}
-
-/** miuix 风格筛选胶囊 */
-@Composable
-private fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    val scheme = MiuixTheme.colorScheme
-    Card(
-        onClick = onClick,
-        cornerRadius = 16.dp,
-        insideMargin = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-        colors = CardDefaults.defaultColors(
-            color = if (selected) scheme.primaryContainer else scheme.surfaceContainer,
+            },
         ),
-    ) {
-        Text(
-            label,
-            style = MiuixTheme.textStyles.footnote1,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (selected) scheme.onPrimaryContainer else scheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+    )
+
+    ValoLazyDetailPage(bottomPadding = bottomPadding, listState = listState) { padding, _ ->
+        when {
+            state.loading || (state.loadingMore && state.groups.isEmpty()) -> Box(
+                Modifier.fillMaxSize().padding(padding),
+                contentAlignment = Alignment.Center,
+            ) { LoadingPane(label = "正在获取战队赛程") }
+
+            state.error != null && state.groups.isEmpty() -> ErrorPane(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                message = state.error!!,
+                onRetry = viewModel::retry,
+            )
+
+            else -> GlasmioPullToRefreshBox(
+                isRefreshing = state.refreshing,
+                onRefresh = viewModel::refresh,
+                modifier = Modifier.fillMaxSize(),
+                indicatorPadding = PaddingValues(top = padding.calculateTopPadding()),
+            ) {
+                TeamList(state, listState, viewModel, onOpenMatch, onOpenTournament, padding)
+            }
+        }
+
+        if (showFilterSheet) {
+            FilterSheet(
+                state = state,
+                viewModel = viewModel,
+                onPickCustomRange = {
+                    showFilterSheet = false
+                    showRangePicker = true
+                },
+                onDismiss = { showFilterSheet = false },
+            )
+        }
+        if (showRangePicker) {
+            DateRangePickerDialog(
+                initialStart = state.rangeStart,
+                initialEnd = state.rangeEnd,
+                onConfirm = { start, end ->
+                    viewModel.setRange("custom", "${formatCnDate(start)} – ${formatCnDate(end)}", start, end)
+                    showRangePicker = false
+                },
+                onDismiss = { showRangePicker = false },
+            )
+        }
     }
 }
 
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TeamList(
     state: TeamScheduleUiState,
     listState: LazyListState,
     viewModel: TeamScheduleViewModel,
     onOpenMatch: (String) -> Unit,
+    onOpenTournament: (String, String) -> Unit,
+    padding: PaddingValues,
 ) {
     LazyColumn(
         state = listState,
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier
             .fillMaxSize()
-            .overScrollVertical(),
+            .glasmioHorizontalEdgeToEdge()
+            .consumeWindowInsets(padding),
+        contentPadding = glasmioHorizontalContentPadding(padding),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        item(key = "tabs") { TournamentTabs(state, viewModel, onOpenTournament) }
+
         if (state.groups.isEmpty()) {
             item(key = "empty") { EmptyPane(state, viewModel) }
         } else {
@@ -265,7 +200,66 @@ private fun TeamList(
     }
 }
 
-/** 统一筛选 sheet：对手搜索 + 比赛状态 + 时间范围（赛事筛选在页面的 tab 行） */
+/** 赛事 tab：全部 + 该战队出现过的赛事（按最近一场时间倒序）；选中赛事时可进入赛事主页 */
+@Composable
+private fun TournamentTabs(
+    state: TeamScheduleUiState,
+    viewModel: TeamScheduleViewModel,
+    onOpenTournament: (String, String) -> Unit,
+) {
+    if (state.tabs.isEmpty()) return
+    Column {
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        ) {
+            item(key = "all") {
+                FilterChip(
+                    label = "全部",
+                    selected = state.selectedTabId == null,
+                    onClick = { viewModel.selectTab(null) },
+                )
+            }
+            items(state.tabs, key = { it.tournamentId }) { tab ->
+                FilterChip(
+                    label = tab.label,
+                    selected = state.selectedTabId == tab.tournamentId,
+                    onClick = { viewModel.selectTab(tab.tournamentId) },
+                )
+            }
+        }
+        val selectedTab = state.tabs.find { it.tournamentId == state.selectedTabId }
+        if (selectedTab != null) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                GlasmioButton(
+                    onClick = { onOpenTournament(selectedTab.tournamentId, selectedTab.label) },
+                    size = GlasmioButtonSize.Small,
+                ) {
+                    Text("查看「${selectedTab.label}」赛事主页")
+                }
+            }
+        }
+    }
+}
+
+/** Glasmio 筛选胶囊：选中为强调玻璃 */
+@Composable
+private fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    GlasmioButton(
+        onClick = onClick,
+        emphasis = if (selected) GlassEmphasis.Prominent else GlassEmphasis.Regular,
+        size = GlasmioButtonSize.Small,
+    ) {
+        Text(
+            label,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** 统一筛选弹层：对手搜索 + 比赛状态 + 时间范围（赛事筛选在页面的 tab 行） */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FilterSheet(
@@ -274,29 +268,39 @@ private fun FilterSheet(
     onPickCustomRange: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    OverlayBottomSheet(
-        show = true,
-        title = "筛选",
+    var query by remember { mutableStateOf(TextFieldValue(state.query)) }
+    GlasmioBottomSheet(
         onDismissRequest = onDismiss,
+        title = "筛选",
+        topBar = { GlasmioSheetTopToolbar("筛选") },
     ) {
         Column(
             Modifier
                 .fillMaxWidth()
+                .padding(horizontal = 16.dp)
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            TextField(
-                value = state.query,
-                onValueChange = viewModel::setQuery,
-                singleLine = true,
-                label = "搜索对手或赛事",
-                modifier = Modifier.fillMaxWidth(),
+            GlasmioSearchBar(
+                query = query,
+                onQueryChange = {
+                    query = it
+                    viewModel.setQuery(it.text)
+                },
+                active = true,
+                onActiveChange = {},
+                onClose = {
+                    query = TextFieldValue("")
+                    viewModel.setQuery("")
+                },
+                placeholder = "搜索对手或赛事",
+                closeContentDescription = "清空搜索",
             )
             Column {
                 Text(
                     "比赛状态",
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    style = GlasmioTheme.textStyles.footnote,
+                    color = GlasmioTheme.colors.secondaryContent,
                 )
                 Spacer(Modifier.height(8.dp))
                 FlowRow(
@@ -323,8 +327,8 @@ private fun FilterSheet(
             Column {
                 Text(
                     "时间范围",
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    style = GlasmioTheme.textStyles.footnote,
+                    color = GlasmioTheme.colors.secondaryContent,
                 )
                 Spacer(Modifier.height(8.dp))
                 FlowRow(
@@ -382,7 +386,6 @@ private fun FilterSheet(
 
 @Composable
 private fun GroupHeader(group: TeamMatchGroup) {
-    val scheme = MiuixTheme.colorScheme
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth(),
@@ -390,19 +393,19 @@ private fun GroupHeader(group: TeamMatchGroup) {
         if (group.isToday) {
             Text(
                 "今天",
-                style = MiuixTheme.textStyles.body1,
-                color = scheme.primary,
+                style = GlasmioTheme.textStyles.body,
+                color = GlasmioTheme.colors.accent,
                 fontWeight = FontWeight.SemiBold,
             )
             Spacer(Modifier.width(6.dp))
         }
         Text(
             com.rzh.valo.data.formatCnDateWithWeekday(group.date),
-            style = MiuixTheme.textStyles.body1,
+            style = GlasmioTheme.textStyles.body,
             color = if (group.isToday) {
-                scheme.onSurfaceVariantSummary
+                GlasmioTheme.colors.secondaryContent
             } else {
-                scheme.primary
+                GlasmioTheme.colors.accent
             },
             fontWeight = FontWeight.SemiBold,
         )
@@ -415,30 +418,29 @@ private fun ListFooter(state: TeamScheduleUiState, viewModel: TeamScheduleViewMo
         state.loadingMore -> Box(
             Modifier.fillMaxWidth().padding(vertical = 12.dp),
             contentAlignment = Alignment.Center,
-        ) { InfiniteProgressIndicator() }
+        ) { GlasmioProgressIndicator() }
 
         // 赛事/范围视图的数据已完整，无需加载更多
         state.rangeStart != null || state.selectedTabId != null -> Unit
 
         state.endReached -> Text(
             "已经翻到最早的比赛了",
-            style = MiuixTheme.textStyles.body2,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            style = GlasmioTheme.textStyles.body,
+            color = GlasmioTheme.colors.secondaryContent,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
         )
 
-        else -> TextButton(
-            text = "加载更早的比赛",
-            onClick = viewModel::loadMore,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        else -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            GlasmioButton(onClick = viewModel::loadMore, size = GlasmioButtonSize.Small) {
+                Text("加载更早的比赛")
+            }
+        }
     }
 }
 
 @Composable
 private fun EmptyPane(state: TeamScheduleUiState, viewModel: TeamScheduleViewModel) {
-    val scheme = MiuixTheme.colorScheme
     Box(
         Modifier.fillMaxWidth().padding(vertical = 48.dp),
         contentAlignment = Alignment.Center,
@@ -446,35 +448,44 @@ private fun EmptyPane(state: TeamScheduleUiState, viewModel: TeamScheduleViewMod
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 "没有符合条件的比赛",
-                style = MiuixTheme.textStyles.body2,
-                color = scheme.onSurfaceVariantSummary,
+                style = GlasmioTheme.textStyles.body,
+                color = GlasmioTheme.colors.secondaryContent,
             )
             if (state.hasActiveFilters) {
                 Spacer(Modifier.height(4.dp))
                 Text(
                     "试试调整筛选条件或搜索关键词",
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = scheme.onSurfaceVariantSummary,
+                    style = GlasmioTheme.textStyles.footnote,
+                    color = GlasmioTheme.colors.secondaryContent,
                 )
             }
             // 仅默认视图能继续向历史回溯
             if (state.rangeStart == null && state.selectedTabId == null && !state.endReached) {
                 Spacer(Modifier.height(12.dp))
-                TextButton(text = "加载更早的比赛", onClick = viewModel::loadMore)
+                GlasmioButton(onClick = viewModel::loadMore, size = GlasmioButtonSize.Small) {
+                    Text("加载更早的比赛")
+                }
             }
         }
     }
 }
 
 @Composable
-private fun ErrorPane(message: String, onRetry: () -> Unit) {
+private fun ErrorPane(message: String, onRetry: () -> Unit, modifier: Modifier = Modifier) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
-        modifier = Modifier.fillMaxSize().padding(32.dp),
+        modifier = modifier.padding(32.dp),
     ) {
-        Text(message, style = MiuixTheme.textStyles.body2, textAlign = TextAlign.Center)
+        Text(
+            message,
+            style = GlasmioTheme.textStyles.body,
+            color = GlasmioTheme.colors.secondaryContent,
+            textAlign = TextAlign.Center,
+        )
         Spacer(Modifier.height(12.dp))
-        TextButton(text = "重试", onClick = onRetry)
+        GlasmioButton(onClick = onRetry, size = GlasmioButtonSize.Medium) {
+            Text("重试")
+        }
     }
 }

@@ -1,30 +1,29 @@
 package com.rzh.valo.ui.schedule
 
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import com.rzh.valo.ui.icons.ValoIcons
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -40,33 +39,38 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.rzh.valo.ui.LocalAppContainer
+import com.rzh.valo.ui.BindValoHeaderActions
+import com.rzh.valo.ui.ValoLargeTitle
+import com.rzh.valo.ui.ValoPageLayout
+import com.rzh.valo.ui.ValoTabPage
 import com.rzh.valo.ui.components.DateRangePickerDialog
 import com.rzh.valo.ui.components.MatchCard
 import com.rzh.valo.ui.components.OnResumeEffect
 import com.rzh.valo.ui.components.SkeletonCards
+import io.github.neoruaa.glasmio.core.GlasmioTheme
+import io.github.neoruaa.glasmio.glass.GlassEmphasis
+import io.github.neoruaa.glasmio.icons.SfIcon
+import io.github.neoruaa.glasmio.scaffold.GlasmioHeaderAction
+import io.github.neoruaa.glasmio.scaffold.GlasmioPullToRefreshBox
+import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalContentPadding
+import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalEdgeToEdge
+import io.github.neoruaa.glasmio.ui.GlasmioButton
+import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
+import io.github.neoruaa.glasmio.ui.GlasmioIconButton
 import kotlinx.coroutines.launch
-import androidx.compose.foundation.ExperimentalFoundationApi
-import top.yukonga.miuix.kmp.basic.FloatingActionButton
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.PullToRefresh
-import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TopAppBar
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.overScrollVertical
+import kotlinx.datetime.LocalDate
+
+/** 列表头部固定项：大标题 + 周切换行（回到今天时跳过它们） */
+private const val ScheduleHeaderItems = 2
 
 @Composable
 fun ScheduleScreen(
     onOpenMatch: (String) -> Unit,
     onOpenScheduleFilter: () -> Unit,
-    // 悬浮底栏高度：让列表末项能滚出栏顶（默认样式为 0，由外层 pager 垫高）
-    extraBottomPadding: Dp = 0.dp,
+    bottomPadding: Dp,
 ) {
     val container = LocalAppContainer.current
     val viewModel: ScheduleViewModel = viewModel(key = "schedule") {
@@ -86,93 +90,96 @@ fun ScheduleScreen(
                 state.days.indexOfFirst { !it.date.isBeforeToday() }
             }
             if (target > 0) {
-                listState.scrollToItem(headerOffset(state, target))
+                listState.scrollToItem(ScheduleHeaderItems + headerOffset(state, target))
             }
             scrolledToToday = true
         }
     }
 
-    val scrollBehavior = MiuixScrollBehavior()
-    Scaffold(
-        // 底部安全区由外层 MainTabs 的 bottomBar 统一处理，内层不再叠加
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = {
-            SmallTopAppBar(
-                title = "赛程",
-                scrollBehavior = scrollBehavior,
-                actions = {
-                    IconButton(onClick = onOpenScheduleFilter) {
-                        Icon(
-                            ValoIcons.FilterList,
-                            contentDescription = "赛程过滤",
-                            tint = if (state.filterActive) {
-                                MiuixTheme.colorScheme.primary
-                            } else {
-                                MiuixTheme.colorScheme.onSurfaceVariantSummary
-                            },
-                        )
-                    }
-                    IconButton(onClick = { showDatePicker = true }) {
-                        Icon(
-                            ValoIcons.Event,
-                            contentDescription = "选择日期",
-                            tint = MiuixTheme.colorScheme.primary,
-                        )
-                    }
-                },
-                bottomContent = {
-                    ScheduleFilterRow(state, viewModel)
-                },
-            )
-        },
-    ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
+    BindValoHeaderActions(
+        listOf(
+            GlasmioHeaderAction(
+                key = "schedule.filter",
+                visualKey = "line.3.horizontal.decrease",
+                contentDescription = "赛程过滤",
+                onClick = onOpenScheduleFilter,
+            ) {
+                SfIcon(
+                    "line.3.horizontal.decrease",
+                    null,
+                    tint = if (state.filterActive) {
+                        GlasmioTheme.colors.accent
+                    } else {
+                        GlasmioTheme.colors.content
+                    },
+                )
+            },
+            GlasmioHeaderAction(
+                key = "schedule.date",
+                visualKey = "calendar",
+                contentDescription = "选择日期",
+                onClick = { showDatePicker = true },
+            ) {
+                SfIcon("calendar", null, tint = GlasmioTheme.colors.accent)
+            },
+        ),
+    )
+
+    ValoTabPage(title = "赛程", bottomPadding = bottomPadding, listState = listState) { layout ->
+        Box(Modifier.fillMaxSize()) {
             when {
                 state.loading -> SkeletonCards(
                     Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 20.dp)
+                        .padding(layout.padding)
                         .padding(top = 8.dp),
                 )
+
                 state.error != null && state.days.isEmpty() -> ErrorPane(
                     message = state.error!!,
                     onRetry = { viewModel.refresh() },
+                    modifier = Modifier.fillMaxSize().padding(layout.padding),
                 )
-                else -> PullToRefresh(
+
+                else -> GlasmioPullToRefreshBox(
                     isRefreshing = state.refreshing,
                     onRefresh = { viewModel.refresh() },
                     modifier = Modifier.fillMaxSize(),
-                    topAppBarScrollBehavior = scrollBehavior,
+                    indicatorPadding = PaddingValues(top = layout.padding.calculateTopPadding()),
                 ) {
-                    ScheduleList(state, listState, onOpenMatch, onOpenScheduleFilter, extraBottomPadding)
+                    ScheduleList(
+                        state = state,
+                        layout = layout,
+                        onOpenMatch = onOpenMatch,
+                        onOpenScheduleFilter = onOpenScheduleFilter,
+                        viewModel = viewModel,
+                    )
                 }
             }
             TodayFab(
                 state = state,
                 listState = listState,
-                // 悬浮样式时抬到底栏上方（默认样式 extraBottomPadding 为 0）
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(start = 20.dp, end = 20.dp, bottom = 20.dp + extraBottomPadding),
+                    .padding(end = 16.dp, bottom = bottomPadding + 12.dp),
             )
+        }
 
-            // miuix 弹层依赖根 Scaffold 注册，必须位于 Scaffold content 子树内
-            if (showDatePicker) {
-                DateRangePickerDialog(
-                    initialStart = state.customStart,
-                    initialEnd = state.customEnd,
-                    onConfirm = { start, end ->
-                        viewModel.setCustomRange(start, end)
-                        showDatePicker = false
-                    },
-                    onDismiss = { showDatePicker = false },
-                )
-            }
+        if (showDatePicker) {
+            DateRangePickerDialog(
+                initialStart = state.customStart,
+                initialEnd = state.customEnd,
+                onConfirm = { start, end ->
+                    viewModel.setCustomRange(start, end)
+                    showDatePicker = false
+                },
+                onDismiss = { showDatePicker = false },
+            )
         }
     }
 }
 
-private fun kotlinx.datetime.LocalDate.isBeforeToday(): Boolean = this < com.rzh.valo.data.todayCn()
+private fun LocalDate.isBeforeToday(): Boolean = this < com.rzh.valo.data.todayCn()
 
 /** 目标日期头在 LazyColumn 中的 index：每天占「日期头 + 当日场次」项 */
 private fun headerOffset(state: ScheduleUiState, dayIndex: Int): Int =
@@ -182,30 +189,43 @@ private fun headerOffset(state: ScheduleUiState, dayIndex: Int): Int =
 @Composable
 private fun ScheduleList(
     state: ScheduleUiState,
-    listState: LazyListState,
+    layout: ValoPageLayout,
     onOpenMatch: (String) -> Unit,
     onOpenScheduleFilter: () -> Unit,
-    extraBottomPadding: Dp,
+    viewModel: ScheduleViewModel,
 ) {
     LazyColumn(
-        state = listState,
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp + extraBottomPadding),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        state = layout.listState,
         modifier = Modifier
             .fillMaxSize()
-            .overScrollVertical(),
+            .glasmioHorizontalEdgeToEdge()
+            .consumeWindowInsets(layout.padding),
+        contentPadding = glasmioHorizontalContentPadding(layout.padding),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        item(key = "title") { ValoLargeTitle(layout.title, layout.collapseProgress) }
+        item(key = "window") { ScheduleFilterRow(state, viewModel) }
+
         if (state.days.isEmpty()) {
             item(key = "empty") {
-                Box(Modifier.fillMaxWidth().padding(vertical = 64.dp), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.fillMaxWidth().padding(vertical = 64.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             if (state.filterActive) "当前过滤条件下暂无比赛" else "该时间段内暂无比赛",
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            style = GlasmioTheme.textStyles.body,
+                            color = GlasmioTheme.colors.secondaryContent,
                         )
                         if (state.filterActive) {
-                            TextButton(text = "调整过滤", onClick = onOpenScheduleFilter)
+                            Spacer(Modifier.height(8.dp))
+                            GlasmioButton(
+                                onClick = onOpenScheduleFilter,
+                                size = GlasmioButtonSize.Small,
+                            ) {
+                                Text("调整过滤")
+                            }
                         }
                     }
                 }
@@ -226,27 +246,26 @@ private fun ScheduleList(
 
 @Composable
 private fun DayHeader(day: DayGroup) {
-    val scheme = MiuixTheme.colorScheme
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
             // 吸顶时遮住下方的卡片，必须是不透明底色
-            .background(scheme.surface)
+            .background(GlasmioTheme.colors.groupedBackground)
             .padding(vertical = 6.dp),
     ) {
         Text(
             if (day.isToday) "今天" else com.rzh.valo.data.formatCnDateWithWeekday(day.date),
-            style = MiuixTheme.textStyles.body1,
-            color = scheme.primary,
+            style = GlasmioTheme.textStyles.body,
+            color = GlasmioTheme.colors.accent,
             fontWeight = FontWeight.SemiBold,
         )
         if (day.isToday) {
             Spacer(Modifier.width(6.dp))
             Text(
                 com.rzh.valo.data.formatCnDateWithWeekday(day.date),
-                style = MiuixTheme.textStyles.body1,
-                color = scheme.onSurfaceVariantSummary,
+                style = GlasmioTheme.textStyles.body,
+                color = GlasmioTheme.colors.secondaryContent,
             )
         }
     }
@@ -256,7 +275,7 @@ private fun DayHeader(day: DayGroup) {
 @Composable
 private fun TodayFab(
     state: ScheduleUiState,
-    listState: LazyListState,
+    listState: androidx.compose.foundation.lazy.LazyListState,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
@@ -277,55 +296,53 @@ private fun TodayFab(
         exit = fadeOut() + scaleOut(targetScale = 0.8f),
         modifier = modifier,
     ) {
-        FloatingActionButton(
+        GlasmioButton(
             onClick = {
-                todayIndex?.let { scope.launch { listState.animateScrollToItem(headerOffset(state, it)) } }
+                todayIndex?.let {
+                    scope.launch { listState.animateScrollToItem(ScheduleHeaderItems + headerOffset(state, it)) }
+                }
             },
+            emphasis = GlassEmphasis.Prominent,
+            size = GlasmioButtonSize.Medium,
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = 14.dp),
-            ) {
-                Icon(ValoIcons.Today, contentDescription = null, tint = MiuixTheme.colorScheme.onPrimary)
-                Spacer(Modifier.width(6.dp))
-                Text("回到今天", color = MiuixTheme.colorScheme.onPrimary)
-            }
+            SfIcon("calendar", null)
+            Spacer(Modifier.width(6.dp))
+            Text("回到今天")
         }
     }
 }
 
-/** 常驻顶栏下沿：周平移 + 时间窗展示（日期选择在顶栏右上角） */
+/** 常驻列表头：周平移 + 时间窗展示（日期选择在顶栏右上角） */
 @Composable
 private fun ScheduleFilterRow(
     state: ScheduleUiState,
     viewModel: ScheduleViewModel,
 ) {
-    val scheme = MiuixTheme.colorScheme
     Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            IconButton(onClick = { viewModel.shiftWeek(-1) }, enabled = state.canShiftWeek) {
-                Icon(ValoIcons.KeyboardArrowLeft, contentDescription = "上一周")
+            GlasmioIconButton(onClick = { viewModel.shiftWeek(-1) }, enabled = state.canShiftWeek) {
+                SfIcon("chevron.left", "上一周")
             }
             Text(
                 state.windowLabel,
-                style = MiuixTheme.textStyles.body1,
+                style = GlasmioTheme.textStyles.body,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.weight(1f),
             )
-            IconButton(onClick = { viewModel.shiftWeek(1) }, enabled = state.canShiftWeek) {
-                Icon(ValoIcons.KeyboardArrowRight, contentDescription = "下一周")
+            GlasmioIconButton(onClick = { viewModel.shiftWeek(1) }, enabled = state.canShiftWeek) {
+                SfIcon("chevron.right", "下一周")
             }
         }
         if (!state.isDefaultWindow) {
             Text(
                 "自定义区间 · 点击回到近期",
-                style = MiuixTheme.textStyles.footnote2,
-                color = scheme.primary,
+                style = GlasmioTheme.textStyles.footnote,
+                color = GlasmioTheme.colors.accent,
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { viewModel.backToDefault() }
-                    .padding(bottom = 6.dp),
+                    .padding(vertical = 6.dp),
                 textAlign = TextAlign.Center,
             )
         }
@@ -333,14 +350,21 @@ private fun ScheduleFilterRow(
 }
 
 @Composable
-private fun ErrorPane(message: String, onRetry: () -> Unit) {
+private fun ErrorPane(message: String, onRetry: () -> Unit, modifier: Modifier = Modifier) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
-        modifier = Modifier.fillMaxSize().padding(32.dp),
+        modifier = modifier.padding(32.dp),
     ) {
-        Text(message, style = MiuixTheme.textStyles.body2, textAlign = TextAlign.Center)
+        Text(
+            message,
+            style = GlasmioTheme.textStyles.body,
+            color = GlasmioTheme.colors.secondaryContent,
+            textAlign = TextAlign.Center,
+        )
         Spacer(Modifier.height(12.dp))
-        TextButton(text = "重试", onClick = onRetry)
+        GlasmioButton(onClick = onRetry, size = GlasmioButtonSize.Medium) {
+            Text("重试")
+        }
     }
 }

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,27 +21,29 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.rzh.valo.data.formatCnDate
 import com.rzh.valo.data.plusDays
+import io.github.neoruaa.glasmio.core.GlasmioTheme
+import io.github.neoruaa.glasmio.core.systemGray5
+import io.github.neoruaa.glasmio.icons.SfIcon
+import io.github.neoruaa.glasmio.ui.GlasmioBottomSheet
+import io.github.neoruaa.glasmio.ui.GlasmioButton
+import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
+import io.github.neoruaa.glasmio.ui.GlasmioIconButton
+import io.github.neoruaa.glasmio.ui.GlasmioSheetToolbarButton
+import io.github.neoruaa.glasmio.ui.GlasmioSheetTopToolbar
+import io.github.neoruaa.glasmio.glass.GlassEmphasis
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
-import top.yukonga.miuix.kmp.basic.Button
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import com.rzh.valo.ui.icons.ValoIcons
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 日期范围选择（迁移自 Material3 DateRangePicker 的精简实现）：
- * 月历翻页 + 起止两段式选择；只选一天即查单日。周一为每周首日。
+ * 日期范围选择（底部弹层）：月历翻页 + 起止两段式选择；只选一天即查单日。周一为每周首日。
  */
 @Composable
 fun DateRangePickerDialog(
@@ -54,35 +57,45 @@ fun DateRangePickerDialog(
     // 月历游标：所选区间的锚点月份（默认当前月）
     var monthAnchor by remember { mutableStateOf((initialStart ?: initialEnd ?: todayOrAnchor()).withDayOfMonth(1)) }
 
-    OverlayDialog(
-        show = true,
+    GlasmioBottomSheet(
         onDismissRequest = onDismiss,
         title = "选择日期范围",
-        summary = run {
-            val s = start
-            when {
-                s == null -> "开始日期 – 结束日期"
-                end == null || s == end -> formatCnDate(s)
-                else -> "${formatCnDate(s)} – ${formatCnDate(end!!)}"
-            }
+        topBar = {
+            GlasmioSheetTopToolbar("选择日期范围", actions = {
+                GlasmioSheetToolbarButton(onClick = onDismiss) {
+                    SfIcon("xmark", "关闭")
+                }
+            })
         },
-        onDismissFinished = { },
     ) {
-        Column {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            // ---- 已选区间摘要 ----
+            Text(
+                when {
+                    start == null -> "开始日期 – 结束日期"
+                    end == null || start == end -> formatCnDate(start!!)
+                    else -> "${formatCnDate(start!!)} – ${formatCnDate(end!!)}"
+                },
+                style = GlasmioTheme.textStyles.subheadline,
+                color = GlasmioTheme.colors.secondaryContent,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(8.dp))
             // ---- 月份行 ----
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { monthAnchor = monthAnchor.minus(1, DateTimeUnit.MONTH) }) {
-                    Icon(ValoIcons.KeyboardArrowLeft, contentDescription = "上一月")
+                GlasmioIconButton(onClick = { monthAnchor = monthAnchor.minus(1, DateTimeUnit.MONTH) }) {
+                    SfIcon("chevron.left", "上一月")
                 }
                 Text(
                     "${monthAnchor.year}年${monthAnchor.monthNumber}月",
-                    style = MiuixTheme.textStyles.body1,
+                    style = GlasmioTheme.textStyles.body,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    textAlign = TextAlign.Center,
                 )
-                IconButton(onClick = { monthAnchor = monthAnchor.plus(1, DateTimeUnit.MONTH) }) {
-                    Icon(ValoIcons.KeyboardArrowRight, contentDescription = "下一月")
+                GlasmioIconButton(onClick = { monthAnchor = monthAnchor.plus(1, DateTimeUnit.MONTH) }) {
+                    SfIcon("chevron.right", "下一月")
                 }
             }
             Spacer(Modifier.height(6.dp))
@@ -91,9 +104,9 @@ fun DateRangePickerDialog(
                 listOf("一", "二", "三", "四", "五", "六", "日").forEach { label ->
                     Text(
                         label,
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        style = GlasmioTheme.textStyles.footnote,
+                        color = GlasmioTheme.colors.tertiaryContent,
+                        textAlign = TextAlign.Center,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -101,7 +114,7 @@ fun DateRangePickerDialog(
             Spacer(Modifier.height(4.dp))
             // ---- 日历网格 ----
             val firstDay = monthAnchor
-            // Java LocalDate 的 dayOfWeek 与 kotlinx 一致（ISO），周一 = 0
+            // kotlinx LocalDate 的 dayOfWeek 与 ISO 一致，周一 = 0
             val leadingBlanks = firstDay.dayOfWeek.ordinal
             val daysInMonth = firstDay.monthNumberOfDays()
             val rows = (leadingBlanks + daysInMonth + 6) / 7
@@ -133,40 +146,38 @@ fun DateRangePickerDialog(
             }
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                TextButton(
-                    text = "取消",
-                    onClick = onDismiss,
-                    modifier = Modifier.weight(1f),
-                )
-                Button(
+                GlasmioButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
+                    Text("取消", Modifier.weight(1f), textAlign = TextAlign.Center)
+                }
+                GlasmioButton(
                     onClick = {
-                        val s = start ?: return@Button
+                        val s = start ?: return@GlasmioButton
                         onConfirm(s, end ?: s)
                     },
-                    enabled = start != null,
                     modifier = Modifier.weight(1f),
+                    enabled = start != null,
+                    emphasis = GlassEmphasis.Prominent,
                 ) {
-                    Text("查询")
+                    Text("查询", Modifier.weight(1f), textAlign = TextAlign.Center)
                 }
             }
+            Spacer(Modifier.height(16.dp))
         }
     }
 }
 
 @Composable
 private fun DayCell(date: LocalDate, state: Int, onClick: () -> Unit) {
-    // state：0 普通 · 1 区间起点/终点 · 2 区间中间 · 3 今天（无选中关系时弱提示）
-    val scheme = MiuixTheme.colorScheme
+    // state：0 普通 · 1 区间起点/终点 · 2 区间中间
+    val colors = GlasmioTheme.colors
     val container = when (state) {
-        1 -> scheme.primary
-        2 -> scheme.secondaryContainer
-        3 -> scheme.surfaceContainerHigh
-        else -> androidx.compose.ui.graphics.Color.Transparent
+        1 -> colors.accent
+        2 -> colors.accent.copy(alpha = 0.16f)
+        else -> Color.Transparent
     }
     val content = when (state) {
-        1 -> scheme.onPrimary
-        2 -> scheme.onSecondaryContainer
-        else -> scheme.onSurface
+        1 -> Color.White
+        else -> colors.content
     }
     Box(
         Modifier
@@ -180,7 +191,7 @@ private fun DayCell(date: LocalDate, state: Int, onClick: () -> Unit) {
     ) {
         Text(
             "${date.dayOfMonth}",
-            style = MiuixTheme.textStyles.body2,
+            style = GlasmioTheme.textStyles.body,
             fontWeight = if (state == 1) FontWeight.Bold else FontWeight.Normal,
             color = content,
         )
