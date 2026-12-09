@@ -1,10 +1,13 @@
 package com.rzh.valo.ui
 
 import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
@@ -12,9 +15,11 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
@@ -39,6 +44,7 @@ import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -70,6 +76,7 @@ import com.rzh.valo.ui.theme.ValoTheme
 import com.rzh.valo.ui.tournament.TournamentListScreen
 import com.rzh.valo.ui.tournament.TournamentScreen
 import io.github.neoruaa.glasmio.core.LocalGlassColors
+import io.github.neoruaa.glasmio.glass.GlassEmphasis
 import io.github.neoruaa.glasmio.glass.GlasmioBackdropHost
 import io.github.neoruaa.glasmio.glass.GlasmioBackdropProvider
 import io.github.neoruaa.glasmio.glass.LocalBlurBackdrop
@@ -94,6 +101,7 @@ import io.github.neoruaa.glasmio.scaffold.navigation.iosPredictivePopTransitionS
 import io.github.neoruaa.glasmio.scaffold.navigation.iosTransitionSpec
 import io.github.neoruaa.glasmio.scaffold.rememberGlasmioNavigationScrollState
 import io.github.neoruaa.glasmio.ui.CompactBottomControlSize
+import io.github.neoruaa.glasmio.ui.GlasmioIconButton
 import io.github.neoruaa.glasmio.ui.GlasmioNavigationBar
 import io.github.neoruaa.glasmio.ui.GlasmioTabItem
 import io.github.neoruaa.glasmio.ui.GlasmioTextSelectionHost
@@ -430,6 +438,40 @@ private fun AppRoot(deepLink: DeepLinkState) {
                         .glasmioNavigationScrollHint(navigationScrollState.scrollHintProgress)
                         .windowInsetsPadding(bottomBarInsets),
                 )
+                val activeBottomAction = headerEntry(currentKey).bottomAction
+                var lastBottomAction by remember { mutableStateOf<ValoBottomAction?>(null) }
+                if (activeBottomAction != null) lastBottomAction = activeBottomAction
+                val liftDistancePx = with(LocalDensity.current) { (NavigationBarSurfaceHeight + 10.dp).toPx() }
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 16.dp, bottom = BottomBarMargin)
+                        .windowInsetsPadding(bottomBarInsets)
+                        .height(NavigationBarSurfaceHeight)
+                        .graphicsLayer {
+                            // 底栏收起时停靠在右侧与左侧收起圆钮对称；底栏展开时平滑上移避免遮挡右侧页签
+                            val compact = navigationScrollState.compactProgress.value.coerceIn(0f, 1f)
+                            translationY = -liftDistancePx * (1f - compact)
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AnimatedVisibility(
+                        visible = activeBottomAction != null,
+                        enter = fadeIn() + scaleIn(initialScale = 0.8f),
+                        exit = fadeOut() + scaleOut(targetScale = 0.8f),
+                    ) {
+                        lastBottomAction?.let { action ->
+                            GlasmioIconButton(
+                                onClick = action.onClick,
+                                backdrop = bottomBackdrop,
+                                emphasis = GlassEmphasis.Prominent,
+                                modifier = Modifier.size(CompactBottomControlSize),
+                            ) {
+                                SfIcon(action.iconName, action.contentDescription, size = 20.dp)
+                            }
+                        }
+                    }
+                }
             }
         }
     }

@@ -107,6 +107,20 @@ object ValoIcons {
         }
     }
 
+    /** 定位到今天（靶心定位图标，与日历网格区分） */
+    val LocateToday: ImageVector by lazy {
+        materialIcon("LocateToday") {
+            add("M12,8c-2.21,0 -4,1.79 -4,4s1.79,4 4,4 4,-1.79 4,-4 -1.79,-4 -4,-4zM20.94,11c-0.46,-4.17 -3.77,-7.48 -7.94,-7.94V1h-2v2.06C6.83,3.52 3.52,6.83 3.06,11H1v2h2.06c0.46,4.17 3.77,7.48 7.94,7.94V23h2v-2.06c4.17,-0.46 7.48,-3.77 7.94,-7.94H23v-2h-2.06zM12,19c-3.87,0 -7,-3.13 -7,-7s3.13,-7 7,-7 7,3.13 7,7 -3.13,7 -7,7z")
+        }
+    }
+
+    /** 返回近期（回退箭头） */
+    val ReturnToRecent: ImageVector by lazy {
+        materialIcon("ReturnToRecent", autoMirror = true) {
+            add("M12.5,8c-2.65,0 -5.05,0.99 -6.9,2.6L2,7v9h9l-3.62,-3.62c1.39,-1.16 3.16,-1.88 5.12,-1.88 3.54,0 6.55,2.31 7.6,5.5l2.37,-0.78C21.08,11.03 17.15,8 12.5,8z")
+        }
+    }
+
     private fun materialIcon(
         name: String,
         autoMirror: Boolean = false,

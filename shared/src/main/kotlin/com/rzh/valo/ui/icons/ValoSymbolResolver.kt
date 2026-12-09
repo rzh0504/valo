@@ -34,6 +34,8 @@ object ValoSymbolResolver : GlasmioIconResolver {
         "line.3.horizontal.decrease" -> ValoIcons.FilterList
         "magnifyingglass" -> ValoIcons.Search
         "arrow.up.right.square" -> ValoIcons.ExitToApp
+        "scope" -> ValoIcons.LocateToday
+        "arrow.uturn.backward" -> ValoIcons.ReturnToRecent
         "progress.indicator" -> MaterialGlasmioIconResolver.resolve("progress.indicator")
 
         else -> null

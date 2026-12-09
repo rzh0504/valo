@@ -1,10 +1,5 @@
 package com.rzh.valo.ui.schedule
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,8 +34,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.rzh.valo.ui.LocalAppContainer
+import com.rzh.valo.ui.BindValoBottomAction
 import com.rzh.valo.ui.BindValoHeaderActions
+import com.rzh.valo.ui.LocalAppContainer
+import com.rzh.valo.ui.ValoBottomAction
 import com.rzh.valo.ui.ValoLargeTitle
 import com.rzh.valo.ui.ValoPageLayout
 import com.rzh.valo.ui.ValoTabPage
@@ -51,7 +48,6 @@ import com.rzh.valo.ui.components.SkeletonBlock
 import com.rzh.valo.ui.components.SkeletonMatchCard
 import com.rzh.valo.ui.components.rememberSkeletonPulse
 import io.github.neoruaa.glasmio.core.GlasmioTheme
-import io.github.neoruaa.glasmio.glass.GlassEmphasis
 import io.github.neoruaa.glasmio.icons.SfIcon
 import io.github.neoruaa.glasmio.scaffold.GlasmioHeaderAction
 import io.github.neoruaa.glasmio.scaffold.GlasmioPullToRefreshBox
@@ -75,7 +71,40 @@ fun ScheduleScreen(
     // 回到前台时静默再验证，进程存活的热启动不再滞留旧数据
     OnResumeEffect { viewModel.onResume() }
     val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
     var showDatePicker by remember { mutableStateOf(false) }
+
+    val todayIndex = remember(state.days) {
+        state.days.indexOfFirst { it.isToday }.takeIf { it >= 0 }
+    }
+    val scrolledPastToday by remember(state.days, todayIndex) {
+        derivedStateOf {
+            // 布局信息未就绪的首帧不显示，避免进页时按钮闪现
+            todayIndex != null &&
+                listState.layoutInfo.visibleItemsInfo.isNotEmpty() &&
+                listState.layoutInfo.visibleItemsInfo.none { it.key == "day_${state.days[todayIndex].date}" }
+        }
+    }
+    val customWindow = state.isCustomWindow
+    BindValoBottomAction(
+        if (customWindow || scrolledPastToday) {
+            ValoBottomAction(
+                iconName = if (customWindow) "arrow.uturn.backward" else "scope",
+                contentDescription = if (customWindow) "回到近期" else "回到今天",
+                onClick = {
+                    if (customWindow) {
+                        viewModel.backToDefault()
+                    } else {
+                        todayIndex?.let {
+                            scope.launch { listState.animateScrollToItem(headerOffset(state, it)) }
+                        }
+                    }
+                },
+            )
+        } else {
+            null
+        },
+    )
 
     BindValoHeaderActions(
         listOf(
@@ -128,15 +157,6 @@ fun ScheduleScreen(
                 )
             }
         }
-        TodayFab(
-            state = state,
-            listState = listState,
-            onBackToDefault = { viewModel.backToDefault() },
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 16.dp, bottom = bottomPadding + 12.dp),
-        )
-
         DateRangePickerDialog(
             visible = showDatePicker,
             initialStart = state.customStart,
@@ -260,53 +280,6 @@ private fun DayHeader(day: DayGroup) {
                 style = GlasmioTheme.textStyles.body,
                 color = GlasmioTheme.colors.secondaryContent,
             )
-        }
-    }
-}
-
-/** 悬浮按钮：滚离今天后回到今天；自定义区间下常驻，点击回到默认的近程窗口 */
-@Composable
-private fun TodayFab(
-    state: ScheduleUiState,
-    listState: androidx.compose.foundation.lazy.LazyListState,
-    onBackToDefault: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val scope = rememberCoroutineScope()
-    val todayIndex = remember(state.days) {
-        state.days.indexOfFirst { it.isToday }.takeIf { it >= 0 }
-    }
-    val scrolledPastToday by remember(state.days, todayIndex) {
-        derivedStateOf {
-            // 布局信息未就绪的首帧不显示，避免进页时 FAB 闪现
-            todayIndex != null &&
-                listState.layoutInfo.visibleItemsInfo.isNotEmpty() &&
-                listState.layoutInfo.visibleItemsInfo.none { it.key == "day_${state.days[todayIndex].date}" }
-        }
-    }
-    val customWindow = state.isCustomWindow
-    AnimatedVisibility(
-        visible = customWindow || scrolledPastToday,
-        enter = fadeIn() + scaleIn(initialScale = 0.8f),
-        exit = fadeOut() + scaleOut(targetScale = 0.8f),
-        modifier = modifier,
-    ) {
-        GlasmioButton(
-            onClick = {
-                if (customWindow) {
-                    onBackToDefault()
-                } else {
-                    todayIndex?.let {
-                        scope.launch { listState.animateScrollToItem(headerOffset(state, it)) }
-                    }
-                }
-            },
-            emphasis = GlassEmphasis.Prominent,
-            size = GlasmioButtonSize.Medium,
-        ) {
-            SfIcon("calendar", null)
-            Spacer(Modifier.width(6.dp))
-            Text(if (customWindow) "回到近期" else "回到今天")
         }
     }
 }

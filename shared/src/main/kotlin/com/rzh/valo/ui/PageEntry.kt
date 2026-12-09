@@ -53,6 +53,13 @@ internal data class EntryKey(val route: Route, val tab: Route, val uid: String, 
 internal fun entryKey(route: Route, tab: Route = route, level: Int = 0): EntryKey =
     EntryKey(route, tab, UUID.randomUUID().toString(), level)
 
+/** 底部导航栏右侧的悬浮圆形快捷操作（如赛程页的「回到今天」） */
+internal data class ValoBottomAction(
+    val iconName: String,
+    val contentDescription: String,
+    val onClick: () -> Unit,
+)
+
 /** 顶栏与滚动状态归属单个页面实例 */
 internal class ValoHeaderEntry(val alwaysCompact: Boolean) {
     var collapseProgress by mutableStateOf<State<Float>?>(null)
@@ -60,6 +67,7 @@ internal class ValoHeaderEntry(val alwaysCompact: Boolean) {
         collapseProgress = { collapseProgress?.value ?: if (alwaysCompact) 1f else 0f },
     )
     var actions by mutableStateOf<List<GlasmioHeaderAction>?>(null)
+    var bottomAction by mutableStateOf<ValoBottomAction?>(null)
     var pageScroll by mutableStateOf<ScrollableState?>(null)
 }
 
@@ -85,6 +93,14 @@ internal fun BindValoHeaderActions(actions: List<GlasmioHeaderAction>) {
     val entry = LocalValoHeaderEntry.current
     SideEffect { entry.actions = actions }
     DisposableEffect(entry) { onDispose { entry.actions = null } }
+}
+
+/** 页面把底栏右侧快捷圆钮注册到共享底栏层（离开页面时自动清空） */
+@Composable
+internal fun BindValoBottomAction(action: ValoBottomAction?) {
+    val entry = LocalValoHeaderEntry.current
+    SideEffect { entry.bottomAction = action }
+    DisposableEffect(entry) { onDispose { entry.bottomAction = null } }
 }
 
 /** 跨页签切换走淡入淡出；同一页签内的推入/弹出走 iOS 位移 */
