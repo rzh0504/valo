@@ -2,6 +2,7 @@ package com.rzh.valo.ui.icons
 
 import androidx.compose.ui.graphics.vector.ImageVector
 import io.github.neoruaa.glasmio.icons.GlasmioIconResolver
+import io.github.neoruaa.glasmio.icons.MaterialGlasmioIconResolver
 
 /**
  * 应用自带图标覆盖 Glasmio 的 SF 符号：打包时已排除 sfcompose 资产（约 71MB），
@@ -27,11 +28,12 @@ object ValoSymbolResolver : GlasmioIconResolver {
         "checkmark.circle.fill" -> ValoIcons.CheckCircle
         "circle" -> ValoIcons.CircleOutlined
 
-        // 页面元素
+        // 页面元素与加载指示器
         "calendar" -> ValoIcons.CalendarMonth
         "trophy" -> ValoIcons.EmojiEvents
         "line.3.horizontal.decrease" -> ValoIcons.FilterList
         "magnifyingglass" -> ValoIcons.Search
+        "progress.indicator" -> MaterialGlasmioIconResolver.resolve("progress.indicator")
 
         else -> null
     }
