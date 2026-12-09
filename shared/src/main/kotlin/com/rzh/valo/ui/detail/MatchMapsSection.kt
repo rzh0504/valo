@@ -1,13 +1,18 @@
 package com.rzh.valo.ui.detail
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,12 +21,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,11 +40,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kyant.capsule.ContinuousRoundedRectangle
+import com.kyant.shapes.Capsule
 import com.rzh.valo.data.MapRoundData
 import com.rzh.valo.data.RoundData
 import com.rzh.valo.data.RoundEntry
@@ -44,10 +57,8 @@ import com.rzh.valo.data.RoundTeam
 import com.rzh.valo.ui.components.TeamLogo
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.systemGray5
-import io.github.neoruaa.glasmio.glass.GlassEmphasis
-import io.github.neoruaa.glasmio.ui.GlasmioButton
-import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
 import io.github.neoruaa.glasmio.ui.GlasmioCard
+import kotlinx.coroutines.launch
 
 // ---------- 地图与小局 ----------
 
@@ -70,6 +81,13 @@ internal fun LazyListScope.mapsSectionItems(
     val index = selected.coerceIn(0, tabCount - 1)
     val fullMatchIndex = if (round.all.isNotEmpty()) 0 else -1
 
+    val tabLabels = buildList {
+        if (round.all.isNotEmpty()) add("全场数据")
+        round.list.forEachIndexed { i, mapData ->
+            add(mapData.map?.displayName ?: "地图 ${i + 1}")
+        }
+    }
+
     item(key = "maps_header") {
         Column(Modifier.fillMaxWidth()) {
             Spacer(Modifier.height(12.dp))
@@ -80,28 +98,12 @@ internal fun LazyListScope.mapsSectionItems(
                 color = GlasmioTheme.colors.content,
             )
             Spacer(Modifier.height(10.dp))
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(horizontal = PAGE_PADDING),
-                modifier = Modifier.align(Alignment.CenterHorizontally).fullBleed(),
-            ) {
-                if (round.all.isNotEmpty()) {
-                    item(key = "full") {
-                        MapPill(
-                            label = "全场数据",
-                            selected = index == fullMatchIndex,
-                            onClick = { onSelect(fullMatchIndex) },
-                        )
-                    }
-                }
-                itemsIndexed(round.list) { i, mapData ->
-                    MapPill(
-                        label = mapData.map?.displayName ?: "地图 ${i + 1}",
-                        selected = index == i + mapOffset,
-                        onClick = { onSelect(i + mapOffset) },
-                    )
-                }
-            }
+            MapTabBar(
+                labels = tabLabels,
+                selectedIndex = index,
+                onSelect = onSelect,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            )
         }
     }
 
@@ -149,15 +151,81 @@ internal fun LazyListScope.mapsSectionItems(
     }
 }
 
-/** 地图选择胶囊：选中为强调玻璃，未选中为常规玻璃 */
+/** 普通平移指示器 Tab 栏（支持多图横向滚动，点击无液态玻璃按压放大裁切） */
 @Composable
-private fun MapPill(label: String, selected: Boolean, onClick: () -> Unit) {
-    GlasmioButton(
-        onClick = onClick,
-        emphasis = if (selected) GlassEmphasis.Prominent else GlassEmphasis.Regular,
-        size = GlasmioButtonSize.Medium,
+private fun MapTabBar(
+    labels: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = GlasmioTheme.colors
+    val density = LocalDensity.current
+    val tabBounds = remember(labels.size) { mutableStateMapOf<Int, Pair<Float, Float>>() }
+    val target = tabBounds[selectedIndex]
+    var initialized by remember(labels.size) { mutableStateOf(false) }
+    val indicatorX = remember(labels.size) { Animatable(0f) }
+    val indicatorW = remember(labels.size) { Animatable(0f) }
+    LaunchedEffect(target) {
+        val (x, w) = target ?: return@LaunchedEffect
+        if (!initialized) {
+            indicatorX.snapTo(x)
+            indicatorW.snapTo(w)
+            initialized = true
+        } else {
+            launch { indicatorX.animateTo(x, spring(dampingRatio = 0.85f, stiffness = 500f)) }
+            launch { indicatorW.animateTo(w, spring(dampingRatio = 0.85f, stiffness = 500f)) }
+        }
+    }
+    Box(
+        modifier = modifier
+            .horizontalScroll(rememberScrollState())
+            .clip(Capsule())
+            .background(colors.systemGray5)
+            .padding(3.dp),
     ) {
-        Text(label, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+        if (indicatorW.value > 0f) {
+            Box(
+                Modifier
+                    .graphicsLayer { translationX = indicatorX.value }
+                    .width(with(density) { indicatorW.value.toDp() })
+                    .height(32.dp)
+                    .clip(Capsule())
+                    .background(colors.accent),
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            labels.forEachIndexed { i, label ->
+                val selected = i == selectedIndex
+                val textColor by animateColorAsState(
+                    targetValue = if (selected) Color.White else colors.secondaryContent,
+                    animationSpec = tween(160),
+                    label = "mapTabText",
+                )
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .height(32.dp)
+                        .onGloballyPositioned { coords ->
+                            tabBounds[i] = coords.positionInParent().x to coords.size.width.toFloat()
+                        }
+                        .clip(Capsule())
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) { onSelect(i) }
+                        .padding(horizontal = 14.dp),
+                ) {
+                    Text(
+                        label,
+                        style = GlasmioTheme.textStyles.subheadline,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        color = textColor,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
     }
 }
 
