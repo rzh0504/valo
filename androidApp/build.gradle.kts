@@ -55,6 +55,12 @@ android {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
     }
+
+    androidResources {
+        // 图标全部走 ValoSymbolResolver 自带矢量；AAR 的 .sfc 符号分片打包时忽略（约 71MB）
+        ignoreAssetsPattern = "*.sfc"
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true

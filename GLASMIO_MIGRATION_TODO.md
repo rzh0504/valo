@@ -13,15 +13,12 @@
   - 删除：`ui/Navigator.kt`、`ui/MainNavigationBar.kt`；`ValoIcons` 仅保留仍在用的 6 个图标
   - 构建：`shared/build.gradle.kts` 已删除 4 个 miuix 直接依赖，仅剩 `glasmio-scaffold`
   - 设置项：`NavBarStyle`（导航栏样式）已随 `SettingsStore` / `SettingsViewModel` / 设置页 UI 一并删除
-- 已通过：`:shared:testDebugUnitTest`（51 项）、`:androidApp:assembleDebug`。
-- 未验证：真机/模拟器上的人工全流程验收（P6），按用户要求不做截图测试。
+- 已通过：`:shared:testDebugUnitTest`（51 项）、`:androidApp:assembleDebug`（90MB，已排除图标资产分片）。
+- 未验证：真机/模拟器上的人工全流程验收（P6），按用户要求不做自动化 UI / 截图测试。
 
 ## P5 体积、baseline profile、文档
 
-- 图标资产：`glasmio-icons` 0.1.6 AAR 约 75MB（76 个 `.sfc` 分片），是 APK 体积主要风险。二选一：
-  - 全量自定义 resolver，并在打包时排除 `assets/glasmio/sfcompose/**`；
-  - 改源码依赖，用 `glasmio.sfcompose.sourceRoots` / `glasmio.sfcompose.keep` 只打包用到的符号。
-  完成后实测 APK 体积。
+- 图标资产：已按「排除资产 + 自带矢量图标」落地。`androidApp` 以 `androidResources.ignoreAssetsPattern = "*.sfc"` 排除 glasmio-icons 的全量符号分片（`packaging.resources.excludes` 对 AAR assets 无效），`ValoSymbolResolver` 覆盖界面与 Glasmio 组件用到的全部符号名（页签、返回、筛选、日历、奖杯、勾选、搜索、chevron 等）。debug APK 由 167MB 降至 90MB；release 仍需实测。
 - baseline profile：`androidApp/src/release/generated/baselineProfiles/startup-prof.txt` 仍是 miuix 版本，需用 `baselineprofile` 模块重新生成。
 - 截图：`screenshot/*.webp` 重拍（今天 / 赛程 / 比赛详情）。
 - README：删除 KMP、iOS、miuix 描述，改为纯 Android + Glasmio；补第三方许可（Glasmio、capsule、miuix 传递依赖）。

@@ -48,6 +48,66 @@ object ValoIcons {
         }
     }
 
+    val ChevronLeft: ImageVector by lazy {
+        materialIcon("ChevronLeft") {
+            add("M15.41,7.41L14,6l-6,6 6,6 1.41,-1.41L10.83,12z")
+        }
+    }
+
+    val ChevronRight: ImageVector by lazy {
+        materialIcon("ChevronRight") {
+            add("M10,6L8.59,7.41 13.17,12l-4.58,4.59L10,18l6,-6z")
+        }
+    }
+
+    val ChevronUp: ImageVector by lazy {
+        materialIcon("ChevronUp") {
+            add("M7.41,15.41L12,10.83l4.59,4.58L18,14l-6,-6 -6,6z")
+        }
+    }
+
+    val ChevronDown: ImageVector by lazy {
+        materialIcon("ChevronDown") {
+            add("M7.41,8.59L12,13.17l4.59,-4.58L18,10l-6,6 -6,-6 1.41,-1.41z")
+        }
+    }
+
+    val Close: ImageVector by lazy {
+        materialIcon("Close") {
+            add("M19,6.41L17.59,5 12,10.59 6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 12,13.41 17.59,19 19,17.59 13.41,12z")
+        }
+    }
+
+    val Check: ImageVector by lazy {
+        materialIcon("Check") {
+            add("M9,16.17L4.83,12l-1.42,1.41L9,19 21,7l-1.41,-1.41z")
+        }
+    }
+
+    val CheckCircle: ImageVector by lazy {
+        materialIcon("CheckCircle") {
+            add("M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM10,17l-5,-5 1.41,-1.41L10,14.17l7.59,-7.59L19,8l-9,9z")
+        }
+    }
+
+    val CircleOutlined: ImageVector by lazy {
+        materialIcon("CircleOutlined") {
+            add("M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM12,20c-4.41,0 -8,-3.59 -8,-8s3.59,-8 8,-8 8,3.59 8,8 -3.59,8 -8,8z")
+        }
+    }
+
+    val FilterList: ImageVector by lazy {
+        materialIcon("FilterList") {
+            add("M10,18h4v-2h-4v2zM3,6v2h18V6H3zM6,13h12v-2H6v2z")
+        }
+    }
+
+    val Search: ImageVector by lazy {
+        materialIcon("Search") {
+            add("M15.5,14h-0.79l-0.28,-0.27C15.41,12.59 16,11.11 16,9.5 16,5.91 13.09,3 9.5,3S3,5.91 3,9.5 5.91,16 9.5,16c1.61,0 3.09,-0.59 4.23,-1.57l0.27,0.28v0.79l5,4.99L20.49,19l-4.99,-5zM9.5,14C7.01,14 5,11.99 5,9.5S7.01,5 9.5,5 14,7.01 14,9.5 11.99,14 9.5,14z")
+        }
+    }
+
     private fun materialIcon(
         name: String,
         autoMirror: Boolean = false,
