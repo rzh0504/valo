@@ -368,7 +368,6 @@ private fun TournamentList(
                 TournamentCard(
                     item = item,
                     onClick = { onOpenTournament(item.id, item.displayName) },
-                    modifier = Modifier.animateItem(),
                 )
             }
         }

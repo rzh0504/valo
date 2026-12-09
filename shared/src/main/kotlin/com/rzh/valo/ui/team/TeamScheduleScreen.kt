@@ -200,7 +200,6 @@ private fun TeamList(
                     MatchCard(
                         item = match,
                         onClick = { onOpenMatch(match.id) },
-                        modifier = Modifier.animateItem(),
                     )
                 }
             }

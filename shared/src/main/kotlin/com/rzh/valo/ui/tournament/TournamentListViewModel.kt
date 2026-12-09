@@ -55,9 +55,8 @@ class TournamentListViewModel(
     private var loadJob: Job? = null
 
     init {
-        loadInternal(force = false)
         viewModelScope.launch {
-            // 「保存筛选」开启时，恢复开关状态与上次持久化的筛选值
+            // 先恢复持久化的筛选设置再加载列表，避免冷启动先闪出未筛选的全量赛事
             if (settingsStore.tournamentFiltersSaved.first()) {
                 val saved = settingsStore.tournamentFilters.first()
                 updateFilters {
@@ -70,6 +69,7 @@ class TournamentListViewModel(
                     )
                 }
             }
+            loadInternal(force = false)
         }
     }
 

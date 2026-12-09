@@ -155,7 +155,6 @@ private fun TournamentList(
                     MatchCard(
                         item = match,
                         onClick = { onOpenMatch(match.id) },
-                        modifier = Modifier.animateItem(),
                     )
                 }
             }
