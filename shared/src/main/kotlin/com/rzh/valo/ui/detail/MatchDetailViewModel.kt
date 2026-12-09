@@ -14,6 +14,7 @@ import com.rzh.valo.data.teamSide
 import com.rzh.valo.util.logWarn
 import com.rzh.valo.util.runCatchingCancellable
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,6 +51,8 @@ class MatchDetailViewModel(
 
     private val _state = MutableStateFlow(MatchDetailUiState())
     val state = _state.asStateFlow()
+    private var loadJob: Job? = null
+    private var foresightJob: Job? = null
 
     init {
         load()
@@ -59,7 +62,8 @@ class MatchDetailViewModel(
 
     /** 下拉刷新：强制拉取最新数据；失败时保留现有内容静默结束，可再次下拉重试 */
     fun refresh() {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             _state.update { it.copy(refreshing = true) }
             try {
                 val (item, round) = fetchDetail(force = true)
@@ -75,7 +79,8 @@ class MatchDetailViewModel(
     }
 
     private fun load(force: Boolean = false) {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null) }
             try {
                 val (item, round) = fetchDetail(force)
@@ -92,7 +97,8 @@ class MatchDetailViewModel(
 
     /** 未开赛时并发拉取历史交手与地图胜率；单项失败不阻塞另一项 */
     private fun loadForesight(force: Boolean) {
-        viewModelScope.launch {
+        foresightJob?.cancel()
+        foresightJob = viewModelScope.launch {
             _state.update { it.copy(foresight = ForesightUiState(loading = true)) }
             try {
                 val fight = async { runCatchingCancellable { repository.fightHistory(matchId, force) }.getOrNull() }

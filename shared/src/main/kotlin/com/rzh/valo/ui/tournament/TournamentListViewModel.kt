@@ -12,6 +12,7 @@ import com.rzh.valo.data.nowMillis
 import com.rzh.valo.data.tournamentZoneBucket
 import com.rzh.valo.util.logWarn
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
@@ -51,6 +52,7 @@ class TournamentListViewModel(
 
     /** 上次发起联网加载的时间，作为回前台是否再验证的依据 */
     private var lastRequestedAt = 0L
+    private var loadJob: Job? = null
 
     init {
         loadInternal(force = false)
@@ -158,7 +160,8 @@ class TournamentListViewModel(
 
     private fun loadInternal(force: Boolean) {
         lastRequestedAt = nowMillis()
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             _state.update { it.copy(loading = it.items.isEmpty(), refreshing = force, error = null) }
             try {
                 val list = repository.tournamentList(force)

@@ -14,6 +14,7 @@ import com.rzh.valo.data.teamSide
 import com.rzh.valo.util.logWarn
 import com.rzh.valo.util.runCatchingCancellable
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -61,6 +62,7 @@ class TeamDetailViewModel(
 
     private val _state = MutableStateFlow(TeamDetailUiState())
     val state = _state.asStateFlow()
+    private var loadJob: Job? = null
 
     init {
         load()
@@ -70,7 +72,8 @@ class TeamDetailViewModel(
 
     /** 下拉刷新：基础信息与全部区块强制重拉，单项失败保留旧数据 */
     fun refresh() {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             _state.update { it.copy(refreshing = true) }
             try {
                 runCatchingCancellable { repository.teamBase(teamId, force = true) }.getOrNull()?.let { base ->
@@ -88,7 +91,8 @@ class TeamDetailViewModel(
     }
 
     private fun load(force: Boolean = false) {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             _state.update { it.copy(loading = true, failed = false) }
             try {
                 val base = repository.teamBase(teamId, force)

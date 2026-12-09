@@ -14,6 +14,7 @@ import com.rzh.valo.ui.team.TeamMatchGroup
 import com.rzh.valo.util.logWarn
 import com.rzh.valo.util.runCatchingCancellable
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -54,6 +55,8 @@ class TournamentViewModel(
     private var matches: List<MatchItem> = emptyList()
     private val integralByStage = mutableMapOf<String, List<IntegralGroup>>()
     private var lastRequestedAt = 0L
+    private var loadJob: Job? = null
+    private var integralJob: Job? = null
 
     init {
         initialLoad()
@@ -70,7 +73,8 @@ class TournamentViewModel(
     }
 
     fun selectStage(stageId: String?) {
-        _state.update { it.copy(selectedStageId = stageId) }
+        integralJob?.cancel()
+        _state.update { it.copy(selectedStageId = stageId, integralLoading = false) }
         recompute()
         if (stageId != null && !integralByStage.containsKey(stageId)) {
             fetchIntegral(stageId, force = false)
@@ -83,7 +87,8 @@ class TournamentViewModel(
 
     private fun loadInternal(force: Boolean, showIndicator: Boolean, fullScreenLoading: Boolean = false) {
         lastRequestedAt = nowMillis()
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             _state.update {
                 it.copy(
                     loading = fullScreenLoading && it.groups.isEmpty(),
@@ -121,17 +126,22 @@ class TournamentViewModel(
     }
 
     private fun fetchIntegral(stageId: String, force: Boolean) {
-        viewModelScope.launch {
+        integralJob?.cancel()
+        integralJob = viewModelScope.launch {
             _state.update { it.copy(integralLoading = true) }
             try {
                 integralByStage[stageId] = repository.tournamentIntegral(tournamentId, stageId, force)
-                recompute()
-                _state.update { it.copy(integralLoading = false) }
+                if (_state.value.selectedStageId == stageId) {
+                    recompute()
+                    _state.update { it.copy(integralLoading = false) }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 logWarn("valo", "积分榜加载失败 stageId=$stageId", e)
-                _state.update { it.copy(integralLoading = false) }
+                if (_state.value.selectedStageId == stageId) {
+                    _state.update { it.copy(integralLoading = false) }
+                }
             }
         }
     }

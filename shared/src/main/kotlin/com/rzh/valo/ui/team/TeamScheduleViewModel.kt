@@ -15,6 +15,7 @@ import com.rzh.valo.data.teamSide
 import com.rzh.valo.ui.schedule.ScheduleFilter
 import com.rzh.valo.util.logWarn
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -96,6 +97,7 @@ class TeamScheduleViewModel(
     /** 时间范围查询结果（已过滤战队） */
     private var rangeMatches: List<MatchItem> = emptyList()
     private var lastRequestedAt = 0L
+    private var loadJob: Job? = null
 
     init {
         initialLoad()
@@ -118,7 +120,8 @@ class TeamScheduleViewModel(
             s.selectedTabId != null -> fetchTournament(s.selectedTabId, force = true)
             else -> {
                 lastRequestedAt = nowMillis()
-                viewModelScope.launch {
+                loadJob?.cancel()
+                loadJob = viewModelScope.launch {
                     _state.update { it.copy(refreshing = true, error = null) }
                     try {
                         appendDefaultPage(1, force = true)
@@ -160,7 +163,8 @@ class TeamScheduleViewModel(
 
     fun selectTab(tournamentId: String?) {
         if (_state.value.selectedTabId == tournamentId) return
-        _state.update { it.copy(selectedTabId = tournamentId) }
+        loadJob?.cancel()
+        _state.update { it.copy(selectedTabId = tournamentId, loadingMore = false) }
         if (tournamentId == null || tournamentData.containsKey(tournamentId)) {
             recompute()
             return
@@ -180,8 +184,9 @@ class TeamScheduleViewModel(
 
     /** 切换时间范围；[start] 为 null 表示不限（回到默认的按场数回溯） */
     fun setRange(preset: String?, label: String?, start: LocalDate?, end: LocalDate?) {
+        loadJob?.cancel()
         _state.update {
-            it.copy(rangePreset = preset, rangeLabel = label, rangeStart = start, rangeEnd = end)
+            it.copy(rangePreset = preset, rangeLabel = label, rangeStart = start, rangeEnd = end, loadingMore = false)
         }
         if (start == null || end == null) {
             rangeMatches = emptyList()
@@ -193,6 +198,7 @@ class TeamScheduleViewModel(
 
     /** 重置弹层内的筛选条件（搜索词、比赛状态、时间范围） */
     fun resetSheetFilters() {
+        loadJob?.cancel()
         rangeMatches = emptyList()
         _state.update {
             it.copy(
@@ -202,6 +208,7 @@ class TeamScheduleViewModel(
                 rangeLabel = null,
                 rangeStart = null,
                 rangeEnd = null,
+                loadingMore = false,
             )
         }
         recompute()
@@ -229,7 +236,8 @@ class TeamScheduleViewModel(
 
     private fun initialLoad() {
         lastRequestedAt = nowMillis()
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null) }
             try {
                 fetchDefaultPages(INITIAL_TARGET)
@@ -264,7 +272,8 @@ class TeamScheduleViewModel(
     }
 
     private fun fetchTournament(tournamentId: String, force: Boolean) {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             _state.update { it.copy(loadingMore = true, error = null) }
             try {
                 val list = repository.tournamentMatches(tournamentId, force)
@@ -292,7 +301,8 @@ class TeamScheduleViewModel(
     private fun fetchRange(force: Boolean) {
         val start = _state.value.rangeStart ?: return
         val end = _state.value.rangeEnd ?: return
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             _state.update { it.copy(loadingMore = true, error = null) }
             try {
                 val items = ArrayList<MatchItem>()

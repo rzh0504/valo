@@ -11,6 +11,7 @@ import com.rzh.valo.data.PlayerHeroData
 import com.rzh.valo.util.logWarn
 import com.rzh.valo.util.runCatchingCancellable
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,6 +38,7 @@ class PlayerDetailViewModel(
 
     private val _state = MutableStateFlow(PlayerDetailUiState())
     val state = _state.asStateFlow()
+    private var loadJob: Job? = null
 
     init {
         load(force = false)
@@ -47,7 +49,8 @@ class PlayerDetailViewModel(
     fun refresh() = load(force = true)
 
     private fun load(force: Boolean) {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             _state.update {
                 it.copy(
                     loading = it.base == null,
