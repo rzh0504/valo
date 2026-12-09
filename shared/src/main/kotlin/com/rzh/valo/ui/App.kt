@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -29,6 +31,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -95,6 +98,7 @@ import io.github.neoruaa.glasmio.ui.GlasmioNavigationBar
 import io.github.neoruaa.glasmio.ui.GlasmioTabItem
 import io.github.neoruaa.glasmio.ui.GlasmioTextSelectionHost
 import io.github.neoruaa.glasmio.ui.NavigationBarSurfaceHeight
+import kotlinx.coroutines.launch
 
 /** 底栏悬浮在系统导航栏之上额外留出的间距 */
 private val BottomBarMargin = 12.dp
@@ -178,10 +182,27 @@ private fun AppRoot(deepLink: DeepLinkState) {
         ValoHeaderEntry(alwaysCompact = key.level > 0 || key.route == Route.Schedule)
     }
 
+    val scope = rememberCoroutineScope()
+    val navigationScrollState = rememberGlasmioNavigationScrollState(
+        scrollState = headerEntry(currentKey).pageScroll,
+    )
+    // 切换页面/页签时展开悬浮底栏，避免切入短内容页后底栏卡在折叠态
+    LaunchedEffect(currentKey) {
+        navigationScrollState.expand()
+    }
+
     fun selectTab(index: Int) {
         if (index == selectedIndex) {
             val stack = tabStacks.getValue(TopLevelRoutes[index])
-            if (stack.size > 1) stack.subList(1, stack.size).clear()
+            if (stack.size > 1) {
+                stack.subList(1, stack.size).clear()
+            } else {
+                navigationScrollState.expand()
+                when (val scroll = headerEntry(stack.first()).pageScroll) {
+                    is LazyListState -> scope.launch { scroll.animateScrollToItem(0) }
+                    is ScrollState -> scope.launch { scroll.animateScrollTo(0) }
+                }
+            }
         } else {
             previousIndex = selectedIndex
             selectedIndex = index
@@ -221,7 +242,7 @@ private fun AppRoot(deepLink: DeepLinkState) {
 
     val navigationBackdrop = rememberLayerBackdrop()
     val headerMotion = remember {
-        GlasmioNavHeaderMotion(tabStacks.getValue(Route.Home).last()) { from, to, pop ->
+        GlasmioNavHeaderMotion(activeStack.last()) { from, to, pop ->
             if (usesTabTransition(from as EntryKey, to as EntryKey)) {
                 GlasmioNavigationOperation.Tab
             } else if (pop) {
@@ -238,9 +259,6 @@ private fun AppRoot(deepLink: DeepLinkState) {
         )
     }
 
-    val navigationScrollState = rememberGlasmioNavigationScrollState(
-        scrollState = headerEntry(currentKey).pageScroll,
-    )
     val bottomBackdrop = rememberSharedGlassBackdrop(navigationBackdrop, navigationBackdrop)
     val bottomBarInsets = WindowInsets.navigationBars
     val bottomPadding by rememberUpdatedState(
@@ -305,6 +323,7 @@ private fun AppRoot(deepLink: DeepLinkState) {
                                 ValoEntryContent(
                                     key = key,
                                     currentKey = currentKey,
+                                    navigationBackdrop = navigationBackdrop,
                                     navigationScrollState = navigationScrollState,
                                     headerEntry = ::headerEntry,
                                     bottomPadding = bottomPadding,
@@ -386,6 +405,7 @@ private fun AppRoot(deepLink: DeepLinkState) {
 private fun ValoEntryContent(
     key: EntryKey,
     currentKey: EntryKey,
+    navigationBackdrop: LayerBackdrop,
     navigationScrollState: GlasmioNavigationScrollState,
     headerEntry: (EntryKey) -> ValoHeaderEntry,
     bottomPadding: Dp,
@@ -396,9 +416,9 @@ private fun ValoEntryContent(
         GlasmioBackdropHost(
             sampledColor = LocalGlassColors.current.groupedBackground,
             modifier = Modifier.fillMaxSize(),
-        ) { pageBackdrop ->
-            // 页面内弹层复用本页的后备层，避免每页再套一层全屏采样
-            CompositionLocalProvider(LocalBlurBackdrop provides pageBackdrop) {
+        ) { _ ->
+            // 弹层/菜单模糊直接采样外层 GlasmioNavigationScaffold 捕获的真实页面内容，避免只模糊纯色底
+            CompositionLocalProvider(LocalBlurBackdrop provides navigationBackdrop) {
                 Box(
                     Modifier.fillMaxSize().then(
                         if (currentKey == key) {
