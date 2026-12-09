@@ -6,11 +6,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import io.github.neoruaa.glasmio.core.GlasmioTheme
+import io.github.neoruaa.glasmio.core.LocalGlassColors
+import io.github.neoruaa.glasmio.core.systemGray4
 import io.github.neoruaa.glasmio.core.systemGray5
 import io.github.neoruaa.glasmio.ui.GlasmioGroupedList
 
@@ -36,10 +40,15 @@ fun ValoCard(
     )
 }
 
-/** iOS 分组列表容器：卡片底 + 与卡片一致的 20dp 圆角（GlasmioGroupedList 自带 26dp，改为外容器裁剪） */
+/** 分组列表容器：浅灰卡片底 + 与卡片一致的 20dp 圆角（GlasmioGroupedList 自带 26dp，改为外容器裁剪） */
 @Composable
 fun ValoGroupedCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    ValoCard(modifier = modifier, color = GlasmioTheme.colors.elevatedBackground) {
-        GlasmioGroupedList(framed = false, content = content)
+    val colors = GlasmioTheme.colors
+    // 灰底上默认分隔线不可见，行分隔线加深一档
+    val scopedColors = remember(colors) { colors.copy(separator = colors.systemGray4) }
+    CompositionLocalProvider(LocalGlassColors provides scopedColors) {
+        ValoCard(modifier = modifier, color = valoCardColor()) {
+            GlasmioGroupedList(framed = false, content = content)
+        }
     }
 }
