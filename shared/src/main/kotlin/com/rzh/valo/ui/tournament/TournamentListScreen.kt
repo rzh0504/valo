@@ -70,6 +70,7 @@ import io.github.neoruaa.glasmio.ui.GlasmioSheetTopToolbar
 import io.github.neoruaa.glasmio.ui.GlasmioSwitch
 import io.github.neoruaa.glasmio.ui.LocalGlasmioSheetContentPadding
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.number
 
 /** 该列表筛选是否有偏离默认设置（用于入口高亮） */
 private fun TournamentListUiState.filterActive(): Boolean =
@@ -452,7 +453,7 @@ private fun LevelBadge(level: String?) {
 
 /** 09/03 短日期（年份由分组头提供） */
 private fun shortDate(date: LocalDate): String =
-    "${date.monthNumber.toString().padStart(2, '0')}/${date.dayOfMonth.toString().padStart(2, '0')}"
+    "${date.month.number.toString().padStart(2, '0')}/${date.day.toString().padStart(2, '0')}"
 
 /** 起止日期展示；数据粗糙时（end 早于 start，如未公布的远期赛事）只展示开始日 */
 private fun tournamentDateRange(item: TournamentItem): String {

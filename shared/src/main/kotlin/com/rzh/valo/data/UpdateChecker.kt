@@ -49,7 +49,7 @@ class UpdateChecker(private val repo: String = "rzh0504/valo") {
         config()
     }
 
-    /** 引擎由各平台 source set 提供（Android OkHttp / iOS Darwin），公共配置集中在这里 */
+    /** 使用 OkHttp 引擎，公共超时与容错配置集中在这里 */
     private fun HttpClientConfig<*>.config() {
         expectSuccess = false
         install(HttpTimeout) {

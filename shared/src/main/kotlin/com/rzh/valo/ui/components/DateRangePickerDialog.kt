@@ -42,6 +42,7 @@ import io.github.neoruaa.glasmio.glass.GlassEmphasis
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
+import kotlinx.datetime.number
 import kotlinx.datetime.plus
 
 /**
@@ -125,7 +126,7 @@ fun DateRangePickerDialog(
                     SfIcon("chevron.left", "上一月")
                 }
                 Text(
-                    "${monthAnchor.year}年${monthAnchor.monthNumber}月",
+                    "${monthAnchor.year}年${monthAnchor.month.number}月",
                     style = GlasmioTheme.textStyles.body,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
@@ -227,7 +228,7 @@ private fun DayCell(date: LocalDate, state: Int, onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            "${date.dayOfMonth}",
+            "${date.day}",
             style = GlasmioTheme.textStyles.body,
             fontWeight = if (state == 1) FontWeight.Bold else FontWeight.Normal,
             color = content,
@@ -246,8 +247,8 @@ private fun todayOrAnchor(): LocalDate = com.rzh.valo.data.todayCn()
 /** 该月天数（kotlinx LocalDate 没有 lengthOfMonth，按 1 日 + 1 月 - 1 天推算） */
 private fun LocalDate.monthNumberOfDays(): Int {
     val nextMonth = plus(1, DateTimeUnit.MONTH).withDayOfMonth(1)
-    return nextMonth.minus(1, DateTimeUnit.DAY).dayOfMonth
+    return nextMonth.minus(1, DateTimeUnit.DAY).day
 }
 
 /** 取当月 1 号 */
-private fun LocalDate.withDayOfMonth(day: Int): LocalDate = LocalDate(year, monthNumber, day)
+private fun LocalDate.withDayOfMonth(day: Int): LocalDate = LocalDate(year, month.number, day)
