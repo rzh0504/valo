@@ -9,8 +9,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rzh.valo.data.ThemeMode
 import com.rzh.valo.ui.App
 import com.rzh.valo.ui.DeepLinkState
@@ -34,7 +34,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             // onCreate 里的一次性 enableEdgeToEdge 只按当时系统配置决定状态栏图标深浅，
             // 之后切主题不会再跟上；这里按解析后的深色状态（应用内覆盖优先）实时刷新系统栏
-            val themeMode by app.container.settingsStore.themeMode.collectAsState(ThemeMode.SYSTEM)
+            val themeMode by app.container.settingsStore.themeMode.collectAsStateWithLifecycle(ThemeMode.SYSTEM)
             val darkTheme = when (themeMode) {
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true

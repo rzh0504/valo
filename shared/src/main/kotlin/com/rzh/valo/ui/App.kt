@@ -5,9 +5,8 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,11 +15,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -68,7 +63,6 @@ import com.rzh.valo.ui.team.TeamScheduleScreen
 import com.rzh.valo.ui.theme.ValoTheme
 import com.rzh.valo.ui.tournament.TournamentListScreen
 import com.rzh.valo.ui.tournament.TournamentScreen
-import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.LocalGlassColors
 import io.github.neoruaa.glasmio.glass.GlasmioBackdropHost
 import io.github.neoruaa.glasmio.glass.GlasmioBackdropProvider
@@ -510,25 +504,11 @@ private fun ValoEntryContent(
                                 onOpenPlayer = { id, name, icon -> onNavigate(Route.Player(id, name, icon)) },
                                 onOpenTournament = { id, name -> onNavigate(Route.Tournament(id, name)) },
                             )
-                            else -> PendingPage(route.pageTitle(), bottomPadding)
                         }
                     }
                     GlasmioPageTitle(key)
                 }
             }
-        }
-    }
-}
-
-/** 尚未迁移到 Glasmio 的页面占位（P3 逐页替换） */
-@Composable
-private fun PendingPage(title: String, bottomPadding: Dp) {
-    val scrollState = rememberScrollState()
-    ValoDetailPage(bottomPadding = bottomPadding, scrollState = scrollState) { padding, state ->
-        Column(
-            Modifier.fillMaxSize().verticalScroll(state).padding(padding),
-        ) {
-            Text(title, style = GlasmioTheme.textStyles.body)
         }
     }
 }
