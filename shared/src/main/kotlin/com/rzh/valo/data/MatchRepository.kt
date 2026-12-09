@@ -450,18 +450,32 @@ class MatchRepository(
         }
 
     /**
-     * 首页快照仅作短时间内重进的冷启动兑底：「今天」页展示实时比分/状态，
-     * 过期阈值与接口层缓存 [WINDOW_TTL] 一致，避免把几小时前的旧状态当作当前状态展示。
+     * 「今天」页上次展示的可见列表（保存时已按过滤设置筛选）；快照不是 [day]（ISO 日期）的
+     * 视为未命中，返回 null 表示没有可展示的缓存。
      */
-    suspend fun cachedHomeSchedule(startTime: Long, endTime: Long): List<MatchItem> =
+    suspend fun cachedHomeSnapshot(day: String): List<MatchItem>? =
         withContext(Dispatchers.IO) {
-            val snapshot = store.load() ?: return@withContext emptyList()
-            if (nowMillis() - snapshot.homeFetchedAt > HOME_SNAPSHOT_TTL) return@withContext emptyList()
-            snapshot.homeItems.filter { it.startTime in startTime until endTime }.sortedBy { it.startTime }
+            val snapshot = store.load() ?: return@withContext null
+            if (snapshot.homeDate != day) return@withContext null
+            snapshot.homeItems
         }
 
-    suspend fun saveHomeSnapshot(items: List<MatchItem>) = withContext(Dispatchers.IO) {
-        store.saveHome(items)
+    /** 保存「今天」页当前可见（已过滤）的列表，供冷启动原样秒开 */
+    suspend fun saveHomeSnapshot(items: List<MatchItem>, day: String) = withContext(Dispatchers.IO) {
+        store.saveHome(items, day)
+    }
+
+    /**
+     * 「今天」列表的进程内缓存：页面重建（切换页签、Activity 重建）时先画上次结果，
+     * 随后总会静默联网再验证，避免短暂的加载指示器。
+     */
+    @Volatile
+    private var homeMemoryItems: List<MatchItem> = emptyList()
+
+    fun cachedHomeMemory(): List<MatchItem> = homeMemoryItems
+
+    fun saveHomeMemory(items: List<MatchItem>) {
+        homeMemoryItems = items
     }
 
     /** 小组件刷新窗口：近 36 小时 + 未来 7 天。 */
@@ -579,7 +593,6 @@ class MatchRepository(
         /** 赛事列表、阶段与积分榜 */
         private const val TOURNAMENT_TTL = 6 * HOUR
         private const val SNAPSHOT_TTL = 24 * 60 * 60_000L
-        private const val HOME_SNAPSHOT_TTL = WINDOW_TTL
         // internal：页面层的翻页结束判断（不足一页即最后一页）与它保持一致
         internal const val PAGE_SIZE = 100
         private const val MAX_PAGES = 3

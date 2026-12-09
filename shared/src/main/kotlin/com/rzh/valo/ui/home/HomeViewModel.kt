@@ -54,8 +54,20 @@ class HomeViewModel(
     private var lastRequestedAt = 0L
     /** 过滤设置与赛事元数据就绪前不渲染，避免冷启动先闪出未过滤的赛程 */
     private var filterReady = false
+    /** 已有可展示的数据或已确认当天空态；false 时才显示加载指示器 */
+    private var firstDataReady = false
 
     init {
+        // 冷启动先画上次落盘的可见列表，不等设置流与元数据；空列表也是有效状态
+        viewModelScope.launch {
+            val today = todayCn()
+            val cached = repository.cachedHomeSnapshot(today.toString())
+            if (cached != null && !filterReady) {
+                items = cached
+                firstDataReady = true
+                recompute(today, loading = false, error = null)
+            }
+        }
         viewModelScope.launch {
             settingsStore.scheduleFilterSettings.collectLatest { settings ->
                 filterSettings = settings
@@ -93,17 +105,23 @@ class HomeViewModel(
         _state.update { it.copy(filter = if (it.filter == status) null else status) }
     }
 
-    /** 打开页面先画快照保证秒开，随后总是静默联网再验证；接口层 TTL 会把短时间内的重复请求去重 */
+    /** 打开页面先画进程内缓存/快照保证秒开，随后总是静默联网再验证；接口层 TTL 会把短时间内的重复请求去重 */
     private fun loadCached() {
         lastRequestedAt = nowMillis()
         viewModelScope.launch {
             val today = todayCn()
-            val cached = repository.cachedHomeSchedule(
-                today.startOfDayMillis(),
-                today.plusDays(1).startOfDayMillis(),
-            )
-            if (cached.isNotEmpty()) {
-                items = cached
+            val start = today.startOfDayMillis()
+            val end = today.plusDays(1).startOfDayMillis()
+            // 进程内缓存比磁盘快照新且无需 IO，页面重建时优先画它
+            val memory = repository.cachedHomeMemory().filter { it.startTime in start until end }
+            val initial: List<MatchItem>? = if (memory.isNotEmpty()) {
+                memory
+            } else {
+                repository.cachedHomeSnapshot(today.toString())
+            }
+            if (initial != null) {
+                items = initial
+                firstDataReady = true
                 recompute(today, loading = false, error = null)
             }
             loadInternal(force = false)
@@ -116,18 +134,25 @@ class HomeViewModel(
         loadJob?.cancel()
         fetchFilterMeta()
         loadJob = viewModelScope.launch {
-            _state.update { it.copy(loading = !it.hasMatches, refreshing = force, error = null) }
+            _state.update { it.copy(loading = !firstDataReady, refreshing = force, error = null) }
             try {
                 val today = todayCn()
                 val start = today.startOfDayMillis()
                 val end = today.plusDays(1).startOfDayMillis()
                 items = repository.schedule(start, end, force)
-                repository.saveHomeSnapshot(items)
+                repository.saveHomeMemory(items)
+                // 快照保存当前过滤后的可见列表，冷启动原样展示，不依赖设置与元数据的读取
+                repository.saveHomeSnapshot(
+                    items.filterBySchedule(filterMeta, filterSettings),
+                    today.toString(),
+                )
+                firstDataReady = true
                 recompute(today, loading = false, refreshing = false, error = null)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 logWarn("valo", "首页赛程加载失败", e)
+                firstDataReady = true
                 _state.update { it.copy(loading = false, refreshing = false, error = "网络请求失败，请下拉重试") }
             }
         }

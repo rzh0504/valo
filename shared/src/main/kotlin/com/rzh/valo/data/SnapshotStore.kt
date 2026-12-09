@@ -30,8 +30,10 @@ class SnapshotStore(baseDir: String) {
     data class Snapshot(
         val fetchedAt: Long = 0L,
         val items: List<MatchItem> = emptyList(),
-        val homeFetchedAt: Long = 0L,
+        /** 「今天」页上次展示的列表（保存时已按过滤设置筛选），冷启动直接原样展示 */
         val homeItems: List<MatchItem> = emptyList(),
+        /** 上面列表对应的日期（ISO）；当天才有意义，跨天视为未命中 */
+        val homeDate: String = "",
         /**
          * [items] 实际拉取时使用的时间窗 [coveredStart, coveredEnd)。
          * 赛程页与小组件任务的窗口不同，读取方须确认请求窗口被覆盖才能命中；
@@ -61,8 +63,8 @@ class SnapshotStore(baseDir: String) {
                 Snapshot(
                     fetchedAt = nowMillis(),
                     items = items,
-                    homeFetchedAt = previous?.homeFetchedAt ?: 0L,
                     homeItems = previous?.homeItems.orEmpty(),
+                    homeDate = previous?.homeDate.orEmpty(),
                     coveredStart = coveredStart,
                     coveredEnd = coveredEnd,
                 )
@@ -70,7 +72,7 @@ class SnapshotStore(baseDir: String) {
         }
     }
 
-    suspend fun saveHome(items: List<MatchItem>) = withContext(Dispatchers.IO) {
+    suspend fun saveHome(items: List<MatchItem>, date: String) = withContext(Dispatchers.IO) {
         mutex.withLock {
             val previous = loadLocked()
             writeJson(
@@ -78,8 +80,8 @@ class SnapshotStore(baseDir: String) {
                 Snapshot(
                     fetchedAt = previous?.fetchedAt ?: 0L,
                     items = previous?.items.orEmpty(),
-                    homeFetchedAt = nowMillis(),
                     homeItems = items,
+                    homeDate = date,
                     coveredStart = previous?.coveredStart ?: 0L,
                     coveredEnd = previous?.coveredEnd ?: 0L,
                 )

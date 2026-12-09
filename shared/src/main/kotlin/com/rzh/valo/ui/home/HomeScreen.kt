@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -94,10 +95,7 @@ fun HomeScreen(
             indicatorPadding = PaddingValues(top = layout.padding.calculateTopPadding()),
         ) {
             when {
-                state.loading -> Box(
-                    Modifier.fillMaxSize().padding(layout.padding),
-                    contentAlignment = Alignment.Center,
-                ) { LoadingPane(label = "正在获取赛程") }
+                state.loading -> HomeLoading(Modifier.fillMaxSize().padding(layout.padding))
                 state.error != null && !state.hasMatches -> HomeError(
                     message = state.error!!,
                     onRetry = { viewModel.refresh() },
@@ -220,6 +218,19 @@ private fun HeroHeader(state: HomeUiState, viewModel: HomeViewModel) {
             selected = state.filter == MatchStatus.FINISHED,
             onClick = { viewModel.toggleFilter(MatchStatus.FINISHED) },
         )
+    }
+}
+
+/** 加载指示器延迟展示：冷启动优先画上次的快照，通常几百毫秒内就出数据，避免指示器一闪而过 */
+@Composable
+private fun HomeLoading(modifier: Modifier = Modifier) {
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(500)
+        visible = true
+    }
+    Box(modifier, contentAlignment = Alignment.Center) {
+        if (visible) LoadingPane(label = "正在获取赛程")
     }
 }
 
