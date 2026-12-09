@@ -291,6 +291,11 @@ private fun TournamentSkeleton(layout: ValoPageLayout) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "title") { ValoLargeTitle(layout.title, layout.collapseProgress) }
+        item(key = "year_0") {
+            Box(Modifier.height(34.dp), contentAlignment = Alignment.CenterStart) {
+                SkeletonBlock(Modifier.size(56.dp, 16.dp), pulse)
+            }
+        }
         items(count = 5, key = { "card_$it" }) { SkeletonTournamentCard(pulse) }
     }
 }

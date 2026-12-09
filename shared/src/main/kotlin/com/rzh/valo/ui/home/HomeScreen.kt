@@ -1,6 +1,7 @@
 package com.rzh.valo.ui.home
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -40,6 +42,7 @@ import com.rzh.valo.ui.ValoPageLayout
 import com.rzh.valo.ui.ValoTabPage
 import com.rzh.valo.ui.components.MatchCard
 import com.rzh.valo.ui.components.OnResumeEffect
+import com.rzh.valo.ui.components.SkeletonBlock
 import com.rzh.valo.ui.components.SkeletonMatchCard
 import com.rzh.valo.ui.components.rememberSkeletonPulse
 import io.github.neoruaa.glasmio.core.GlasmioTheme
@@ -118,6 +121,16 @@ private fun HomeSkeleton(state: HomeUiState, viewModel: HomeViewModel, layout: V
         item(key = "title") { ValoLargeTitle(layout.title, layout.collapseProgress) }
         item(key = "date") { DateLine(state.date) }
         item(key = "hero") { HeroHeader(state, viewModel) }
+        item(key = "section_0") {
+            Box(
+                Modifier
+                    .padding(top = 8.dp, bottom = 2.dp, start = 4.dp)
+                    .height(25.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                SkeletonBlock(Modifier.size(64.dp, 18.dp), pulse)
+            }
+        }
         items(count = 4, key = { "card_$it" }) { SkeletonMatchCard(pulse) }
     }
 }

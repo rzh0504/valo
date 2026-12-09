@@ -1,10 +1,5 @@
 package com.rzh.valo.ui.team
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,7 +23,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -49,10 +43,12 @@ import com.rzh.valo.ui.Route
 import com.rzh.valo.ui.ValoDetailPage
 import com.rzh.valo.ui.components.LoadingPane
 import com.rzh.valo.ui.components.SectionCard
+import com.rzh.valo.ui.components.SkeletonBlock
 import com.rzh.valo.ui.components.StatsTableCard
 import com.rzh.valo.ui.components.StatsTableCell
 import com.rzh.valo.ui.components.StatsTableHeaderRow
 import com.rzh.valo.ui.components.TeamLogo
+import com.rzh.valo.ui.components.rememberSkeletonPulse
 import com.rzh.valo.ui.components.squircleShape
 import com.rzh.valo.ui.components.tableZebraColor
 import io.github.neoruaa.glasmio.core.GlasmioTheme
@@ -242,35 +238,29 @@ private fun RecentMatchesSection(
     }
 }
 
-/** 区块加载骨架：两张表格形状的灰色脉冲占位，数据就位后整批替换，避免内容闪现 */
+/** 区块加载骨架：含标题与两张表格占位，使用 graphicsLayer 脉冲避免每帧重组 */
 @Composable
 private fun DetailsSkeleton() {
-    val transition = rememberInfiniteTransition(label = "teamDetailSkeleton")
-    val pulse by transition.animateFloat(
-        initialValue = 1f,
-        targetValue = 0.45f,
-        animationSpec = infiniteRepeatable(tween(650), RepeatMode.Reverse),
-        label = "teamDetailPulse",
-    )
-    Column(
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.alpha(pulse),
-    ) {
-        SkeletonTable(rows = 6)
-        SkeletonTable(rows = 3)
+    val pulse = rememberSkeletonPulse()
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SkeletonTable(rows = 6, pulse = pulse)
+        SkeletonTable(rows = 3, pulse = pulse)
     }
 }
 
 @Composable
-private fun SkeletonTable(rows: Int) {
-    val block = GlasmioTheme.colors.systemGray5
-    GlasmioCard(Modifier.fillMaxWidth()) {
-        Column(
-            Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            repeat(rows) {
-                Box(Modifier.fillMaxWidth().height(16.dp).clip(squircleShape(4.dp)).background(block))
+private fun SkeletonTable(rows: Int, pulse: androidx.compose.runtime.State<Float>) {
+    Column {
+        SkeletonBlock(Modifier.size(60.dp, 14.dp), pulse)
+        Spacer(Modifier.height(8.dp))
+        GlasmioCard(Modifier.fillMaxWidth()) {
+            Column(
+                Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                repeat(rows) {
+                    SkeletonBlock(Modifier.fillMaxWidth().height(16.dp), pulse, squircleShape(4.dp))
+                }
             }
         }
     }

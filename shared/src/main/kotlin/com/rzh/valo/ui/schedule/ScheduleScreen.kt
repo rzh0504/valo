@@ -50,6 +50,7 @@ import com.rzh.valo.ui.ValoPinnedTabPage
 import com.rzh.valo.ui.components.DateRangePickerDialog
 import com.rzh.valo.ui.components.MatchCard
 import com.rzh.valo.ui.components.OnResumeEffect
+import com.rzh.valo.ui.components.SkeletonBlock
 import com.rzh.valo.ui.components.SkeletonMatchCard
 import com.rzh.valo.ui.components.rememberSkeletonPulse
 import io.github.neoruaa.glasmio.core.GlasmioTheme
@@ -204,7 +205,7 @@ fun ScheduleScreen(
 
 private fun LocalDate.isBeforeToday(): Boolean = this < com.rzh.valo.data.todayCn()
 
-/** 加载骨架：周切换条固定展示，只有数据卡片用占位，加载完成不跳版 */
+/** 加载骨架：周切换条固定展示，含日期头 + 比赛卡占位，与 [ScheduleList] 逐项对齐不闪动 */
 @Composable
 private fun ScheduleSkeleton(padding: PaddingValues) {
     val pulse = rememberSkeletonPulse()
@@ -222,7 +223,18 @@ private fun ScheduleSkeleton(padding: PaddingValues) {
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        items(count = 4, key = { "card_$it" }) { SkeletonMatchCard(pulse) }
+        item(key = "day_0") {
+            Box(Modifier.height(34.dp), contentAlignment = Alignment.CenterStart) {
+                SkeletonBlock(Modifier.size(112.dp, 16.dp), pulse)
+            }
+        }
+        items(count = 2, key = { "card_a_$it" }) { SkeletonMatchCard(pulse) }
+        item(key = "day_1") {
+            Box(Modifier.height(34.dp), contentAlignment = Alignment.CenterStart) {
+                SkeletonBlock(Modifier.size(96.dp, 16.dp), pulse)
+            }
+        }
+        items(count = 2, key = { "card_b_$it" }) { SkeletonMatchCard(pulse) }
     }
 }
 
