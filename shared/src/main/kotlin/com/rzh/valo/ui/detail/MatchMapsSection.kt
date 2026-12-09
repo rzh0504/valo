@@ -1,10 +1,5 @@
 package com.rzh.valo.ui.detail
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,16 +15,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,95 +51,100 @@ import io.github.neoruaa.glasmio.ui.GlasmioCard
 
 // ---------- 地图与小局 ----------
 
-@Composable
-internal fun MapsSection(
+/**
+ * 将「比赛数据」区块以独立懒加载项写入父级 [LazyListScope]：
+ * 地图面板与两支队伍数据卡分项按需组合，避免整页一次性测量造成首次/二次进入掉帧。
+ */
+internal fun LazyListScope.mapsSectionItems(
     round: RoundData,
+    selected: Int,
+    onSelect: (Int) -> Unit,
     mainSeriesScore: String?,
     guestSeriesScore: String?,
     onOpenPlayer: (String, String, String) -> Unit,
 ) {
-    var selected by rememberSaveable { mutableIntStateOf(0) }
-    LaunchedEffect(round) { selected = 0 }
     // 全场数据固定为第一个页签，地图页签依次后移
     val mapOffset = if (round.all.isNotEmpty()) 1 else 0
     val tabCount = round.list.size + mapOffset
+    if (tabCount <= 0) return
     val index = selected.coerceIn(0, tabCount - 1)
     val fullMatchIndex = if (round.all.isNotEmpty()) 0 else -1
 
-    Column(Modifier.fillMaxWidth()) {
-        Text(
-            "比赛数据",
-            style = GlasmioTheme.textStyles.title3,
-            fontWeight = FontWeight.SemiBold,
-            color = GlasmioTheme.colors.content,
-        )
-        Spacer(Modifier.height(10.dp))
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(horizontal = PAGE_PADDING),
-            modifier = Modifier.align(Alignment.CenterHorizontally).fullBleed(),
-        ) {
-            if (round.all.isNotEmpty()) {
-                item(key = "full") {
+    item(key = "maps_header") {
+        Column(Modifier.fillMaxWidth()) {
+            Spacer(Modifier.height(12.dp))
+            Text(
+                "比赛数据",
+                style = GlasmioTheme.textStyles.title3,
+                fontWeight = FontWeight.SemiBold,
+                color = GlasmioTheme.colors.content,
+            )
+            Spacer(Modifier.height(10.dp))
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(horizontal = PAGE_PADDING),
+                modifier = Modifier.align(Alignment.CenterHorizontally).fullBleed(),
+            ) {
+                if (round.all.isNotEmpty()) {
+                    item(key = "full") {
+                        MapPill(
+                            label = "全场数据",
+                            selected = index == fullMatchIndex,
+                            onClick = { onSelect(fullMatchIndex) },
+                        )
+                    }
+                }
+                itemsIndexed(round.list) { i, mapData ->
                     MapPill(
-                        label = "全场数据",
-                        selected = index == fullMatchIndex,
-                        onClick = { selected = fullMatchIndex },
+                        label = mapData.map?.displayName ?: "地图 ${i + 1}",
+                        selected = index == i + mapOffset,
+                        onClick = { onSelect(i + mapOffset) },
                     )
                 }
-            }
-            itemsIndexed(round.list) { i, mapData ->
-                MapPill(
-                    label = mapData.map?.displayName ?: "地图 ${i + 1}",
-                    selected = index == i + mapOffset,
-                    onClick = { selected = i + mapOffset },
-                )
             }
         }
-        Spacer(Modifier.height(12.dp))
-        AnimatedContent(
-            targetState = index,
-            transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
-            label = "mapSwitch",
-        ) { i ->
-            if (i == fullMatchIndex) {
-                val first = round.list.firstOrNull()
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TeamStatsCard(
-                        team = first?.mainTeam,
-                        score = mainSeriesScore,
-                        columns = FULL_STAT_COLUMNS,
-                        rows = fullTeamRows(round.all, main = true),
-                        onOpenPlayer = onOpenPlayer,
-                    )
-                    TeamStatsCard(
-                        team = first?.guestTeam,
-                        score = guestSeriesScore,
-                        columns = FULL_STAT_COLUMNS,
-                        rows = fullTeamRows(round.all, main = false),
-                        onOpenPlayer = onOpenPlayer,
-                    )
-                }
-            } else {
-                val map = round.list[i - mapOffset]
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    MapPanel(map)
-                    TeamStatsCard(
-                        team = map.mainTeam,
-                        score = map.mainScore?.total?.toString(),
-                        columns = MAP_STAT_COLUMNS,
-                        rows = mapTeamRows(map, main = true),
-                        onOpenPlayer = onOpenPlayer,
-                    )
-                    TeamStatsCard(
-                        team = map.guestTeam,
-                        score = map.guestScore?.total?.toString(),
-                        columns = MAP_STAT_COLUMNS,
-                        rows = mapTeamRows(map, main = false),
-                        onOpenPlayer = onOpenPlayer,
-                    )
-                }
-            }
+    }
+
+    if (index == fullMatchIndex) {
+        val first = round.list.firstOrNull()
+        item(key = "stats_full_main") {
+            TeamStatsCard(
+                team = first?.mainTeam,
+                score = mainSeriesScore,
+                columns = FULL_STAT_COLUMNS,
+                rows = fullTeamRows(round.all, main = true),
+                onOpenPlayer = onOpenPlayer,
+            )
+        }
+        item(key = "stats_full_guest") {
+            TeamStatsCard(
+                team = first?.guestTeam,
+                score = guestSeriesScore,
+                columns = FULL_STAT_COLUMNS,
+                rows = fullTeamRows(round.all, main = false),
+                onOpenPlayer = onOpenPlayer,
+            )
+        }
+    } else {
+        val map = round.list[index - mapOffset]
+        item(key = "map_panel_$index") { MapPanel(map) }
+        item(key = "stats_map_${index}_main") {
+            TeamStatsCard(
+                team = map.mainTeam,
+                score = map.mainScore?.total?.toString(),
+                columns = MAP_STAT_COLUMNS,
+                rows = mapTeamRows(map, main = true),
+                onOpenPlayer = onOpenPlayer,
+            )
+        }
+        item(key = "stats_map_${index}_guest") {
+            TeamStatsCard(
+                team = map.guestTeam,
+                score = map.guestScore?.total?.toString(),
+                columns = MAP_STAT_COLUMNS,
+                rows = mapTeamRows(map, main = false),
+                onOpenPlayer = onOpenPlayer,
+            )
         }
     }
 }

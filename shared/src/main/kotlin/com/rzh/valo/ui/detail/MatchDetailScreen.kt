@@ -8,21 +8,25 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,7 +47,7 @@ import com.rzh.valo.data.Participant
 import com.rzh.valo.data.RoundData
 import com.rzh.valo.data.formatFullTime
 import com.rzh.valo.ui.LocalAppContainer
-import com.rzh.valo.ui.ValoDetailPage
+import com.rzh.valo.ui.ValoLazyDetailPage
 import com.rzh.valo.ui.components.StatusPill
 import com.rzh.valo.ui.components.TeamLogo
 import com.rzh.valo.ui.components.bouncyPress
@@ -51,10 +55,12 @@ import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.IosPageHorizontalPadding
 import io.github.neoruaa.glasmio.core.systemGray5
 import io.github.neoruaa.glasmio.icons.SfIcon
+import io.github.neoruaa.glasmio.scaffold.GlasmioProgressIndicator
 import io.github.neoruaa.glasmio.scaffold.GlasmioPullToRefreshBox
+import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalContentPadding
+import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalEdgeToEdge
 import io.github.neoruaa.glasmio.ui.GlasmioButton
 import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
-import io.github.neoruaa.glasmio.scaffold.GlasmioProgressIndicator
 
 /** 页面内容区的水平内边距 */
 internal val PAGE_PADDING = IosPageHorizontalPadding
@@ -84,7 +90,7 @@ fun MatchDetailScreen(
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    ValoDetailPage(bottomPadding = bottomPadding) { padding, scrollState ->
+    ValoLazyDetailPage(bottomPadding = bottomPadding) { padding, listState ->
         when {
             state.loading -> Box(
                 Modifier.fillMaxSize().padding(padding),
@@ -120,7 +126,7 @@ fun MatchDetailScreen(
                         round = state.round,
                         foresight = state.foresight,
                         padding = padding,
-                        scrollState = scrollState,
+                        listState = listState,
                         onTeamClick = onOpenTeamInfo,
                         onOpenPlayer = onOpenPlayer,
                         onOpenTournament = onOpenTournament,
@@ -137,7 +143,7 @@ private fun DetailContent(
     round: RoundData,
     foresight: ForesightUiState?,
     padding: PaddingValues,
-    scrollState: androidx.compose.foundation.ScrollState,
+    listState: LazyListState,
     onTeamClick: (Participant?) -> Unit,
     onOpenPlayer: (String, String, String) -> Unit,
     onOpenTournament: (String, String) -> Unit,
@@ -146,132 +152,160 @@ private fun DetailContent(
     val versus = item.versus
     val main = versus?.mainCamp?.firstOrNull()
     val guest = versus?.guestCamp?.firstOrNull()
+    var selectedMapTab by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(round) { selectedMapTab = 0 }
 
-    Column(
+    LazyColumn(
+        state = listState,
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(scrollState)
-            .padding(padding),
+            .glasmioHorizontalEdgeToEdge()
+            .consumeWindowInsets(padding),
+        contentPadding = glasmioHorizontalContentPadding(padding),
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // ---- 头部：赛事与对阵（赛事名可点进赛事主页） ----
-        val tournamentId = item.tournament?.id
-        val tournamentLabel = item.group?.nameMain ?: item.tournament?.nameMain.orEmpty()
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = if (tournamentId != null) {
-                Modifier
-                    .clip(ContinuousRoundedRectangle(8.dp))
-                    .clickable { onOpenTournament(tournamentId, tournamentLabel) }
-                    .padding(horizontal = 6.dp, vertical = 4.dp)
-            } else {
-                Modifier
-            },
-        ) {
-            Text(
-                tournamentLabel,
-                style = GlasmioTheme.textStyles.title3,
-                fontWeight = FontWeight.SemiBold,
-                color = colors.content,
-                textAlign = TextAlign.Center,
-            )
-            if (tournamentId != null) {
-                Spacer(Modifier.width(2.dp))
-                SfIcon(
-                    "chevron.right",
-                    contentDescription = "进入赛事主页",
-                    tint = colors.secondaryContent,
-                    size = 14.dp,
-                )
+        item(key = "header") {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                // ---- 头部：赛事与对阵（赛事名可点进赛事主页） ----
+                val tournamentId = item.tournament?.id
+                val tournamentLabel = item.group?.nameMain ?: item.tournament?.nameMain.orEmpty()
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = if (tournamentId != null) {
+                        Modifier
+                            .clip(ContinuousRoundedRectangle(8.dp))
+                            .clickable { onOpenTournament(tournamentId, tournamentLabel) }
+                            .padding(horizontal = 6.dp, vertical = 4.dp)
+                    } else {
+                        Modifier
+                    },
+                ) {
+                    Text(
+                        tournamentLabel,
+                        style = GlasmioTheme.textStyles.title3,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.content,
+                        textAlign = TextAlign.Center,
+                    )
+                    if (tournamentId != null) {
+                        Spacer(Modifier.width(2.dp))
+                        SfIcon(
+                            "chevron.right",
+                            contentDescription = "进入赛事主页",
+                            tint = colors.secondaryContent,
+                            size = 14.dp,
+                        )
+                    }
+                }
+                val parts = listOfNotNull(item.stage?.name, item.scheduleName?.takeIf { it.isNotBlank() })
+                if (parts.isNotEmpty()) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        parts.joinToString(" · "),
+                        style = GlasmioTheme.textStyles.body,
+                        color = colors.secondaryContent,
+                    )
+                }
+
+                Spacer(Modifier.height(20.dp))
+
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    TeamBlock(
+                        main,
+                        winner = item.isFinished && versus?.isMainWin == 1,
+                        modifier = Modifier.weight(1f),
+                        onLogoClick = { onTeamClick(main) },
+                    )
+                    ScoreBlock(item, modifier = Modifier.width(120.dp))
+                    TeamBlock(
+                        guest,
+                        winner = item.isFinished && versus?.isMainWin == 2,
+                        modifier = Modifier.weight(1f),
+                        onLogoClick = { onTeamClick(guest) },
+                    )
+                }
+
+                Spacer(Modifier.height(20.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    StatusPill(item.status)
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        formatFullTime(item.startTime),
+                        style = GlasmioTheme.textStyles.body,
+                        color = colors.secondaryContent,
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        "BO${item.boNum}",
+                        style = GlasmioTheme.textStyles.body,
+                        color = colors.secondaryContent,
+                    )
+                }
             }
-        }
-        val parts = listOfNotNull(item.stage?.name, item.scheduleName?.takeIf { it.isNotBlank() })
-        if (parts.isNotEmpty()) {
-            Spacer(Modifier.height(2.dp))
-            Text(
-                parts.joinToString(" · "),
-                style = GlasmioTheme.textStyles.body,
-                color = colors.secondaryContent,
-            )
-        }
-
-        Spacer(Modifier.height(20.dp))
-
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            TeamBlock(
-                main,
-                winner = item.isFinished && versus?.isMainWin == 1,
-                modifier = Modifier.weight(1f),
-                onLogoClick = { onTeamClick(main) },
-            )
-            ScoreBlock(item, modifier = Modifier.width(120.dp))
-            TeamBlock(
-                guest,
-                winner = item.isFinished && versus?.isMainWin == 2,
-                modifier = Modifier.weight(1f),
-                onLogoClick = { onTeamClick(guest) },
-            )
-        }
-
-        Spacer(Modifier.height(20.dp))
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            StatusPill(item.status)
-            Spacer(Modifier.width(10.dp))
-            Text(
-                formatFullTime(item.startTime),
-                style = GlasmioTheme.textStyles.body,
-                color = colors.secondaryContent,
-            )
-            Spacer(Modifier.width(10.dp))
-            Text(
-                "BO${item.boNum}",
-                style = GlasmioTheme.textStyles.body,
-                color = colors.secondaryContent,
-            )
         }
 
         // ---- 赛前前瞻（未开赛且对阵已定时） ----
         if (item.status == MatchStatus.SCHEDULED && foresight != null && main != null && guest != null) {
-            Spacer(Modifier.height(24.dp))
-            ForesightSection(foresight, main, guest)
+            item(key = "foresight") {
+                Column(Modifier.fillMaxWidth()) {
+                    Spacer(Modifier.height(12.dp))
+                    ForesightSection(foresight, main, guest)
+                }
+            }
         }
 
-        // ---- 地图小局 ----
+        // ---- 地图小局（分项懒加载） ----
         if (round.list.isNotEmpty() || round.all.isNotEmpty()) {
-            Spacer(Modifier.height(24.dp))
-            MapsSection(round, versus?.mainScore, versus?.guestScore, onOpenPlayer)
-        } else if (item.status == MatchStatus.SCHEDULED) {
-            Spacer(Modifier.height(16.dp))
-            Text(
-                "比赛开始后可查看地图与选手数据",
-                style = GlasmioTheme.textStyles.body,
-                color = colors.secondaryContent,
+            mapsSectionItems(
+                round = round,
+                selected = selectedMapTab,
+                onSelect = { selectedMapTab = it },
+                mainSeriesScore = versus?.mainScore,
+                guestSeriesScore = versus?.guestScore,
+                onOpenPlayer = onOpenPlayer,
             )
+        } else if (item.status == MatchStatus.SCHEDULED) {
+            item(key = "scheduled_hint") {
+                Text(
+                    "比赛开始后可查看地图与选手数据",
+                    style = GlasmioTheme.textStyles.body,
+                    color = colors.secondaryContent,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
         }
 
         // ---- 相关链接 ----
         val links = item.links
         if (links.isNotEmpty()) {
-            Spacer(Modifier.height(20.dp))
-            HorizontalDivider()
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "相关链接",
-                style = GlasmioTheme.textStyles.footnote,
-                color = colors.secondaryContent,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(6.dp))
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(horizontal = PAGE_PADDING),
-                modifier = Modifier.fullBleed(),
-            ) {
-                items(links.distinctBy { it.desc + it.url }) { link -> LinkPill(link) }
+            item(key = "links") {
+                Column(Modifier.fillMaxWidth()) {
+                    Spacer(Modifier.height(8.dp))
+                    HorizontalDivider()
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "相关链接",
+                        style = GlasmioTheme.textStyles.footnote,
+                        color = colors.secondaryContent,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(horizontal = PAGE_PADDING),
+                        modifier = Modifier.fullBleed(),
+                    ) {
+                        items(links.distinctBy { it.desc + it.url }) { link -> LinkPill(link) }
+                    }
+                }
             }
         }
     }
