@@ -82,7 +82,7 @@ fun ScheduleScreen(
     var scrolledToToday by rememberSaveable { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
 
-    LaunchedEffect(state.days) {
+    LaunchedEffect(state.days, scrolledToToday) {
         if (!scrolledToToday && state.days.isNotEmpty()) {
             val index = state.days.indexOfFirst { it.isToday }
             val target = if (index >= 0) index else {
@@ -134,6 +134,10 @@ fun ScheduleScreen(
                 ScheduleFilterRow(
                     state = state,
                     viewModel = viewModel,
+                    onBackToDefault = {
+                        scrolledToToday = false
+                        viewModel.backToDefault()
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
@@ -361,6 +365,7 @@ private fun TodayFab(
 private fun ScheduleFilterRow(
     state: ScheduleUiState,
     viewModel: ScheduleViewModel,
+    onBackToDefault: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier) {
@@ -386,7 +391,7 @@ private fun ScheduleFilterRow(
                 color = GlasmioTheme.colors.accent,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { viewModel.backToDefault() }
+                    .clickable(onClick = onBackToDefault)
                     .padding(vertical = 6.dp),
                 textAlign = TextAlign.Center,
             )
