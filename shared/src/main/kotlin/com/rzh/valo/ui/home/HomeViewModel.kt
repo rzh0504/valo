@@ -104,8 +104,7 @@ class HomeViewModel(
             )
             if (cached.isNotEmpty()) {
                 items = cached
-                recompute(today)
-                _state.update { it.copy(loading = false, error = null) }
+                recompute(today, loading = false, error = null)
             }
             loadInternal(force = false)
         }
@@ -124,8 +123,7 @@ class HomeViewModel(
                 val end = today.plusDays(1).startOfDayMillis()
                 items = repository.schedule(start, end, force)
                 repository.saveHomeSnapshot(items)
-                recompute(today)
-                _state.update { it.copy(loading = false, refreshing = false, error = null) }
+                recompute(today, loading = false, refreshing = false, error = null)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -145,11 +143,19 @@ class HomeViewModel(
         }
     }
 
-    private fun recompute(date: LocalDate = _state.value.date) {
+    private fun recompute(
+        date: LocalDate = _state.value.date,
+        loading: Boolean? = null,
+        refreshing: Boolean? = null,
+        error: String? = _state.value.error,
+    ) {
         val filtered = items.filterBySchedule(filterMeta, filterSettings)
         _state.update {
             it.copy(
                 date = date,
+                loading = loading ?: it.loading,
+                refreshing = refreshing ?: it.refreshing,
+                error = error,
                 live = filtered.filter { m -> m.status == MatchStatus.LIVE }.sortedBy { m -> m.startTime },
                 scheduled = filtered.filter { m -> m.status == MatchStatus.SCHEDULED }.sortedBy { m -> m.startTime },
                 finished = filtered.filter { m -> m.status == MatchStatus.FINISHED }.sortedByDescending { m -> m.startTime },
