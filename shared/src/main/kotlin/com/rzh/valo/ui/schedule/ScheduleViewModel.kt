@@ -142,8 +142,7 @@ class ScheduleViewModel(
             val cached = repository.cachedSchedule(start, end)
             if (cached.isNotEmpty()) {
                 items = cached
-                recompute()
-                _state.update { it.copy(loading = false, error = null) }
+                recompute(loading = false, error = null)
             }
             loadInternal(force = false)
         }
@@ -172,8 +171,7 @@ class ScheduleViewModel(
                 items = list
                 // 仅默认窗口写快照，小组件始终消费"近期"数据
                 if (isDefaultWindow) repository.saveSnapshot(list, start, end)
-                recompute()
-                _state.update { it.copy(loading = false, refreshing = false, error = null) }
+                recompute(loading = false, refreshing = false, error = null)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -210,7 +208,11 @@ class ScheduleViewModel(
         loadInternal(force = false)
     }
 
-    private fun recompute() {
+    private fun recompute(
+        loading: Boolean? = null,
+        refreshing: Boolean? = null,
+        error: String? = _state.value.error,
+    ) {
         val today = todayCn()
         val scheduleFiltered = items.filterBySchedule(filterMeta, filterSettings)
         val filtered = when (val f = _state.value.filter) {
@@ -224,6 +226,9 @@ class ScheduleViewModel(
             .sortedBy { it.date }
         _state.update {
             it.copy(
+                loading = loading ?: it.loading,
+                refreshing = refreshing ?: it.refreshing,
+                error = error,
                 days = days,
                 totalCount = filtered.size,
                 filterActive = filterSettings.isCustomized,

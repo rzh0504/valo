@@ -125,8 +125,7 @@ class TeamScheduleViewModel(
                     _state.update { it.copy(refreshing = true, error = null) }
                     try {
                         appendDefaultPage(1, force = true)
-                        recompute()
-                        _state.update { it.copy(refreshing = false, loading = false, error = null) }
+                        recompute(refreshing = false, loading = false, error = null)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -223,8 +222,7 @@ class TeamScheduleViewModel(
             _state.update { it.copy(loadingMore = true) }
             try {
                 fetchDefaultPages(allMatches.size + LOAD_MORE_STEP)
-                recompute()
-                _state.update { it.copy(loadingMore = false, endReached = defaultExhausted) }
+                recompute(loadingMore = false)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -241,8 +239,7 @@ class TeamScheduleViewModel(
             _state.update { it.copy(loading = true, error = null) }
             try {
                 fetchDefaultPages(INITIAL_TARGET)
-                recompute()
-                _state.update { it.copy(loading = false, refreshing = false, error = null) }
+                recompute(loading = false, refreshing = false, error = null)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -279,8 +276,7 @@ class TeamScheduleViewModel(
                 val list = repository.tournamentMatches(tournamentId, force)
                     .filter { sideOf(it) != 0 }
                 tournamentData[tournamentId] = list
-                recompute()
-                _state.update { it.copy(loadingMore = false, loading = false, refreshing = false, error = null) }
+                recompute(loadingMore = false, loading = false, refreshing = false, error = null)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -319,8 +315,7 @@ class TeamScheduleViewModel(
                     windows++
                 }
                 rangeMatches = items.filter { sideOf(it) != 0 }.distinctBy { it.id }
-                recompute()
-                _state.update { it.copy(loadingMore = false, loading = false, refreshing = false, error = null) }
+                recompute(loadingMore = false, loading = false, refreshing = false, error = null)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -337,7 +332,12 @@ class TeamScheduleViewModel(
         }
     }
 
-    private fun recompute() {
+    private fun recompute(
+        loading: Boolean? = null,
+        refreshing: Boolean? = null,
+        loadingMore: Boolean? = null,
+        error: String? = _state.value.error,
+    ) {
         val s = _state.value
         // tab 列表来自默认累积数据（或范围查询结果），与当前选中态解耦，保证切换 tab 时列表稳定
         val base = if (s.rangeStart != null) rangeMatches else allMatches
@@ -381,6 +381,10 @@ class TeamScheduleViewModel(
             .map { (date, matches) -> TeamMatchGroup(date, date == today, matches) }
         _state.update {
             it.copy(
+                loading = loading ?: it.loading,
+                refreshing = refreshing ?: it.refreshing,
+                loadingMore = loadingMore ?: it.loadingMore,
+                error = error,
                 groups = groups,
                 tabs = tabs,
                 selectedTabId = selectedTabId,

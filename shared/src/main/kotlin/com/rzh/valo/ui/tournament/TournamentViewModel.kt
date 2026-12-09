@@ -112,8 +112,7 @@ class TournamentViewModel(
                         integralByStage[selected] = repository.tournamentIntegral(tournamentId, selected, force)
                     }
                 }
-                recompute()
-                _state.update { it.copy(loading = false, refreshing = false, error = null) }
+                recompute(loading = false, refreshing = false, error = null)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -132,8 +131,7 @@ class TournamentViewModel(
             try {
                 integralByStage[stageId] = repository.tournamentIntegral(tournamentId, stageId, force)
                 if (_state.value.selectedStageId == stageId) {
-                    recompute()
-                    _state.update { it.copy(integralLoading = false) }
+                    recompute(integralLoading = false)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -146,7 +144,12 @@ class TournamentViewModel(
         }
     }
 
-    private fun recompute() {
+    private fun recompute(
+        loading: Boolean? = null,
+        refreshing: Boolean? = null,
+        integralLoading: Boolean? = null,
+        error: String? = _state.value.error,
+    ) {
         val s = _state.value
         val filtered = if (s.selectedStageId == null) {
             matches
@@ -170,6 +173,15 @@ class TournamentViewModel(
             }.orEmpty()
         }.orEmpty()
 
-        _state.update { it.copy(groups = groups, integralGroups = integralGroups) }
+        _state.update {
+            it.copy(
+                loading = loading ?: it.loading,
+                refreshing = refreshing ?: it.refreshing,
+                integralLoading = integralLoading ?: it.integralLoading,
+                error = error,
+                groups = groups,
+                integralGroups = integralGroups,
+            )
+        }
     }
 }
