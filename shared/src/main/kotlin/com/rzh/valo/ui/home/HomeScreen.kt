@@ -18,7 +18,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -45,6 +49,7 @@ import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalContentPadding
 import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalEdgeToEdge
 import io.github.neoruaa.glasmio.ui.GlasmioButton
 import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
+import kotlinx.coroutines.delay
 
 @Composable
 fun HomeScreen(
@@ -57,9 +62,23 @@ fun HomeScreen(
         HomeViewModel(container.repository, container.settingsStore)
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var nowMs by remember { mutableLongStateOf(com.rzh.valo.data.nowMillis()) }
+
+    // 有未开赛场次时按分钟推进时钟，避免倒计时标签停留在旧值
+    LaunchedEffect(state.scheduled.isNotEmpty()) {
+        if (!state.scheduled.isNotEmpty()) return@LaunchedEffect
+        nowMs = com.rzh.valo.data.nowMillis()
+        while (true) {
+            delay(60_000L)
+            nowMs = com.rzh.valo.data.nowMillis()
+        }
+    }
 
     // 回到前台时静默再验证，进程存活的热启动不再滞留旧数据
-    OnResumeEffect { viewModel.onResume() }
+    OnResumeEffect {
+        nowMs = com.rzh.valo.data.nowMillis()
+        viewModel.onResume()
+    }
 
     ValoTabPage(title = "今天", bottomPadding = bottomPadding) { layout ->
         GlasmioPullToRefreshBox(
@@ -77,7 +96,7 @@ fun HomeScreen(
                         .fillMaxSize()
                         .padding(layout.padding),
                 )
-                else -> HomeContent(state, viewModel, onOpenMatch, layout)
+                else -> HomeContent(state, viewModel, onOpenMatch, layout, nowMs)
             }
         }
     }
@@ -109,6 +128,7 @@ private fun HomeContent(
     viewModel: HomeViewModel,
     onOpenMatch: (String) -> Unit,
     layout: ValoPageLayout,
+    nowMs: Long,
 ) {
     LazyColumn(
         state = layout.listState,
@@ -140,6 +160,7 @@ private fun HomeContent(
                 key = "s$status",
                 title = title,
                 matches = matches,
+                nowMs = nowMs,
                 onOpenMatch = onOpenMatch,
             )
         }
@@ -162,6 +183,7 @@ private fun LazyListScope.section(
     key: String,
     title: String,
     matches: List<MatchItem>,
+    nowMs: Long,
     onOpenMatch: (String) -> Unit,
 ) {
     if (matches.isEmpty()) return
@@ -173,6 +195,7 @@ private fun LazyListScope.section(
             item = match,
             onClick = { onOpenMatch(match.id) },
             showCountdown = true,
+            nowMillis = nowMs,
         )
     }
 }

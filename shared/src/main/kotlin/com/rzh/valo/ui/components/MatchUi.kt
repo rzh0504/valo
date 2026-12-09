@@ -211,6 +211,7 @@ fun MatchCard(
     modifier: Modifier = Modifier,
     /** 未开赛时在时间旁追加相对开赛时间（仅今天页使用，跨天窗口无意义） */
     showCountdown: Boolean = false,
+    nowMillis: Long = com.rzh.valo.data.nowMillis(),
 ) {
     val colors = GlasmioTheme.colors
     val versus = item.versus
@@ -236,7 +237,7 @@ fun MatchCard(
             Spacer(Modifier.width(8.dp))
             StatusPill(item.status)
             if (showCountdown && item.status == MatchStatus.SCHEDULED) {
-                relativeStartLabel(item.startTime)?.let { label ->
+                relativeStartLabel(item.startTime, nowMillis)?.let { label ->
                     Spacer(Modifier.width(8.dp))
                     Text(
                         label,
