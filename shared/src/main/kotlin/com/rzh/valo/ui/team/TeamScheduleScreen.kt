@@ -117,7 +117,7 @@ fun TeamScheduleScreen(
 
     ValoLazyDetailPage(bottomPadding = bottomPadding, listState = listState) { padding, _ ->
         when {
-            state.loading || (state.loadingMore && state.groups.isEmpty()) -> Box(
+            state.loading || (state.loadingMore && state.groups.isEmpty() && state.tabs.isEmpty()) -> Box(
                 Modifier.fillMaxSize().padding(padding),
                 contentAlignment = Alignment.Center,
             ) { LoadingPane(label = "正在获取战队赛程") }
@@ -183,7 +183,16 @@ private fun TeamList(
         item(key = "tabs") { TournamentTabs(state, viewModel, onOpenTournament) }
 
         if (state.groups.isEmpty()) {
-            item(key = "empty") { EmptyPane(state, viewModel) }
+            if (state.loadingMore) {
+                item(key = "loading_more") {
+                    Box(
+                        Modifier.fillMaxWidth().padding(vertical = 48.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { GlasmioProgressIndicator() }
+                }
+            } else {
+                item(key = "empty") { EmptyPane(state, viewModel) }
+            }
         } else {
             state.groups.forEach { group ->
                 item(key = "day_${group.date}") { GroupHeader(group) }
