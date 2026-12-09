@@ -13,12 +13,10 @@ import okio.FileSystem
 import okio.Path.Companion.toPath
 
 private const val MAX_API_CACHE_ENTRIES = 300
+private const val PRUNE_INTERVAL = 20
 
 @Serializable
 private data class ApiCacheEntry(val json: String = "", val savedAt: Long = 0L)
-
-@Serializable
-private data class ApiCacheFile(val entries: Map<String, ApiCacheEntry> = emptyMap())
 
 /** 磁盘长缓存条目：内容 + 写入时间，供内存缓存恢复剩余有效期 */
 class CachedJson(val json: String, val savedAt: Long)
@@ -49,9 +47,11 @@ class SnapshotStore(baseDir: String) {
     private val filterMetaFile = "$baseDir/tournament_filter_meta.json".toPath()
     /** 旧版只存系列赛映射的快照，仅读取兼容，不再写入 */
     private val legacySeriesFile = "$baseDir/series_index.json".toPath()
-    private val apiCacheFile = "$baseDir/api_cache.json".toPath()
+    /** 旧版单文件长缓存，首次写入新目录时清理 */
+    private val legacyApiCacheFile = "$baseDir/api_cache.json".toPath()
+    private val apiCacheDir = "$baseDir/api_cache".toPath()
     private val mutex = Mutex()
-    private var apiCache: ApiCacheFile? = null
+    private var apiCacheWrites = 0
 
     suspend fun save(items: List<MatchItem>, coveredStart: Long, coveredEnd: Long) = withContext(Dispatchers.IO) {
         mutex.withLock {
@@ -105,12 +105,12 @@ class SnapshotStore(baseDir: String) {
     }
 
     /**
-     * 长缓存 JSON 兜底：键值 + 写入时间统一存在一个文件里，供低频接口冷启动直接命中，
-     * 超过 [maxAgeMillis] 视为过期。整个文件在内存中保留一份，避免重复读取。
+     * 长缓存 JSON 兜底：按 key 拆分为独立小文件存放在 api_cache/ 下，避免单文件全量写放大；
+     * 超过 [maxAgeMillis] 视为过期。
      */
     suspend fun loadCachedJson(key: String, maxAgeMillis: Long): CachedJson? = withContext(Dispatchers.IO) {
         mutex.withLock {
-            val entry = loadApiCacheLocked().entries[key]
+            val entry = readJson<ApiCacheEntry>(cacheEntryPath(key))
             if (entry == null || nowMillis() - entry.savedAt > maxAgeMillis) {
                 null
             } else {
@@ -121,22 +121,30 @@ class SnapshotStore(baseDir: String) {
 
     suspend fun saveCachedJson(key: String, json: String) = withContext(Dispatchers.IO) {
         mutex.withLock {
-            val entries = loadApiCacheLocked().entries.toMutableMap()
-            entries[key] = ApiCacheEntry(json = json, savedAt = nowMillis())
-            if (entries.size > MAX_API_CACHE_ENTRIES) {
-                entries.entries
-                    .sortedBy { it.value.savedAt }
-                    .take(entries.size - MAX_API_CACHE_ENTRIES)
-                    .forEach { entries.remove(it.key) }
+            writeJson(cacheEntryPath(key), ApiCacheEntry(json = json, savedAt = nowMillis()))
+            if (fs.exists(legacyApiCacheFile)) {
+                runCatching { fs.delete(legacyApiCacheFile) }
             }
-            val next = ApiCacheFile(entries)
-            apiCache = next
-            writeJson(apiCacheFile, next)
+            apiCacheWrites++
+            if (apiCacheWrites % PRUNE_INTERVAL == 0) {
+                pruneApiCacheLocked()
+            }
         }
     }
 
-    private fun loadApiCacheLocked(): ApiCacheFile =
-        apiCache ?: readJson<ApiCacheFile>(apiCacheFile)?.also { apiCache = it } ?: ApiCacheFile()
+    private fun cacheEntryPath(key: String): okio.Path = apiCacheDir / "${sha1Hex(key)}.json"
+
+    private fun pruneApiCacheLocked() {
+        runCatching {
+            if (!fs.exists(apiCacheDir)) return
+            val files = fs.list(apiCacheDir).filter { it.name.endsWith(".json") }
+            if (files.size <= MAX_API_CACHE_ENTRIES) return
+            files
+                .sortedBy { fs.metadataOrNull(it)?.lastModifiedAtMillis ?: 0L }
+                .take(files.size - MAX_API_CACHE_ENTRIES)
+                .forEach { fs.delete(it) }
+        }.onFailure { logWarn("valo", "长缓存目录清理失败", it) }
+    }
 
     private fun loadLocked(): Snapshot? = readJson(file)
 
