@@ -24,6 +24,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -83,6 +84,23 @@ fun HomeScreen(
         viewModel.onResume()
     }
 
+    // 每次回到本页（切回页签 / 从详情返回）同样静默再验证；是否真正联网由 TTL 决定
+    LaunchedEffect(Unit) {
+        nowMs = com.rzh.valo.data.nowMillis()
+        viewModel.onResume()
+    }
+
+    // 冷启动命中快照时跳过骨架：短延迟内数据就绪则完全不显示骨架卡片
+    var skeletonVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(state.loading) {
+        if (state.loading) {
+            delay(200)
+            skeletonVisible = true
+        } else {
+            skeletonVisible = false
+        }
+    }
+
     ValoTabPage(title = "今天", bottomPadding = bottomPadding) { layout ->
         GlasmioPullToRefreshBox(
             isRefreshing = state.refreshing,
@@ -91,7 +109,7 @@ fun HomeScreen(
             indicatorPadding = PaddingValues(top = layout.padding.calculateTopPadding()),
         ) {
             when {
-                state.loading -> HomeSkeleton(state, viewModel, layout)
+                state.loading -> HomeSkeleton(state, viewModel, layout, showCards = skeletonVisible)
                 state.error != null && !state.hasMatches -> HomeError(
                     message = state.error!!,
                     onRetry = { viewModel.refresh() },
@@ -105,9 +123,14 @@ fun HomeScreen(
     }
 }
 
-/** 加载骨架：标题与筛选项等控件直接渲染，只有数据卡片用占位，加载完成不跳版 */
+/** 加载骨架：标题与筛选项等控件直接渲染；数据卡片占位延迟出现，缓存秒开时不闪骨架 */
 @Composable
-private fun HomeSkeleton(state: HomeUiState, viewModel: HomeViewModel, layout: ValoPageLayout) {
+private fun HomeSkeleton(
+    state: HomeUiState,
+    viewModel: HomeViewModel,
+    layout: ValoPageLayout,
+    showCards: Boolean,
+) {
     val pulse = rememberSkeletonPulse()
     LazyColumn(
         state = layout.listState,
@@ -121,17 +144,19 @@ private fun HomeSkeleton(state: HomeUiState, viewModel: HomeViewModel, layout: V
         item(key = "title") { ValoLargeTitle(layout.title, layout.collapseProgress) }
         item(key = "date") { DateLine(state.date) }
         item(key = "hero") { HeroHeader(state, viewModel) }
-        item(key = "section_0") {
-            Box(
-                Modifier
-                    .padding(top = 8.dp, bottom = 2.dp, start = 4.dp)
-                    .height(25.dp),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                SkeletonBlock(Modifier.size(64.dp, 18.dp), pulse)
+        if (showCards) {
+            item(key = "section_0") {
+                Box(
+                    Modifier
+                        .padding(top = 8.dp, bottom = 2.dp, start = 4.dp)
+                        .height(25.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    SkeletonBlock(Modifier.size(64.dp, 18.dp), pulse)
+                }
             }
+            items(count = 4, key = { "card_$it" }) { SkeletonMatchCard(pulse) }
         }
-        items(count = 4, key = { "card_$it" }) { SkeletonMatchCard(pulse) }
     }
 }
 
