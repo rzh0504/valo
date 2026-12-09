@@ -1,16 +1,15 @@
 package com.rzh.valo.ui
 
 import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,9 +18,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -101,7 +101,8 @@ import io.github.neoruaa.glasmio.scaffold.navigation.iosPredictivePopTransitionS
 import io.github.neoruaa.glasmio.scaffold.navigation.iosTransitionSpec
 import io.github.neoruaa.glasmio.scaffold.rememberGlasmioNavigationScrollState
 import io.github.neoruaa.glasmio.ui.CompactBottomControlSize
-import io.github.neoruaa.glasmio.ui.GlasmioIconButton
+import io.github.neoruaa.glasmio.ui.GlasmioButton
+import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
 import io.github.neoruaa.glasmio.ui.GlasmioNavigationBar
 import io.github.neoruaa.glasmio.ui.GlasmioTabItem
 import io.github.neoruaa.glasmio.ui.GlasmioTextSelectionHost
@@ -441,33 +442,42 @@ private fun AppRoot(deepLink: DeepLinkState) {
                 val activeBottomAction = headerEntry(currentKey).bottomAction
                 var lastBottomAction by remember { mutableStateOf<ValoBottomAction?>(null) }
                 if (activeBottomAction != null) lastBottomAction = activeBottomAction
+                val actionProgress by animateFloatAsState(
+                    targetValue = if (activeBottomAction != null) 1f else 0f,
+                    animationSpec = tween(180),
+                    label = "bottomActionVisibility",
+                )
                 val liftDistancePx = with(LocalDensity.current) { (NavigationBarSurfaceHeight + 10.dp).toPx() }
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(end = 16.dp, bottom = BottomBarMargin)
-                        .windowInsetsPadding(bottomBarInsets)
-                        .height(NavigationBarSurfaceHeight)
-                        .graphicsLayer {
-                            // 底栏收起时停靠在右侧与左侧收起圆钮对称；底栏展开时平滑上移避免遮挡右侧页签
-                            val compact = navigationScrollState.compactProgress.value.coerceIn(0f, 1f)
-                            translationY = -liftDistancePx * (1f - compact)
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    AnimatedVisibility(
-                        visible = activeBottomAction != null,
-                        enter = fadeIn() + scaleIn(initialScale = 0.8f),
-                        exit = fadeOut() + scaleOut(targetScale = 0.8f),
-                    ) {
-                        lastBottomAction?.let { action ->
-                            GlasmioIconButton(
+                if (actionProgress > 0.01f) {
+                    lastBottomAction?.let { action ->
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(end = 16.dp, bottom = BottomBarMargin)
+                                .windowInsetsPadding(bottomBarInsets)
+                                .height(NavigationBarSurfaceHeight)
+                                .graphicsLayer {
+                                    // 底栏收起时停靠在右侧与左侧收起圆钮对齐；底栏展开时平滑上移避让；
+                                    // 关闭 clip 避免入场缩放裁切胶囊圆弧与液态玻璃阴影
+                                    val compact = navigationScrollState.compactProgress.value.coerceIn(0f, 1f)
+                                    translationY = -liftDistancePx * (1f - compact)
+                                    alpha = actionProgress
+                                    val s = 0.88f + 0.12f * actionProgress
+                                    scaleX = s
+                                    scaleY = s
+                                    clip = false
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            GlasmioButton(
                                 onClick = action.onClick,
                                 backdrop = bottomBackdrop,
                                 emphasis = GlassEmphasis.Prominent,
-                                modifier = Modifier.size(CompactBottomControlSize),
+                                size = GlasmioButtonSize.Medium,
                             ) {
-                                SfIcon(action.iconName, action.contentDescription, size = 20.dp)
+                                SfIcon(action.iconName, null, size = 18.dp)
+                                Spacer(Modifier.width(6.dp))
+                                Text(action.label)
                             }
                         }
                     }

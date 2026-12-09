@@ -53,10 +53,10 @@ internal data class EntryKey(val route: Route, val tab: Route, val uid: String, 
 internal fun entryKey(route: Route, tab: Route = route, level: Int = 0): EntryKey =
     EntryKey(route, tab, UUID.randomUUID().toString(), level)
 
-/** 底部导航栏右侧的悬浮圆形快捷操作（如赛程页的「回到今天」） */
+/** 底部导航栏右侧的悬浮胶囊快捷操作（如赛程页的「回到今天」） */
 internal data class ValoBottomAction(
     val iconName: String,
-    val contentDescription: String,
+    val label: String,
     val onClick: () -> Unit,
 )
 

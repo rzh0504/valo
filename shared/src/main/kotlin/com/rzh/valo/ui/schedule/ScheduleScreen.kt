@@ -90,7 +90,7 @@ fun ScheduleScreen(
         if (customWindow || scrolledPastToday) {
             ValoBottomAction(
                 iconName = if (customWindow) "arrow.uturn.backward" else "scope",
-                contentDescription = if (customWindow) "回到近期" else "回到今天",
+                label = if (customWindow) "回到近期" else "回到今天",
                 onClick = {
                     if (customWindow) {
                         viewModel.backToDefault()
