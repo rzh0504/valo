@@ -1,0 +1,67 @@
+# XcodeGen 工程描述：Valo.xcodeproj 由 CI（或本地 `xcodegen generate`）生成，不入库。
+name: Valo
+options:
+  bundleIdPrefix: com.rzh
+  deploymentTarget:
+    iOS: "26.0"
+  developmentLanguage: zh-Hans
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.14"
+    CURRENT_PROJECT_VERSION: "15"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+targets:
+  Valo:
+    type: application
+    platform: iOS
+    sources:
+      - path: Valo
+    info:
+      path: Valo/Info.plist
+      properties:
+        CFBundleDisplayName: 无畏契约赛程
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rzh.valo
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        GENERATE_INFOPLIST_FILE: NO
+  ValoTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: ValoTests
+    dependencies:
+      - target: Valo
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rzh.valo.tests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Valo:
+    build:
+      targets:
+        Valo: all
+        ValoTests: [test]
+    test:
+      targets:
+        - ValoTests
