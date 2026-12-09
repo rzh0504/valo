@@ -297,10 +297,14 @@ internal fun gridCellCount(map: MapRoundData): Int {
 private fun RoundGrid(map: MapRoundData) {
     val colors = GlasmioTheme.colors
     val total = gridCellCount(map)
+    val horizontalScroll = rememberScrollState()
+    LaunchedEffect(map.map?.nameEn, map.map?.nameZh) {
+        horizontalScroll.scrollTo(0)
+    }
     Column(
         Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
+            .horizontalScroll(horizontalScroll),
     ) {
         // 回合号
         Row {
