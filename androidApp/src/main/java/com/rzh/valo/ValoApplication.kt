@@ -10,5 +10,6 @@ class ValoApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(filesDir.absolutePath)
+        container.warmUpHome()
     }
 }
