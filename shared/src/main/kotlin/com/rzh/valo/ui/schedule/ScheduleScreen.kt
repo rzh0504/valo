@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -126,39 +128,52 @@ fun ScheduleScreen(
         bottomPadding = bottomPadding,
         listState = listState,
         pinned = {
-            // 日期区间指示器：固定在标题下方，不随列表滚动
-            ScheduleFilterRow(
-                state = state,
-                viewModel = viewModel,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = 8.dp),
-            )
+            val showDivider by remember { derivedStateOf { listState.canScrollBackward } }
+            Column(Modifier.fillMaxWidth()) {
+                // 日期区间指示器：固定在标题下方，不随列表滚动
+                ScheduleFilterRow(
+                    state = state,
+                    viewModel = viewModel,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .padding(bottom = 8.dp),
+                )
+                if (showDivider) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(0.5.dp)
+                            .background(GlasmioTheme.colors.separator),
+                    )
+                }
+            }
         },
     ) { padding ->
         Box(Modifier.fillMaxSize()) {
             when {
                 state.loading -> ScheduleSkeleton(padding)
 
-                state.error != null && state.days.isEmpty() -> ErrorPane(
-                    message = state.error!!,
-                    onRetry = { viewModel.refresh() },
-                    modifier = Modifier.fillMaxSize().padding(padding),
-                )
-
                 else -> GlasmioPullToRefreshBox(
                     isRefreshing = state.refreshing,
                     onRefresh = { viewModel.refresh() },
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    ScheduleList(
-                        state = state,
-                        listState = listState,
-                        padding = padding,
-                        onOpenMatch = onOpenMatch,
-                        onOpenScheduleFilter = onOpenScheduleFilter,
-                    )
+                    if (state.error != null && state.days.isEmpty()) {
+                        ErrorPane(
+                            message = state.error!!,
+                            onRetry = { viewModel.refresh() },
+                            modifier = Modifier.fillMaxSize().padding(padding),
+                        )
+                    } else {
+                        ScheduleList(
+                            state = state,
+                            listState = listState,
+                            padding = padding,
+                            onOpenMatch = onOpenMatch,
+                            onOpenScheduleFilter = onOpenScheduleFilter,
+                        )
+                    }
                 }
             }
             TodayFab(
@@ -170,17 +185,16 @@ fun ScheduleScreen(
             )
         }
 
-        if (showDatePicker) {
-            DateRangePickerDialog(
-                initialStart = state.customStart,
-                initialEnd = state.customEnd,
-                onConfirm = { start, end ->
-                    viewModel.setCustomRange(start, end)
-                    showDatePicker = false
-                },
-                onDismiss = { showDatePicker = false },
-            )
-        }
+        DateRangePickerDialog(
+            visible = showDatePicker,
+            initialStart = state.customStart,
+            initialEnd = state.customEnd,
+            onConfirm = { start, end ->
+                viewModel.setCustomRange(start, end)
+                showDatePicker = false
+            },
+            onDismiss = { showDatePicker = false },
+        )
     }
 }
 
@@ -367,7 +381,7 @@ private fun ScheduleFilterRow(
         }
         if (!state.isDefaultWindow) {
             Text(
-                "自定义区间 · 点击回到近期",
+                if (state.customStart != null) "自定义区间 · 点击回到近期" else "点击回到近期",
                 style = GlasmioTheme.textStyles.footnote,
                 color = GlasmioTheme.colors.accent,
                 modifier = Modifier
@@ -385,7 +399,9 @@ private fun ErrorPane(message: String, onRetry: () -> Unit, modifier: Modifier =
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
-        modifier = modifier.padding(32.dp),
+        modifier = modifier
+            .verticalScroll(rememberScrollState())
+            .padding(32.dp),
     ) {
         Text(
             message,
