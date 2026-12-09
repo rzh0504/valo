@@ -2,6 +2,7 @@ package com.rzh.valo.ui.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.rzh.valo.data.DEFAULT_HIDDEN_SERIES
 import com.rzh.valo.data.MatchItem
 import com.rzh.valo.data.MatchRepository
 import com.rzh.valo.data.MatchStatus
@@ -15,7 +16,6 @@ import com.rzh.valo.data.startOfDayMillis
 import com.rzh.valo.data.todayCn
 import com.rzh.valo.util.logWarn
 import com.rzh.valo.util.runCatchingCancellable
-import kotlinx.datetime.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
 
 data class HomeUiState(
     val loading: Boolean = true,
@@ -44,49 +45,94 @@ class HomeViewModel(
     settingsStore: SettingsStore,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(HomeUiState())
-    val state = _state.asStateFlow()
-    private var items: List<MatchItem> = emptyList()
-    private var filterSettings = ScheduleFilterSettings()
-    private var filterMeta: Map<String, TournamentFilterMeta> = emptyMap()
+    private var filterSettings = ScheduleFilterSettings(hiddenSeries = DEFAULT_HIDDEN_SERIES)
+    private var filterMeta: Map<String, TournamentFilterMeta> = repository.peekFilterMeta().orEmpty()
+    private var settingsReady = false
+    /** 已过滤的冷启动快照（直接展示，不再二次过滤） */
+    private var snapshotDisplayItems: List<MatchItem>? = null
+    /** 原始未过滤的今日赛程（来自联网、进程内热缓存或跨天赛程兜底） */
+    private var rawItems: List<MatchItem>? = null
+    private var hasFreshNetworkData = false
+    private var firstDataReady = false
     private var loadJob: Job? = null
     /** 上次发起联网加载的时间，作为回前台是否再验证的依据 */
     private var lastRequestedAt = 0L
-    /** 过滤设置与赛事元数据就绪前不渲染，避免冷启动先闪出未过滤的赛程 */
-    private var filterReady = false
-    /** 已有可展示的数据或已确认当天空态；false 时才显示加载指示器 */
-    private var firstDataReady = false
+
+    private val _state: MutableStateFlow<HomeUiState> = run {
+        val today = todayCn()
+        val warm = repository.peekHomeWarm(today.toString())
+        if (warm != null) {
+            firstDataReady = true
+            val visible = if (warm.alreadyFiltered) {
+                snapshotDisplayItems = warm.items
+                warm.items
+            } else {
+                rawItems = warm.items
+                warm.items.filterBySchedule(filterMeta, filterSettings)
+            }
+            MutableStateFlow(buildUiState(today, visible, loading = false))
+        } else {
+            MutableStateFlow(HomeUiState(loading = true, date = today))
+        }
+    }
+    val state = _state.asStateFlow()
 
     init {
-        // 冷启动先画上次落盘的可见列表，不等设置流与元数据；空列表也是有效状态
-        viewModelScope.launch {
-            val today = todayCn()
-            val cached = repository.cachedHomeSnapshot(today.toString())
-            if (cached != null && !filterReady) {
-                items = cached
-                firstDataReady = true
-                recompute(today, loading = false, error = null)
+        // 1. 内存未预热命中时，优先读极小的 home_snapshot.json（跨天时自动从赛程快照兜底）
+        if (!firstDataReady) {
+            viewModelScope.launch {
+                val today = todayCn()
+                val warm = repository.loadHomeWarm(
+                    day = today.toString(),
+                    startTime = today.startOfDayMillis(),
+                    endTime = today.plusDays(1).startOfDayMillis(),
+                )
+                if (warm != null && !hasFreshNetworkData) {
+                    if (warm.alreadyFiltered) {
+                        snapshotDisplayItems = warm.items
+                    } else {
+                        rawItems = warm.items
+                    }
+                    firstDataReady = true
+                    recompute(today, loading = false, error = null)
+                }
             }
         }
+
+        // 2. 立即并发发起今日赛程联网请求（复用 Application 预热的单飞请求，不等设置与元数据）
+        loadInternal(force = false)
+
+        // 3. 并发监听过滤设置与拉取过滤元数据；就绪后对原始赛程实时重算并更新快照
         viewModelScope.launch {
             settingsStore.scheduleFilterSettings.collectLatest { settings ->
                 filterSettings = settings
-                if (filterReady) recompute() else prepareFilter()
+                settingsReady = true
+                if (rawItems != null) {
+                    recompute()
+                    persistSnapshotIfReady()
+                }
             }
         }
-    }
-
-    private suspend fun prepareFilter() {
-        val cachedMeta = runCatchingCancellable { repository.cachedFilterMeta() }.getOrNull()
-        if (cachedMeta == null) {
-            // 首次安装没有元数据快照：等联网结果（失败则为空映射，过滤自动降级）
-            filterMeta = runCatchingCancellable { repository.tournamentFilterMeta() }.getOrDefault(emptyMap())
-        } else {
-            filterMeta = cachedMeta
-            fetchFilterMeta()
+        viewModelScope.launch {
+            if (filterMeta.isEmpty()) {
+                runCatchingCancellable { repository.cachedFilterMeta() }.getOrNull()?.let { cached ->
+                    filterMeta = cached
+                    if (rawItems != null) {
+                        recompute()
+                        persistSnapshotIfReady()
+                    }
+                }
+            }
+            runCatchingCancellable { repository.tournamentFilterMeta() }.getOrNull()?.let { latest ->
+                if (latest != filterMeta) {
+                    filterMeta = latest
+                    if (rawItems != null) {
+                        recompute()
+                        persistSnapshotIfReady()
+                    }
+                }
+            }
         }
-        filterReady = true
-        loadCached()
     }
 
     /** 下拉刷新：强制绕过接口层缓存并显示下拉指示器 */
@@ -94,7 +140,6 @@ class HomeViewModel(
 
     /** 回到前台：距上次发起加载超过接口层缓存 TTL 时静默再验证，覆盖进程存活的热启动 */
     fun onResume() {
-        if (!filterReady) return
         if (nowMillis() - lastRequestedAt > MatchRepository.WINDOW_TTL) {
             loadInternal(force = false)
         }
@@ -105,49 +150,24 @@ class HomeViewModel(
         _state.update { it.copy(filter = if (it.filter == status) null else status) }
     }
 
-    /** 打开页面先画进程内缓存/快照保证秒开，随后总是静默联网再验证；接口层 TTL 会把短时间内的重复请求去重 */
-    private fun loadCached() {
-        lastRequestedAt = nowMillis()
-        viewModelScope.launch {
-            val today = todayCn()
-            val start = today.startOfDayMillis()
-            val end = today.plusDays(1).startOfDayMillis()
-            // 进程内缓存比磁盘快照新且无需 IO，页面重建时优先画它
-            val memory = repository.cachedHomeMemory().filter { it.startTime in start until end }
-            val initial: List<MatchItem>? = if (memory.isNotEmpty()) {
-                memory
-            } else {
-                repository.cachedHomeSnapshot(today.toString())
-            }
-            if (initial != null) {
-                items = initial
-                firstDataReady = true
-                recompute(today, loading = false, error = null)
-            }
-            loadInternal(force = false)
-        }
-    }
-
     /** 联网拉取；[force] 为 true 表示用户手动下拉（绕过接口层缓存并显示下拉指示器） */
     private fun loadInternal(force: Boolean) {
         lastRequestedAt = nowMillis()
         loadJob?.cancel()
-        fetchFilterMeta()
         loadJob = viewModelScope.launch {
             _state.update { it.copy(loading = !firstDataReady, refreshing = force, error = null) }
             try {
                 val today = todayCn()
                 val start = today.startOfDayMillis()
                 val end = today.plusDays(1).startOfDayMillis()
-                items = repository.schedule(start, end, force)
-                repository.saveHomeMemory(items)
-                // 快照保存当前过滤后的可见列表，冷启动原样展示，不依赖设置与元数据的读取
-                repository.saveHomeSnapshot(
-                    items.filterBySchedule(filterMeta, filterSettings),
-                    today.toString(),
-                )
+                val fetched = repository.schedule(start, end, force)
+                rawItems = fetched
+                snapshotDisplayItems = null
+                hasFreshNetworkData = true
                 firstDataReady = true
+                repository.saveHomeMemory(fetched, today.toString())
                 recompute(today, loading = false, refreshing = false, error = null)
+                persistSnapshotIfReady(today)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -158,13 +178,12 @@ class HomeViewModel(
         }
     }
 
-    /** 赛事过滤元数据（tournament_id → 系列/赛区），刷新失败时保留已有元数据 */
-    private fun fetchFilterMeta() {
+    private fun persistSnapshotIfReady(date: LocalDate = _state.value.date) {
+        val raw = rawItems ?: return
+        if (!settingsReady) return
+        val visible = raw.filterBySchedule(filterMeta, filterSettings)
         viewModelScope.launch {
-            runCatchingCancellable { repository.tournamentFilterMeta() }.getOrNull()?.let {
-                filterMeta = it
-                recompute()
-            }
+            repository.saveHomeSnapshot(visible, date.toString())
         }
     }
 
@@ -174,17 +193,36 @@ class HomeViewModel(
         refreshing: Boolean? = null,
         error: String? = _state.value.error,
     ) {
-        val filtered = items.filterBySchedule(filterMeta, filterSettings)
+        val visible = rawItems?.filterBySchedule(filterMeta, filterSettings)
+            ?: snapshotDisplayItems
+            ?: emptyList()
         _state.update {
-            it.copy(
+            buildUiState(
                 date = date,
+                visible = visible,
                 loading = loading ?: it.loading,
                 refreshing = refreshing ?: it.refreshing,
                 error = error,
-                live = filtered.filter { m -> m.status == MatchStatus.LIVE }.sortedBy { m -> m.startTime },
-                scheduled = filtered.filter { m -> m.status == MatchStatus.SCHEDULED }.sortedBy { m -> m.startTime },
-                finished = filtered.filter { m -> m.status == MatchStatus.FINISHED }.sortedByDescending { m -> m.startTime },
+                filter = it.filter,
             )
         }
     }
+
+    private fun buildUiState(
+        date: LocalDate,
+        visible: List<MatchItem>,
+        loading: Boolean,
+        refreshing: Boolean = false,
+        error: String? = null,
+        filter: Int? = null,
+    ): HomeUiState = HomeUiState(
+        loading = loading,
+        refreshing = refreshing,
+        error = error,
+        date = date,
+        live = visible.filter { it.status == MatchStatus.LIVE }.sortedBy { it.startTime },
+        scheduled = visible.filter { it.status == MatchStatus.SCHEDULED }.sortedBy { it.startTime },
+        finished = visible.filter { it.status == MatchStatus.FINISHED }.sortedByDescending { it.startTime },
+        filter = filter,
+    )
 }

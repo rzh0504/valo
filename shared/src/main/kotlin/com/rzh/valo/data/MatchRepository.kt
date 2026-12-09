@@ -361,8 +361,17 @@ class MatchRepository(
             }
         }
 
-    /** 仅读磁盘快照的过滤元数据（不发网络）：小组件等后台场景优先用，避免为算过滤而联网 */
-    suspend fun cachedFilterMeta(): Map<String, TournamentFilterMeta>? = store.loadFilterMeta()
+    /** 仅读磁盘快照的过滤元数据（不发网络）：小组件与启动预热使用，顺便写入内存热缓存 */
+    suspend fun cachedFilterMeta(): Map<String, TournamentFilterMeta>? {
+        filterMetaMemory?.let { return it }
+        return store.loadFilterMeta()?.also { filterMetaMemory = it }
+    }
+
+    /** 同步读取已预热的过滤元数据（无 IO） */
+    fun peekFilterMeta(): Map<String, TournamentFilterMeta>? = filterMetaMemory
+
+    @Volatile
+    private var filterMetaMemory: Map<String, TournamentFilterMeta>? = null
 
     /** 赛事阶段与分组，单赛事缓存 [WINDOW_TTL]。 */
     suspend fun tournamentStages(tournamentId: String, force: Boolean = false): List<TournamentStage> =
@@ -450,14 +459,41 @@ class MatchRepository(
         }
 
     /**
-     * 「今天」页上次展示的可见列表（保存时已按过滤设置筛选）；快照不是 [day]（ISO 日期）的
-     * 视为未命中，返回 null 表示没有可展示的缓存。
+     * 首页预热缓存：[alreadyFiltered] 为 true 表示保存时已按用户设置过滤（可直接原样展示），
+     * 为 false 表示来自未过滤的原始赛程（内存最新数据或赛程页 21 天快照跨天兜底）。
      */
-    suspend fun cachedHomeSnapshot(day: String): List<MatchItem>? =
+    data class HomeWarmData(
+        val date: String,
+        val items: List<MatchItem>,
+        val alreadyFiltered: Boolean,
+    )
+
+    @Volatile
+    private var homeWarm: HomeWarmData? = null
+
+    /** 同步读取内存中的今日热数据（无 IO），供 HomeViewModel 首帧直接渲染 */
+    fun peekHomeWarm(day: String): HomeWarmData? = homeWarm?.takeIf { it.date == day }
+
+    /**
+     * 读取「今天」页可立即展示的数据：
+     * 1. 进程内热缓存（零 IO）
+     * 2. 独立小快照 home_snapshot.json（当天有效，已过滤）
+     * 3. 跨天兜底：若已跨过午夜，从赛程快照 schedule_snapshot.json 中提取今天的比赛（未过滤）
+     */
+    suspend fun loadHomeWarm(day: String, startTime: Long, endTime: Long): HomeWarmData? =
         withContext(Dispatchers.IO) {
-            val snapshot = store.load() ?: return@withContext null
-            if (snapshot.homeDate != day) return@withContext null
-            snapshot.homeItems
+            homeWarm?.takeIf { it.date == day }?.let { return@withContext it }
+            store.loadHome()?.takeIf { it.date == day }?.let { snap ->
+                return@withContext HomeWarmData(day, snap.items, alreadyFiltered = true).also {
+                    homeWarm = it
+                }
+            }
+            val fallback = cachedSchedule(startTime, endTime)
+            if (fallback.isNotEmpty()) {
+                HomeWarmData(day, fallback, alreadyFiltered = false).also { homeWarm = it }
+            } else {
+                null
+            }
         }
 
     /** 保存「今天」页当前可见（已过滤）的列表，供冷启动原样秒开 */
@@ -465,17 +501,9 @@ class MatchRepository(
         store.saveHome(items, day)
     }
 
-    /**
-     * 「今天」列表的进程内缓存：页面重建（切换页签、Activity 重建）时先画上次结果，
-     * 随后总会静默联网再验证，避免短暂的加载指示器。
-     */
-    @Volatile
-    private var homeMemoryItems: List<MatchItem> = emptyList()
-
-    fun cachedHomeMemory(): List<MatchItem> = homeMemoryItems
-
-    fun saveHomeMemory(items: List<MatchItem>) {
-        homeMemoryItems = items
+    /** 保存最新拉取的原始今日赛程至进程内热缓存（用于重建与过滤重算） */
+    fun saveHomeMemory(items: List<MatchItem>, day: String) {
+        homeWarm = HomeWarmData(day, items, alreadyFiltered = false)
     }
 
     /** 小组件刷新窗口：近 36 小时 + 未来 7 天。 */
