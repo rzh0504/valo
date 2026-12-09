@@ -27,6 +27,12 @@ class CachedJson(val json: String, val savedAt: Long)
 class SnapshotStore(baseDir: String) {
 
     @Serializable
+    data class HomeSnapshot(
+        val date: String = "",
+        val items: List<MatchItem> = emptyList(),
+    )
+
+    @Serializable
     data class Snapshot(
         val fetchedAt: Long = 0L,
         val items: List<MatchItem> = emptyList(),
@@ -46,6 +52,8 @@ class SnapshotStore(baseDir: String) {
     private val json = Json { ignoreUnknownKeys = true }
     private val fs = FileSystem.SYSTEM
     private val file = "$baseDir/schedule_snapshot.json".toPath()
+    /** 「今天」页独立小快照，避免冷启动时反序列化整个 21 天赛程文件 */
+    private val homeFile = "$baseDir/home_snapshot.json".toPath()
     private val filterMetaFile = "$baseDir/tournament_filter_meta.json".toPath()
     /** 旧版只存系列赛映射的快照，仅读取兼容，不再写入 */
     private val legacySeriesFile = "$baseDir/series_index.json".toPath()
@@ -53,6 +61,7 @@ class SnapshotStore(baseDir: String) {
     private val legacyApiCacheFile = "$baseDir/api_cache.json".toPath()
     private val apiCacheDir = "$baseDir/api_cache".toPath()
     private val mutex = Mutex()
+    private val homeMutex = Mutex()
     private var apiCacheWrites = 0
 
     suspend fun save(items: List<MatchItem>, coveredStart: Long, coveredEnd: Long) = withContext(Dispatchers.IO) {
@@ -73,19 +82,19 @@ class SnapshotStore(baseDir: String) {
     }
 
     suspend fun saveHome(items: List<MatchItem>, date: String) = withContext(Dispatchers.IO) {
-        mutex.withLock {
-            val previous = loadLocked()
-            writeJson(
-                file,
-                Snapshot(
-                    fetchedAt = previous?.fetchedAt ?: 0L,
-                    items = previous?.items.orEmpty(),
-                    homeItems = items,
-                    homeDate = date,
-                    coveredStart = previous?.coveredStart ?: 0L,
-                    coveredEnd = previous?.coveredEnd ?: 0L,
-                )
-            )
+        homeMutex.withLock {
+            writeJson(homeFile, HomeSnapshot(date = date, items = items))
+        }
+    }
+
+    /** 优先读独立小文件；升级过渡期兼容旧版 schedule_snapshot 内的 homeItems */
+    suspend fun loadHome(): HomeSnapshot? = withContext(Dispatchers.IO) {
+        homeMutex.withLock {
+            readJson<HomeSnapshot>(homeFile)
+        } ?: mutex.withLock {
+            loadLocked()?.takeIf { it.homeDate.isNotBlank() }?.let {
+                HomeSnapshot(date = it.homeDate, items = it.homeItems)
+            }
         }
     }
 
