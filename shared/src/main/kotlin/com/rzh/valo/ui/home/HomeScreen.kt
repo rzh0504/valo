@@ -95,8 +95,7 @@ fun HomeScreen(
             indicatorPadding = PaddingValues(top = layout.padding.calculateTopPadding()),
         ) {
             when {
-                state.loading -> HomeLoading(Modifier.fillMaxSize().padding(layout.padding))
-                state.error != null && !state.hasMatches -> HomeError(
+                state.error != null && !state.hasMatches && !state.loading -> HomeError(
                     message = state.error!!,
                     onRetry = { viewModel.refresh() },
                     modifier = Modifier
@@ -129,6 +128,13 @@ private fun HomeContent(
         item(key = "title") { ValoLargeTitle(layout.title, layout.collapseProgress) }
         item(key = "date") { DateLine(state.date) }
         item(key = "hero") { HeroHeader(state, viewModel) }
+
+        if (state.loading) {
+            item(key = "loading") {
+                HomeLoading(Modifier.fillMaxWidth().padding(vertical = 80.dp))
+            }
+            return@LazyColumn
+        }
 
         if (!state.hasMatches) {
             item(key = "empty") { EmptyToday() }
