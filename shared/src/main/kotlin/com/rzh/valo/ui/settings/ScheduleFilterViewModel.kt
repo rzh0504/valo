@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.rzh.valo.data.AppContainer
 import com.rzh.valo.data.DEFAULT_HIDDEN_SERIES
 import com.rzh.valo.data.ScheduleFilterSettings
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -24,29 +26,37 @@ class ScheduleFilterViewModel(
             ScheduleFilterSettings(hiddenSeries = DEFAULT_HIDDEN_SERIES),
         )
 
+    private var widgetRefreshJob: Job? = null
+
     /** [shown] 为 true 表示显示该系列，否则记录屏蔽 */
     fun setSeriesShown(id: String, shown: Boolean) {
         viewModelScope.launch {
             container.settingsStore.setSeriesHidden(id, !shown)
-            refreshWidget()
+            scheduleWidgetRefresh()
         }
     }
 
     fun setZoneSelected(zone: String, selected: Boolean) {
         viewModelScope.launch {
             container.settingsStore.updateScheduleZones { if (selected) it + zone else it - zone }
-            refreshWidget()
+            scheduleWidgetRefresh()
         }
     }
 
     fun setLevelSelected(level: String, selected: Boolean) {
         viewModelScope.launch {
             container.settingsStore.updateScheduleLevels { if (selected) it + level else it - level }
-            refreshWidget()
+            scheduleWidgetRefresh()
         }
     }
 
-    private suspend fun refreshWidget() {
-        onWidgetDataChanged?.invoke()
+    /** 连续勾选时合并为一次小组件刷新，避免频繁并发触发 Glance 重绘 */
+    private fun scheduleWidgetRefresh() {
+        val refresher = onWidgetDataChanged ?: return
+        widgetRefreshJob?.cancel()
+        widgetRefreshJob = viewModelScope.launch {
+            delay(300L)
+            refresher()
+        }
     }
 }
