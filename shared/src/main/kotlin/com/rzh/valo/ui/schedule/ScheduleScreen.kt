@@ -122,7 +122,7 @@ fun ScheduleScreen(
                 contentDescription = "赛事",
                 onClick = onOpenTournaments,
             ) {
-                SfIcon(SfSymbol.Layers, null)
+                SfIcon(SfSymbol.Layers, null, tint = GlasmioTheme.colors.accent)
             },
             GlasmioHeaderAction(
                 key = "schedule.date",

@@ -126,8 +126,12 @@ private fun HomeContent(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "title") { ValoLargeTitle(layout.title, layout.collapseProgress) }
-        item(key = "date") { DateLine(state.date) }
-        item(key = "hero") { HeroHeader(state, viewModel) }
+        item(key = "header") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                DateLine(state.date)
+                HeroHeader(state, viewModel)
+            }
+        }
 
         if (state.loading) {
             item(key = "loading") {
@@ -240,14 +244,14 @@ private fun HomeLoading(modifier: Modifier = Modifier) {
     }
 }
 
-/** 状态筛选胶囊：选中为强调玻璃，计数为 0 且未选中时置灰禁点（避免进入空筛选态） */
+/** 状态筛选胶囊：对齐 iOS 小号玻璃胶囊，选中为强调玻璃，计数为 0 且未选中时置灰禁点（避免进入空筛选态） */
 @Composable
 private fun SummaryChip(label: String, count: Int, selected: Boolean, onClick: () -> Unit) {
     GlasmioButton(
         onClick = onClick,
         enabled = count > 0 || selected,
         emphasis = if (selected) GlassEmphasis.Prominent else GlassEmphasis.Regular,
-        size = GlasmioButtonSize.Medium,
+        size = GlasmioButtonSize.Small,
     ) {
         Text(label, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.width(4.dp))

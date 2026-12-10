@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
@@ -448,6 +449,7 @@ private fun AppRoot(deepLink: DeepLinkState) {
                 }
             }
             GlasmioBackdropProvider(bottomBackdrop) {
+                val compactStartMarginPx = with(LocalDensity.current) { 16.dp.toPx() }
                 GlasmioNavigationBar(
                     items = tabItems,
                     selectedKey = selectedRoot,
@@ -457,12 +459,27 @@ private fun AppRoot(deepLink: DeepLinkState) {
                     compactProgress = navigationScrollState.compactProgress,
                     compactSize = CompactBottomControlSize,
                     backdrop = bottomBackdrop,
-                    // 对齐 iOS 26 悬浮页签栏：按屏宽等比缩放；75.6% 即 iOS 原生每页签 92pt 折算的占比
+                    // 对齐 iOS 26 悬浮页签栏：展开时占屏宽 75.6%（每页签 92pt 折算占比）并水平居中；
+                    // 收起时随 compactProgress 同步左移至距屏边 16.dp，与右侧底栏按钮对称对齐
                     modifier = Modifier.align(Alignment.BottomCenter)
-                        .fillMaxWidth(0.756f)
+                        .fillMaxWidth()
                         .padding(bottom = BottomBarMargin)
-                        .glasmioNavigationScrollHint(navigationScrollState.scrollHintProgress)
-                        .windowInsetsPadding(bottomBarInsets),
+                        .windowInsetsPadding(bottomBarInsets)
+                        .layout { measurable, constraints ->
+                            val parentWidth = constraints.maxWidth
+                            val barWidth = (parentWidth * 0.756f).roundToInt().coerceAtLeast(0)
+                            val placeable = measurable.measure(
+                                constraints.copy(minWidth = barWidth, maxWidth = barWidth),
+                            )
+                            val expandedX = (parentWidth - barWidth) / 2f
+                            val collapsedX = compactStartMarginPx.coerceAtMost(expandedX)
+                            layout(parentWidth, placeable.height) {
+                                val compact = navigationScrollState.compactProgress.value.coerceIn(0f, 1f)
+                                val x = (expandedX + (collapsedX - expandedX) * compact).roundToInt()
+                                placeable.placeRelative(x, 0)
+                            }
+                        }
+                        .glasmioNavigationScrollHint(navigationScrollState.scrollHintProgress),
                 )
                 val activeBottomAction = headerEntry(currentKey).bottomAction
                 var lastBottomAction by remember { mutableStateOf<ValoBottomAction?>(null) }
