@@ -46,14 +46,17 @@ struct RootTabView: View {
 
     @ViewBuilder
     private func routeDestination(_ route: Route) -> some View {
-        switch route {
-        case .match(let matchId):
-            MatchDetailView(matchId: matchId)
-        case .scheduleFilter:
-            ScheduleFilterView()
-        case .about:
-            AboutView()
+        Group {
+            switch route {
+            case .match(let matchId):
+                MatchDetailView(matchId: matchId)
+            case .scheduleFilter:
+                ScheduleFilterView()
+            case .about:
+                AboutView()
+            }
         }
+        .toolbar(.hidden, for: .tabBar)
     }
 }
 
