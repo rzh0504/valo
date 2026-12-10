@@ -544,9 +544,13 @@ private fun ValoEntryContent(
     onNavigate: (Route) -> Unit,
 ) {
     val route = key.route
-    // 二级详情页推入时等待短位移动画落位（Idle）再挂载较重的详情内容，
-    // 避免在动画中途触发布局尖峰掉帧；已挂载过的页面经 rememberSaveable 保持，侧滑返回时立即可见
-    var contentMounted by rememberSaveable(key.uid) { mutableStateOf(key.level == 0) }
+    // 重型二级详情页推入时等待短位移动画落位（Idle）再挂载内容，避免动画中途触发布局尖峰掉帧；
+    // 根页、赛事列表与轻量设置子页直接挂载（赛事列表 ViewModel 已常驻缓存，推入首帧即可出内容）
+    val deferMount = key.level > 0 &&
+        route != Route.Tournaments &&
+        route != Route.ScheduleFilter &&
+        route != Route.About
+    var contentMounted by rememberSaveable(key.uid) { mutableStateOf(!deferMount) }
     LaunchedEffect(key.uid) {
         if (!contentMounted) {
             withFrameNanos { }
@@ -611,7 +615,7 @@ private fun ValoEntryContent(
                     Box(
                         Modifier
                             .fillMaxSize()
-                            .graphicsLayer { alpha = if (key.level == 0) 1f else contentAlpha },
+                            .graphicsLayer { alpha = if (!deferMount) 1f else contentAlpha },
                     ) {
                         if (contentMounted) when (route) {
                             Route.Home -> HomeScreen(
