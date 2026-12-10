@@ -49,6 +49,7 @@ import com.rzh.valo.ui.components.SkeletonMatchCard
 import com.rzh.valo.ui.components.rememberSkeletonPulse
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.icons.SfIcon
+import io.github.neoruaa.glasmio.icons.SfSymbol
 import io.github.neoruaa.glasmio.scaffold.GlasmioHeaderAction
 import io.github.neoruaa.glasmio.scaffold.GlasmioPullToRefreshBox
 import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalContentPadding
@@ -61,6 +62,7 @@ import kotlinx.coroutines.launch
 fun ScheduleScreen(
     onOpenMatch: (String) -> Unit,
     onOpenScheduleFilter: () -> Unit,
+    onOpenTournaments: () -> Unit,
     bottomPadding: Dp,
 ) {
     val container = LocalAppContainer.current
@@ -115,20 +117,12 @@ fun ScheduleScreen(
     BindValoHeaderActions(
         listOf(
             GlasmioHeaderAction(
-                key = "schedule.filter",
-                visualKey = "line.3.horizontal.decrease",
-                contentDescription = "赛程过滤",
-                onClick = onOpenScheduleFilter,
+                key = "schedule.tournaments",
+                visualKey = SfSymbol.Layers.systemName,
+                contentDescription = "赛事",
+                onClick = onOpenTournaments,
             ) {
-                SfIcon(
-                    "line.3.horizontal.decrease",
-                    null,
-                    tint = if (state.filterActive) {
-                        GlasmioTheme.colors.accent
-                    } else {
-                        GlasmioTheme.colors.content
-                    },
-                )
+                SfIcon(SfSymbol.Layers, null)
             },
             GlasmioHeaderAction(
                 key = "schedule.date",

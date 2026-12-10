@@ -14,7 +14,7 @@ sealed interface Route : java.io.Serializable {
     @Serializable
     data object Schedule : Route
 
-    /** 底部页签根页：赛事 */
+    /** 赛事列表页：由赛程页右上角入口推入 */
     @Serializable
     data object Tournaments : Route
 
@@ -69,7 +69,7 @@ sealed interface Route : java.io.Serializable {
 }
 
 /** 底部页签顺序 */
-val TopLevelRoutes: List<Route> = listOf(Route.Home, Route.Schedule, Route.Tournaments, Route.Settings)
+val TopLevelRoutes: List<Route> = listOf(Route.Home, Route.Schedule, Route.Settings)
 
 /** 顶栏标题 */
 fun Route.pageTitle(): String = when (this) {

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -45,9 +46,7 @@ import com.rzh.valo.data.TournamentZones
 import com.rzh.valo.data.epochToLocalDate
 import com.rzh.valo.ui.BindValoHeaderActions
 import com.rzh.valo.ui.LocalAppContainer
-import com.rzh.valo.ui.ValoLargeTitle
-import com.rzh.valo.ui.ValoPageLayout
-import com.rzh.valo.ui.ValoTabPage
+import com.rzh.valo.ui.ValoLazyDetailPage
 import com.rzh.valo.ui.components.OnResumeEffect
 import com.rzh.valo.ui.components.SkeletonBlock
 import com.rzh.valo.ui.components.TeamLogo
@@ -76,7 +75,7 @@ import kotlinx.datetime.number
 private fun TournamentListUiState.filterActive(): Boolean =
     zone != TournamentZones.ALL || level != null || year != null || status != 0
 
-/** 主页签「赛事」：全量赛事列表，按年份分组，弹层筛选，点击进入赛事详情 */
+/** 赛事列表（赛程页右上角入口推入）：按年份分组，弹层筛选，点击进入赛事详情 */
 @Composable
 fun TournamentListScreen(
     onOpenTournament: (String, String) -> Unit,
@@ -112,24 +111,24 @@ fun TournamentListScreen(
         ),
     )
 
-    ValoTabPage(title = "赛事", bottomPadding = bottomPadding, listState = listState) { layout ->
+    ValoLazyDetailPage(bottomPadding = bottomPadding, listState = listState) { padding, _ ->
         when {
-            state.loading -> TournamentSkeleton(layout)
+            state.loading -> TournamentSkeleton(padding, listState)
 
             else -> GlasmioPullToRefreshBox(
                 isRefreshing = state.refreshing,
                 onRefresh = { viewModel.refresh() },
                 modifier = Modifier.fillMaxSize(),
-                indicatorPadding = PaddingValues(top = layout.padding.calculateTopPadding()),
+                indicatorPadding = PaddingValues(top = padding.calculateTopPadding()),
             ) {
                 if (state.error != null && state.items.isEmpty()) {
                     ErrorPane(
-                        modifier = Modifier.fillMaxSize().padding(layout.padding),
+                        modifier = Modifier.fillMaxSize().padding(padding),
                         message = state.error!!,
                         onRetry = { viewModel.refresh() },
                     )
                 } else {
-                    TournamentList(state, layout, onOpenTournament)
+                    TournamentList(state, padding, listState, onOpenTournament)
                 }
             }
         }
@@ -277,20 +276,19 @@ private fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** 加载骨架：大标题直接渲染，只有数据卡片用占位，加载完成不跳版 */
+/** 加载骨架：含年份头 + 赛事卡占位，加载完成时不跳版 */
 @Composable
-private fun TournamentSkeleton(layout: ValoPageLayout) {
+private fun TournamentSkeleton(padding: PaddingValues, listState: LazyListState) {
     val pulse = rememberSkeletonPulse()
     LazyColumn(
-        state = layout.listState,
+        state = listState,
         modifier = Modifier
             .fillMaxSize()
             .glasmioHorizontalEdgeToEdge()
-            .consumeWindowInsets(layout.padding),
-        contentPadding = glasmioHorizontalContentPadding(layout.padding),
+            .consumeWindowInsets(padding),
+        contentPadding = glasmioHorizontalContentPadding(padding),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item(key = "title") { ValoLargeTitle(layout.title, layout.collapseProgress) }
         item(key = "year_0") {
             Box(Modifier.height(34.dp), contentAlignment = Alignment.CenterStart) {
                 SkeletonBlock(Modifier.size(56.dp, 16.dp), pulse)
@@ -338,20 +336,19 @@ private fun SkeletonTournamentCard(pulse: androidx.compose.runtime.State<Float>)
 @Composable
 private fun TournamentList(
     state: TournamentListUiState,
-    layout: ValoPageLayout,
+    padding: PaddingValues,
+    listState: LazyListState,
     onOpenTournament: (String, String) -> Unit,
 ) {
     LazyColumn(
-        state = layout.listState,
+        state = listState,
         modifier = Modifier
             .fillMaxSize()
             .glasmioHorizontalEdgeToEdge()
-            .consumeWindowInsets(layout.padding),
-        contentPadding = glasmioHorizontalContentPadding(layout.padding),
+            .consumeWindowInsets(padding),
+        contentPadding = glasmioHorizontalContentPadding(padding),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item(key = "title") { ValoLargeTitle(layout.title, layout.collapseProgress) }
-
         val groups = state.groups
         if (groups.isEmpty()) {
             item(key = "empty") {

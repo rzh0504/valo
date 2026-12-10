@@ -39,6 +39,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -188,7 +189,10 @@ private fun AppRoot(deepLink: DeepLinkState) {
             },
         ),
     ) { TopLevelRoutes.associateWith { mutableStateListOf(entryKey(it)) } }
-    var selectedIndex by rememberSaveable { mutableIntStateOf(0) }
+    // 页签数量变化后，旧实例状态里恢复的索引可能越界，归一到有效范围
+    var selectedIndex by rememberSaveable(
+        stateSaver = Saver<Int, Int>(save = { it }, restore = { it.coerceIn(0, TopLevelRoutes.lastIndex) }),
+    ) { mutableIntStateOf(0) }
     val selectedRoot = TopLevelRoutes[selectedIndex]
     val activeStack = tabStacks.getValue(selectedRoot)
     val currentKeyState = rememberUpdatedState(activeStack.last())
@@ -320,7 +324,6 @@ private fun AppRoot(deepLink: DeepLinkState) {
         listOf(
             GlasmioTabItem<Route>(Route.Home, "今天", SfSymbol.Clock),
             GlasmioTabItem<Route>(Route.Schedule, "赛程", SfSymbol.SquareStack),
-            GlasmioTabItem<Route>(Route.Tournaments, "赛事", SfSymbol.Layers),
             GlasmioTabItem<Route>(Route.Settings, "设置", SfSymbol.Gearshape),
         )
     }
@@ -601,6 +604,7 @@ private fun ValoEntryContent(
                             Route.Schedule -> ScheduleScreen(
                                 onOpenMatch = { onNavigate(Route.Match(it)) },
                                 onOpenScheduleFilter = { onNavigate(Route.ScheduleFilter) },
+                                onOpenTournaments = { onNavigate(Route.Tournaments) },
                                 bottomPadding = bottomPadding,
                             )
                             Route.Tournaments -> TournamentListScreen(
