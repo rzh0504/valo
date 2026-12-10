@@ -9,6 +9,8 @@ enum AppTab: Hashable {
 
 /// 二级导航路由（各页签独立 NavigationStack 共用）
 enum Route: Hashable {
+    case tournaments
+    case tournament(id: String, name: String)
     case match(String)
     case scheduleFilter
     case about

@@ -27,11 +27,11 @@ struct ScheduleView: View {
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                NavigationLink(value: Route.scheduleFilter) {
-                    Image(systemName: "line.3.horizontal.decrease")
-                        .foregroundStyle((viewModel?.filterActive == true) ? Color.accentColor : Color.primary)
+                NavigationLink(value: Route.tournaments) {
+                    Image(systemName: "trophy")
+                        .foregroundStyle(Color.accentColor)
                 }
-                .accessibilityLabel("赛程过滤")
+                .accessibilityLabel("赛事")
 
                 Button {
                     showDatePicker = true

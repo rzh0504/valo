@@ -48,6 +48,10 @@ struct RootTabView: View {
     private func routeDestination(_ route: Route) -> some View {
         Group {
             switch route {
+            case .tournaments:
+                TournamentListView()
+            case .tournament(let id, let name):
+                TournamentDetailView(tournamentId: id, tournamentName: name)
             case .match(let matchId):
                 MatchDetailView(matchId: matchId)
             case .scheduleFilter:
