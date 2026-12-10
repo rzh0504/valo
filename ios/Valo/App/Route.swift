@@ -11,6 +11,9 @@ enum AppTab: Hashable {
 enum Route: Hashable {
     case tournaments
     case tournament(id: String, name: String)
+    case teamInfo(teamId: String, name: String, short: String, icon: String)
+    case teamSchedule(teamId: String, name: String, short: String, icon: String)
+    case teamRewards(teamId: String, name: String)
     case match(String)
     case scheduleFilter
     case about

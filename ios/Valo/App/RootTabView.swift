@@ -52,6 +52,12 @@ struct RootTabView: View {
                 TournamentListView()
             case .tournament(let id, let name):
                 TournamentDetailView(tournamentId: id, tournamentName: name)
+            case .teamInfo(let teamId, let name, let short, let icon):
+                TeamDetailView(teamId: teamId, name: name, short: short, icon: icon)
+            case .teamSchedule(let teamId, let name, let short, let icon):
+                TeamScheduleView(teamId: teamId, name: name, short: short, icon: icon)
+            case .teamRewards(let teamId, let name):
+                TeamRewardsView(teamId: teamId, teamName: name)
             case .match(let matchId):
                 MatchDetailView(matchId: matchId)
             case .scheduleFilter:
