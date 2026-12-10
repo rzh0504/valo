@@ -91,11 +91,27 @@ struct MatchDetailView: View {
             item.scheduleName?.trimmingCharacters(in: .whitespaces).isEmpty == false ? item.scheduleName : nil,
         ].compactMap { $0 }
 
+        let tournamentId = item.tournament?.id?.trimmingCharacters(in: .whitespaces) ?? ""
         return VStack(spacing: 0) {
-            Text(tournamentLabel)
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(.primary)
-                .multilineTextAlignment(.center)
+            if !tournamentId.isEmpty && !tournamentLabel.isEmpty {
+                NavigationLink(value: Route.tournament(id: tournamentId, name: tournamentLabel)) {
+                    HStack(spacing: 4) {
+                        Text(tournamentLabel)
+                            .font(.title3.weight(.semibold))
+                            .foregroundStyle(.primary)
+                            .multilineTextAlignment(.center)
+                        Image(systemName: "chevron.right")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .buttonStyle(.plain)
+            } else {
+                Text(tournamentLabel)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .multilineTextAlignment(.center)
+            }
 
             if !stageParts.isEmpty {
                 Text(stageParts.joined(separator: " · "))
@@ -127,8 +143,9 @@ struct MatchDetailView: View {
         .frame(maxWidth: .infinity)
     }
 
+    @ViewBuilder
     private func teamBlock(_ participant: Participant?, winner: Bool) -> some View {
-        VStack(spacing: 8) {
+        let block = VStack(spacing: 8) {
             TeamLogo(path: participant?.icon, size: 60, isCircle: true)
             Text(participant?.nameMain ?? "待定")
                 .font(.body)
@@ -139,6 +156,22 @@ struct MatchDetailView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 4)
+
+        if let p = participant, let teamId = p.id, !teamId.isEmpty {
+            NavigationLink(
+                value: Route.teamInfo(
+                    teamId: teamId,
+                    name: p.nameMain ?? p.displayName,
+                    short: p.nameShort ?? "",
+                    icon: p.icon ?? ""
+                )
+            ) {
+                block
+            }
+            .buttonStyle(.plain)
+        } else {
+            block
+        }
     }
 
     @ViewBuilder

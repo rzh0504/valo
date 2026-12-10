@@ -12,6 +12,8 @@ struct StatColumn: Sendable {
 
 struct StatsRow: Identifiable, Sendable {
     let id: String
+    let playerId: String
+    let playerIcon: String
     let heroIcons: [String?]
     let name: String
     let cells: [String]
@@ -44,6 +46,8 @@ func mapTeamRows(_ map: MapRoundData, main: Bool) -> [StatsRow] {
                 : (p.player?.realName ?? "")
             return StatsRow(
                 id: p.player?.id ?? "m_\(idx)_\(name)",
+                playerId: p.player?.id ?? "",
+                playerIcon: p.player?.icon ?? "",
                 heroIcons: [p.hero?.icon],
                 name: name,
                 cells: [
@@ -69,6 +73,8 @@ func fullTeamRows(_ all: [PlayerMatchStats], main: Bool) -> [StatsRow] {
                 : (p.player?.realName ?? "")
             return StatsRow(
                 id: p.player?.id ?? "f_\(idx)_\(name)",
+                playerId: p.player?.id ?? "",
+                playerIcon: p.player?.icon ?? "",
                 heroIcons: p.hero.map(\.icon),
                 name: name,
                 cells: [
@@ -123,7 +129,7 @@ struct TeamStatsCardView: View {
                             .background(ValoStyle.tableHeaderBand, in: Rectangle())
 
                         ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                            HStack(spacing: 6) {
+                            let playerCell = HStack(spacing: 6) {
                                 ZStack(alignment: .leading) {
                                     ForEach(Array(row.heroIcons.prefix(3).enumerated()), id: \.offset) { j, icon in
                                         TeamLogo(path: icon, size: 18, cornerRadius: 5)
@@ -142,6 +148,21 @@ struct TeamStatsCardView: View {
                             .padding(.leading, 12)
                             .frame(height: 36)
                             .background(ValoStyle.tableZebra(index), in: Rectangle())
+
+                            if !row.playerId.isEmpty {
+                                NavigationLink(
+                                    value: Route.player(
+                                        playerId: row.playerId,
+                                        name: row.name,
+                                        icon: row.playerIcon
+                                    )
+                                ) {
+                                    playerCell
+                                }
+                                .buttonStyle(.plain)
+                            } else {
+                                playerCell
+                            }
                         }
                     }
                     .frame(width: 132)

@@ -885,6 +885,11 @@ struct HeroInfo: Codable, Sendable, Equatable {
     let nameEn: String?
     let icon: String?
 
+    var displayName: String {
+        if let nameZh, !nameZh.trimmingCharacters(in: .whitespaces).isEmpty { return nameZh }
+        return nameEn ?? ""
+    }
+
     enum CodingKeys: String, CodingKey {
         case nameZh = "hero_zh"
         case nameEn = "hero_en"

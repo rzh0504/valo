@@ -376,12 +376,30 @@ struct TeamDetailView: View {
                                         }
                                     }
                                     Spacer()
+                                    if !personId.isEmpty {
+                                        Image(systemName: "chevron.right")
+                                            .font(.caption)
+                                            .foregroundStyle(.tertiary)
+                                    }
                                 }
                                 .padding(.horizontal, 14)
                                 .padding(.vertical, 10)
                                 .background(ValoStyle.tableZebra(mIdx), in: Rectangle())
 
-                                rowView
+                                if !personId.isEmpty {
+                                    NavigationLink(
+                                        value: Route.player(
+                                            playerId: personId,
+                                            name: displayName,
+                                            icon: member.person?.icon ?? ""
+                                        )
+                                    ) {
+                                        rowView
+                                    }
+                                    .buttonStyle(.plain)
+                                } else {
+                                    rowView
+                                }
                             }
                         }
                         .clipShape(RoundedRectangle(cornerRadius: ValoStyle.cardCornerRadius, style: .continuous))

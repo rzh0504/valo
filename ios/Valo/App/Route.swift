@@ -14,6 +14,7 @@ enum Route: Hashable {
     case teamInfo(teamId: String, name: String, short: String, icon: String)
     case teamSchedule(teamId: String, name: String, short: String, icon: String)
     case teamRewards(teamId: String, name: String)
+    case player(playerId: String, name: String, icon: String)
     case match(String)
     case scheduleFilter
     case about

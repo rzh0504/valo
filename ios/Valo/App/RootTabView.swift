@@ -58,6 +58,8 @@ struct RootTabView: View {
                 TeamScheduleView(teamId: teamId, name: name, short: short, icon: icon)
             case .teamRewards(let teamId, let name):
                 TeamRewardsView(teamId: teamId, teamName: name)
+            case .player(let playerId, let name, let icon):
+                PlayerDetailView(playerId: playerId, fallbackName: name, fallbackIcon: icon)
             case .match(let matchId):
                 MatchDetailView(matchId: matchId)
             case .scheduleFilter:
