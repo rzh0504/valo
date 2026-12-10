@@ -120,7 +120,7 @@ struct TeamStatsCardView: View {
                             .padding(.leading, 12)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .frame(height: 32)
-                            .background(ValoStyle.tableHeaderBand)
+                            .background(ValoStyle.tableHeaderBand, in: Rectangle())
 
                         ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                             HStack(spacing: 6) {
@@ -141,7 +141,7 @@ struct TeamStatsCardView: View {
                             }
                             .padding(.leading, 12)
                             .frame(height: 36)
-                            .background(ValoStyle.tableZebra(index))
+                            .background(ValoStyle.tableZebra(index), in: Rectangle())
                         }
                     }
                     .frame(width: 132)
@@ -155,7 +155,7 @@ struct TeamStatsCardView: View {
                                 }
                             }
                             .frame(height: 32)
-                            .background(ValoStyle.tableHeaderBand)
+                            .background(ValoStyle.tableHeaderBand, in: Rectangle())
 
                             ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                                 HStack(spacing: 0) {
@@ -165,7 +165,7 @@ struct TeamStatsCardView: View {
                                     }
                                 }
                                 .frame(height: 36)
-                                .background(ValoStyle.tableZebra(index))
+                                .background(ValoStyle.tableZebra(index), in: Rectangle())
                             }
                         }
                     }

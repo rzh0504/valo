@@ -136,7 +136,7 @@ struct ForesightSectionView: View {
                     .frame(width: 52)
                 }
                 .frame(height: 44)
-                .background(ValoStyle.tableZebra(index))
+                .background(ValoStyle.tableZebra(index), in: Rectangle())
             }
         }
     }
@@ -176,7 +176,7 @@ struct ForesightSectionView: View {
                     mapRateCell(wins: map.guestWins, matches: map.guestMatches, highlight: guestBetter)
                 }
                 .frame(height: 44)
-                .background(ValoStyle.tableZebra(index))
+                .background(ValoStyle.tableZebra(index), in: Rectangle())
             }
         }
     }

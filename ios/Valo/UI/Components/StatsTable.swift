@@ -45,7 +45,7 @@ struct StatsTableHeaderRow: View {
             }
         }
         .frame(height: 32)
-        .background(ValoStyle.tableHeaderBand)
+        .background(ValoStyle.tableHeaderBand, in: Rectangle())
     }
 }
 

@@ -1,10 +1,21 @@
 import SwiftUI
 
+struct ScheduleBottomAction {
+    let title: String
+    let systemImage: String
+    let onTap: () -> Void
+}
+
 struct RootTabView: View {
     @State private var selectedTab: AppTab = .home
     @State private var homePath = NavigationPath()
     @State private var schedulePath = NavigationPath()
     @State private var settingsPath = NavigationPath()
+    @State private var scheduleBottomAction: ScheduleBottomAction?
+
+    private var activeBottomAccessory: ScheduleBottomAction? {
+        selectedTab == .schedule && schedulePath.isEmpty ? scheduleBottomAction : nil
+    }
 
     var body: some View {
         TabView(selection: $selectedTab) {
@@ -17,7 +28,7 @@ struct RootTabView: View {
 
             Tab("赛程", systemImage: "square.stack", value: AppTab.schedule) {
                 NavigationStack(path: $schedulePath) {
-                    ScheduleView()
+                    ScheduleView(bottomAction: $scheduleBottomAction)
                         .navigationDestination(for: Route.self, destination: routeDestination)
                 }
             }
@@ -30,6 +41,7 @@ struct RootTabView: View {
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
+        .modifier(ScheduleBottomAccessoryModifier(action: activeBottomAccessory))
     }
 
     @ViewBuilder
@@ -42,5 +54,41 @@ struct RootTabView: View {
         case .about:
             AboutView()
         }
+    }
+}
+
+/// 赛程页底部快捷按钮（回到今天 / 回到近期）：通过系统 tabViewBottomAccessory 在底栏收起时并排停靠在右侧，展开时自动上移避让
+private struct ScheduleBottomAccessoryModifier: ViewModifier {
+    let action: ScheduleBottomAction?
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26.1, *) {
+            content.tabViewBottomAccessory(isEnabled: action != nil) {
+                if let action {
+                    ScheduleBottomAccessoryButton(action: action)
+                }
+            }
+        } else if let action {
+            content.tabViewBottomAccessory {
+                ScheduleBottomAccessoryButton(action: action)
+            }
+        } else {
+            content
+        }
+    }
+}
+
+private struct ScheduleBottomAccessoryButton: View {
+    let action: ScheduleBottomAction
+
+    var body: some View {
+        Button(action: action.onTap) {
+            Label(action.title, systemImage: action.systemImage)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.accentColor)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }

@@ -1,11 +1,19 @@
 import SwiftUI
 
 struct ScheduleView: View {
+    @Binding var bottomAction: ScheduleBottomAction?
+
     @Environment(AppContainer.self) private var container
     @Environment(\.scenePhase) private var scenePhase
     @State private var viewModel: ScheduleViewModel?
     @State private var showDatePicker = false
     @State private var todayHeaderVisible = true
+
+    private struct ActionSyncKey: Equatable {
+        let show: Bool
+        let isCustomWindow: Bool
+        let todayId: String?
+    }
 
     var body: some View {
         Group {
@@ -66,8 +74,12 @@ struct ScheduleView: View {
 
     @ViewBuilder
     private func content(_ vm: ScheduleViewModel) -> some View {
+        let todayDay = vm.days.first(where: \.isToday)
+        let showAction = vm.isCustomWindow || (todayDay != nil && !todayHeaderVisible)
+        let syncKey = ActionSyncKey(show: showAction, isCustomWindow: vm.isCustomWindow, todayId: todayDay?.id)
+
         ScrollViewReader { proxy in
-            ZStack(alignment: .bottomTrailing) {
+            Group {
                 if vm.loading {
                     scheduleSkeleton
                 } else if let err = vm.error, vm.days.isEmpty {
@@ -80,8 +92,24 @@ struct ScheduleView: View {
                 } else {
                     scheduleList(vm)
                 }
-
-                floatingAction(vm, proxy: proxy)
+            }
+            .onChange(of: syncKey, initial: true) { _, key in
+                guard key.show else {
+                    bottomAction = nil
+                    return
+                }
+                bottomAction = ScheduleBottomAction(
+                    title: key.isCustomWindow ? "回到近期" : "回到今天",
+                    systemImage: key.isCustomWindow ? "arrow.uturn.backward" : "scope"
+                ) {
+                    if vm.isCustomWindow {
+                        vm.backToDefault()
+                    } else if let todayId = key.todayId {
+                        withAnimation {
+                            proxy.scrollTo(todayId, anchor: .top)
+                        }
+                    }
+                }
             }
         }
     }
@@ -177,32 +205,5 @@ struct ScheduleView: View {
         }
         .padding(.vertical, 6)
         .padding(.horizontal, 4)
-    }
-
-    @ViewBuilder
-    private func floatingAction(_ vm: ScheduleViewModel, proxy: ScrollViewProxy) -> some View {
-        let todayDay = vm.days.first(where: \.isToday)
-        let showAction = vm.isCustomWindow || (todayDay != nil && !todayHeaderVisible)
-        if showAction {
-            Button {
-                if vm.isCustomWindow {
-                    vm.backToDefault()
-                } else if let todayDay {
-                    withAnimation {
-                        proxy.scrollTo(todayDay.id, anchor: .top)
-                    }
-                }
-            } label: {
-                Label(
-                    vm.isCustomWindow ? "回到近期" : "回到今天",
-                    systemImage: vm.isCustomWindow ? "arrow.uturn.backward" : "scope"
-                )
-                .font(.subheadline.weight(.semibold))
-            }
-            .buttonStyle(.glassProminent)
-            .padding(.trailing, 16)
-            .padding(.bottom, 16)
-            .transition(.scale(scale: 0.9).combined(with: .opacity))
-        }
     }
 }
