@@ -1,0 +1,87 @@
+# 手动构建 iOS 无签名 IPA 包（适配 AltStore / SideStore / Sideloadly / TrollStore 等自签安装）
+name: iOS IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      configuration:
+        description: "构建配置"
+        type: choice
+        default: "Release"
+        options:
+          - Release
+          - Debug
+      version:
+        description: "可选：覆盖版本号（留空沿用 ios/project.yml）"
+        type: string
+        required: false
+        default: ""
+
+jobs:
+  build-ipa:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: 查看 Xcode 版本
+        run: xcodebuild -version
+
+      - name: 安装 XcodeGen 并生成 Valo.xcodeproj
+        run: |
+          brew install xcodegen
+          cd ios
+          xcodegen generate
+
+      - name: 构建无签名 Archive（iOS 真机 arm64）
+        env:
+          BUILD_CONFIG: ${{ inputs.configuration }}
+          OVERRIDE_VERSION: ${{ inputs.version }}
+        run: |
+          EXTRA_ARGS=()
+          if [ -n "$OVERRIDE_VERSION" ]; then
+            EXTRA_ARGS+=("MARKETING_VERSION=$OVERRIDE_VERSION")
+          fi
+          xcodebuild archive \
+            -project ios/Valo.xcodeproj \
+            -scheme Valo \
+            -configuration "$BUILD_CONFIG" \
+            -destination "generic/platform=iOS" \
+            -archivePath "$PWD/ios/build/Valo.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_ENTITLEMENTS="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=NO \
+            "${EXTRA_ARGS[@]}"
+
+      - name: 打包 IPA
+        env:
+          BUILD_CONFIG: ${{ inputs.configuration }}
+          OVERRIDE_VERSION: ${{ inputs.version }}
+        run: |
+          APP_PATH="$PWD/ios/build/Valo.xcarchive/Products/Applications/Valo.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "::error::未找到 $APP_PATH"
+            exit 1
+          fi
+          VERSION="$OVERRIDE_VERSION"
+          if [ -z "$VERSION" ]; then
+            VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP_PATH/Info.plist" 2>/dev/null || echo "dev")
+          fi
+          IPA_NAME="Valo-${VERSION}-${BUILD_CONFIG}-unsigned.ipa"
+          STAGE_DIR="$PWD/ios/build/ipa-stage"
+          rm -rf "$STAGE_DIR"
+          mkdir -p "$STAGE_DIR/Payload"
+          cp -R "$APP_PATH" "$STAGE_DIR/Payload/"
+          cd "$STAGE_DIR"
+          zip -qr "$GITHUB_WORKSPACE/ios/build/$IPA_NAME" Payload
+          echo "ipa_path=ios/build/$IPA_NAME" >> "$GITHUB_OUTPUT"
+          echo "Built: ios/build/$IPA_NAME"
+        id: pack
+
+      - name: 上传 IPA 产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: valo-ios-ipa
+          path: ${{ steps.pack.outputs.ipa_path }}
+          if-no-files-found: error
