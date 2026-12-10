@@ -102,7 +102,7 @@ internal fun LazyListScope.mapsSectionItems(
                 labels = tabLabels,
                 selectedIndex = index,
                 onSelect = onSelect,
-                modifier = Modifier.align(Alignment.CenterHorizontally),
+                modifier = Modifier.align(Alignment.Start),
             )
         }
     }
