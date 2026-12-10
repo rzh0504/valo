@@ -457,9 +457,9 @@ private fun AppRoot(deepLink: DeepLinkState) {
                     compactProgress = navigationScrollState.compactProgress,
                     compactSize = CompactBottomControlSize,
                     backdrop = bottomBackdrop,
+                    // 对齐 iOS 26 悬浮页签栏：按屏宽等比缩放；75.6% 即 iOS 原生每页签 92pt 折算的占比
                     modifier = Modifier.align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
+                        .fillMaxWidth(0.756f)
                         .padding(bottom = BottomBarMargin)
                         .glasmioNavigationScrollHint(navigationScrollState.scrollHintProgress)
                         .windowInsetsPadding(bottomBarInsets),
