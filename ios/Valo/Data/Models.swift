@@ -1001,3 +1001,759 @@ struct PlayerMatchStats: Codable, Sendable, Equatable {
         fd = try c.decodeIfPresent(Int.self, forKey: .fd) ?? 0
     }
 }
+
+// MARK: - 赛事阶段与积分榜（tournament/stage_with_group、tournament/integral/table/v2）
+
+struct TournamentStage: Codable, Sendable, Identifiable, Equatable {
+    let id: String
+    let name: String?
+    let startDate: Int64
+    let endDate: Int64
+    let groupList: [StageGroup]
+
+    enum CodingKeys: String, CodingKey {
+        case id = "unique_id"
+        case name = "stage_name"
+        case startDate = "start_date"
+        case endDate = "end_date"
+        case groupList = "group_list"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(String.self, forKey: .id) ?? ""
+        name = try c.decodeIfPresent(String.self, forKey: .name)
+        startDate = try c.decodeIfPresent(Int64.self, forKey: .startDate) ?? 0
+        endDate = try c.decodeIfPresent(Int64.self, forKey: .endDate) ?? 0
+        groupList = try c.decodeIfPresent([StageGroup].self, forKey: .groupList) ?? []
+    }
+}
+
+struct StageGroup: Codable, Sendable, Identifiable, Equatable {
+    let id: String
+    let name: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id = "unique_id"
+        case name = "group_name"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(String.self, forKey: .id) ?? ""
+        name = try c.decodeIfPresent(String.self, forKey: .name)
+    }
+}
+
+struct IntegralGroup: Codable, Sendable, Equatable {
+    let groupId: String?
+    let rows: [IntegralRow]
+
+    enum CodingKeys: String, CodingKey {
+        case groupId = "group_id"
+        case rows = "integral_list"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        groupId = try c.decodeIfPresent(String.self, forKey: .groupId)
+        rows = try c.decodeIfPresent([IntegralRow].self, forKey: .rows) ?? []
+    }
+}
+
+struct IntegralRow: Codable, Sendable, Equatable {
+    let team: Participant?
+    let win: Int
+    let lose: Int
+    let draw: Int
+    let roundWin: Int
+    let roundLose: Int
+
+    var roundDiff: Int { roundWin - roundLose }
+
+    enum CodingKeys: String, CodingKey {
+        case team = "participant_info"
+        case win
+        case lose
+        case draw
+        case roundWin = "round_win"
+        case roundLose = "round_lose"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        team = try c.decodeIfPresent(Participant.self, forKey: .team)
+        win = try c.decodeIfPresent(Int.self, forKey: .win) ?? 0
+        lose = try c.decodeIfPresent(Int.self, forKey: .lose) ?? 0
+        draw = try c.decodeIfPresent(Int.self, forKey: .draw) ?? 0
+        roundWin = try c.decodeIfPresent(Int.self, forKey: .roundWin) ?? 0
+        roundLose = try c.decodeIfPresent(Int.self, forKey: .roundLose) ?? 0
+    }
+}
+
+// MARK: - 战队详情（team/base、team/roster、team/get_stats、team/reward、get_team_record）
+
+struct TeamStatsRequest: Encodable, Sendable {
+    let teamId: String
+    let gameId: String
+
+    enum CodingKeys: String, CodingKey {
+        case teamId = "team_id"
+        case gameId = "game_id"
+    }
+}
+
+struct TeamRef: Codable, Sendable, Equatable {
+    let id: String
+    let name: String?
+    let short: String?
+    let icon: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id = "team_id"
+        case name = "team_name"
+        case short = "team_name_short"
+        case icon = "team_icon"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(String.self, forKey: .id) ?? ""
+        name = try c.decodeIfPresent(String.self, forKey: .name)
+        short = try c.decodeIfPresent(String.self, forKey: .short)
+        icon = try c.decodeIfPresent(String.self, forKey: .icon)
+    }
+}
+
+struct TeamBase: Codable, Sendable, Equatable {
+    let id: String
+    let nameMain: String?
+    let nameSub: String?
+    let nameShort: String?
+    let icon: String?
+    let zoneName: String?
+    let zoneIcon: String?
+    let describe: String?
+    let city: String?
+    let establishDate: String?
+    let links: [LinkInfo]
+    let previousTeam: [TeamRef]
+
+    var displayName: String { nameMain ?? "" }
+
+    enum CodingKeys: String, CodingKey {
+        case id = "unique_id"
+        case nameMain = "name_main"
+        case nameSub = "name_sub"
+        case nameShort = "name_short"
+        case icon
+        case zoneName = "zone_name"
+        case zoneIcon = "zone_icon"
+        case describe
+        case city
+        case establishDate = "establish_date_str"
+        case links
+        case previousTeam = "previous_team_info"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(String.self, forKey: .id) ?? ""
+        nameMain = try c.decodeIfPresent(String.self, forKey: .nameMain)
+        nameSub = try c.decodeIfPresent(String.self, forKey: .nameSub)
+        nameShort = try c.decodeIfPresent(String.self, forKey: .nameShort)
+        icon = try c.decodeIfPresent(String.self, forKey: .icon)
+        zoneName = try c.decodeIfPresent(String.self, forKey: .zoneName)
+        zoneIcon = try c.decodeIfPresent(String.self, forKey: .zoneIcon)
+        describe = try c.decodeIfPresent(String.self, forKey: .describe)
+        city = try c.decodeIfPresent(String.self, forKey: .city)
+        establishDate = try c.decodeIfPresent(String.self, forKey: .establishDate)
+        links = try c.decodeIfPresent([LinkInfo].self, forKey: .links) ?? []
+        previousTeam = try c.decodeIfPresent([TeamRef].self, forKey: .previousTeam) ?? []
+    }
+}
+
+struct RosterPerson: Codable, Sendable, Equatable {
+    let id: String
+    let name: String?
+    let icon: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id = "person_id"
+        case name = "person_name"
+        case icon = "person_icon"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(String.self, forKey: .id) ?? ""
+        name = try c.decodeIfPresent(String.self, forKey: .name)
+        icon = try c.decodeIfPresent(String.self, forKey: .icon)
+    }
+}
+
+struct RosterCareer: Codable, Sendable, Equatable {
+    let id: String
+    let type: Int
+    let position: String?
+    let role: String?
+    let idName: String?
+
+    var roleLabel: String {
+        if let role, !role.trimmingCharacters(in: .whitespaces).isEmpty { return role }
+        return position ?? ""
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id = "career_id"
+        case type = "career_type"
+        case position
+        case role
+        case idName = "career_id_name"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(String.self, forKey: .id) ?? ""
+        type = try c.decodeIfPresent(Int.self, forKey: .type) ?? 0
+        position = try c.decodeIfPresent(String.self, forKey: .position)
+        role = try c.decodeIfPresent(String.self, forKey: .role)
+        idName = try c.decodeIfPresent(String.self, forKey: .idName)
+    }
+}
+
+struct RosterMember: Codable, Sendable, Equatable {
+    let joinDate: String?
+    let leaveDate: String?
+    let nationalityIcon: String?
+    let isSub: Bool
+    let isInactive: Bool
+    let person: RosterPerson?
+    let career: RosterCareer?
+
+    enum CodingKeys: String, CodingKey {
+        case joinDate = "join_date_str"
+        case leaveDate = "leave_date_str"
+        case nationalityIcon = "nationality_icon"
+        case isSub = "is_sub"
+        case isInactive = "is_inactive"
+        case person = "player_info"
+        case career = "career_info"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        joinDate = try c.decodeIfPresent(String.self, forKey: .joinDate)
+        leaveDate = try c.decodeIfPresent(String.self, forKey: .leaveDate)
+        nationalityIcon = try c.decodeIfPresent(String.self, forKey: .nationalityIcon)
+        isSub = try c.decodeIfPresent(Bool.self, forKey: .isSub) ?? false
+        isInactive = try c.decodeIfPresent(Bool.self, forKey: .isInactive) ?? false
+        person = try c.decodeIfPresent(RosterPerson.self, forKey: .person)
+        career = try c.decodeIfPresent(RosterCareer.self, forKey: .career)
+    }
+}
+
+struct TeamRoster: Codable, Sendable, Equatable {
+    let active: [RosterMember]
+    let former: [RosterMember]
+    let organization: [RosterMember]
+
+    enum CodingKeys: String, CodingKey {
+        case active = "active_rosters"
+        case former = "former_rosters"
+        case organization = "organization_rosters"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        active = try c.decodeIfPresent([RosterMember].self, forKey: .active) ?? []
+        former = try c.decodeIfPresent([RosterMember].self, forKey: .former) ?? []
+        organization = try c.decodeIfPresent([RosterMember].self, forKey: .organization) ?? []
+    }
+}
+
+struct TeamMapStats: Codable, Sendable, Identifiable, Equatable {
+    let id: String
+    let nameZh: String?
+    let nameEn: String?
+    let icon: String?
+    let games: Int
+    let wins: Int
+
+    var displayName: String {
+        if let nameZh, !nameZh.trimmingCharacters(in: .whitespaces).isEmpty { return nameZh }
+        return nameEn ?? ""
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id = "map_id"
+        case nameZh = "map_zh_name"
+        case nameEn = "map_en_name"
+        case icon = "map_icon"
+        case games = "game_count"
+        case wins = "game_win_count"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(String.self, forKey: .id) ?? ""
+        nameZh = try c.decodeIfPresent(String.self, forKey: .nameZh)
+        nameEn = try c.decodeIfPresent(String.self, forKey: .nameEn)
+        icon = try c.decodeIfPresent(String.self, forKey: .icon)
+        games = try c.decodeIfPresent(Int.self, forKey: .games) ?? 0
+        wins = try c.decodeIfPresent(Int.self, forKey: .wins) ?? 0
+    }
+}
+
+struct TeamStats: Codable, Sendable, Equatable {
+    let matchCount: Int
+    let matchWinCount: Int
+    let gameCount: Int
+    let gameWinCount: Int
+    let mapStats: [TeamMapStats]
+
+    enum CodingKeys: String, CodingKey {
+        case matchCount = "match_count"
+        case matchWinCount = "match_win_count"
+        case gameCount = "game_count"
+        case gameWinCount = "game_win_count"
+        case mapStats = "map_stats"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        matchCount = try c.decodeIfPresent(Int.self, forKey: .matchCount) ?? 0
+        matchWinCount = try c.decodeIfPresent(Int.self, forKey: .matchWinCount) ?? 0
+        gameCount = try c.decodeIfPresent(Int.self, forKey: .gameCount) ?? 0
+        gameWinCount = try c.decodeIfPresent(Int.self, forKey: .gameWinCount) ?? 0
+        mapStats = try c.decodeIfPresent([TeamMapStats].self, forKey: .mapStats) ?? []
+    }
+}
+
+struct TeamRecord: Codable, Sendable, Equatable {
+    let matchCount: Int
+    let matchWinCount: Int
+    let roundCount: Int
+    let roundWinCount: Int
+
+    enum CodingKeys: String, CodingKey {
+        case matchCount = "match_count"
+        case matchWinCount = "match_win_count"
+        case roundCount = "round_count"
+        case roundWinCount = "round_win_count"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        matchCount = try c.decodeIfPresent(Int.self, forKey: .matchCount) ?? 0
+        matchWinCount = try c.decodeIfPresent(Int.self, forKey: .matchWinCount) ?? 0
+        roundCount = try c.decodeIfPresent(Int.self, forKey: .roundCount) ?? 0
+        roundWinCount = try c.decodeIfPresent(Int.self, forKey: .roundWinCount) ?? 0
+    }
+}
+
+struct TeamRewardData: Codable, Sendable {
+    let count: Int
+    let list: [TeamReward]
+
+    enum CodingKeys: String, CodingKey {
+        case count
+        case list
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        count = try c.decodeIfPresent(Int.self, forKey: .count) ?? 0
+        list = try c.decodeIfPresent([TeamReward].self, forKey: .list) ?? []
+    }
+}
+
+struct TeamReward: Codable, Sendable, Identifiable, Equatable {
+    let id: String
+    let rank: String?
+    let rewardTime: Int64
+    let date: String?
+    let group: GroupInfo?
+    let matchCount: Int
+    let matchWinCount: Int
+    let gameCount: Int
+    let gameWinCount: Int
+    let bonus: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id = "unique_id"
+        case rank
+        case rewardTime = "reward_date"
+        case date = "reward_date_str"
+        case group = "tournament_group_info"
+        case matchCount = "match_count"
+        case matchWinCount = "match_win_count"
+        case gameCount = "game_count"
+        case gameWinCount = "game_win_count"
+        case bonus
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(String.self, forKey: .id) ?? ""
+        rank = try c.decodeIfPresent(String.self, forKey: .rank)
+        rewardTime = try c.decodeIfPresent(Int64.self, forKey: .rewardTime) ?? 0
+        date = try c.decodeIfPresent(String.self, forKey: .date)
+        group = try c.decodeIfPresent(GroupInfo.self, forKey: .group)
+        matchCount = try c.decodeIfPresent(Int.self, forKey: .matchCount) ?? 0
+        matchWinCount = try c.decodeIfPresent(Int.self, forKey: .matchWinCount) ?? 0
+        gameCount = try c.decodeIfPresent(Int.self, forKey: .gameCount) ?? 0
+        gameWinCount = try c.decodeIfPresent(Int.self, forKey: .gameWinCount) ?? 0
+        bonus = try c.decodeIfPresent(String.self, forKey: .bonus)
+    }
+}
+
+// MARK: - 选手详情（player/base、career_info、achievement、get_top_tournament_stats、get_stats、get_valorant_hero_data）
+
+struct PlayerBase: Codable, Sendable, Equatable {
+    let id: String
+    let realName: String?
+    let realNameEn: String?
+    let icon: String?
+    let banner: String?
+    let tag: String?
+    let describe: String?
+    let introduction: String?
+    let nationality: String?
+    let nationalityIcon: String?
+    let birth: String?
+    let idName: String?
+    let position: String?
+    let role: String?
+    let isSub: Bool
+    let isInactive: Bool
+    let isRetire: Bool
+    let careerStatus: Int
+    let team: TeamRef?
+
+    var displayName: String {
+        if let idName, !idName.trimmingCharacters(in: .whitespaces).isEmpty { return idName }
+        return realName ?? ""
+    }
+
+    var bio: String {
+        if let introduction, !introduction.trimmingCharacters(in: .whitespaces).isEmpty { return introduction }
+        return describe ?? ""
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id = "unique_id"
+        case realName = "real_name"
+        case realNameEn = "real_name_en"
+        case icon
+        case banner
+        case tag
+        case describe
+        case introduction
+        case nationality
+        case nationalityIcon = "nationality_icon"
+        case birth
+        case idName = "career_id_name"
+        case position
+        case role
+        case isSub = "is_sub"
+        case isInactive = "is_inactive"
+        case isRetire = "is_retire"
+        case careerStatus = "career_status"
+        case team = "team_info"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(String.self, forKey: .id) ?? ""
+        realName = try c.decodeIfPresent(String.self, forKey: .realName)
+        realNameEn = try c.decodeIfPresent(String.self, forKey: .realNameEn)
+        icon = try c.decodeIfPresent(String.self, forKey: .icon)
+        banner = try c.decodeIfPresent(String.self, forKey: .banner)
+        tag = try c.decodeIfPresent(String.self, forKey: .tag)
+        describe = try c.decodeIfPresent(String.self, forKey: .describe)
+        introduction = try c.decodeIfPresent(String.self, forKey: .introduction)
+        nationality = try c.decodeIfPresent(String.self, forKey: .nationality)
+        nationalityIcon = try c.decodeIfPresent(String.self, forKey: .nationalityIcon)
+        birth = try c.decodeIfPresent(String.self, forKey: .birth)
+        idName = try c.decodeIfPresent(String.self, forKey: .idName)
+        position = try c.decodeIfPresent(String.self, forKey: .position)
+        role = try c.decodeIfPresent(String.self, forKey: .role)
+        isSub = try c.decodeIfPresent(Bool.self, forKey: .isSub) ?? false
+        isInactive = try c.decodeIfPresent(Bool.self, forKey: .isInactive) ?? false
+        isRetire = try c.decodeIfPresent(Bool.self, forKey: .isRetire) ?? false
+        careerStatus = try c.decodeIfPresent(Int.self, forKey: .careerStatus) ?? 0
+        team = try c.decodeIfPresent(TeamRef.self, forKey: .team)
+    }
+}
+
+struct PlayerCareer: Codable, Sendable, Identifiable, Equatable {
+    let id: String
+    let position: String?
+    let role: String?
+    let careerType: Int
+    let isRetire: Bool
+    let careerStatus: Int
+    let startDate: String?
+    let endDate: String?
+    let team: TeamRef?
+
+    var roleLabel: String {
+        [position, role]
+            .compactMap { $0?.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+            .joined(separator: " / ")
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id = "unique_id"
+        case position
+        case role
+        case careerType = "career_type"
+        case isRetire = "is_retire"
+        case careerStatus = "career_status"
+        case startDate = "start_date"
+        case endDate = "end_date"
+        case team = "team_info"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(String.self, forKey: .id) ?? ""
+        position = try c.decodeIfPresent(String.self, forKey: .position)
+        role = try c.decodeIfPresent(String.self, forKey: .role)
+        careerType = try c.decodeIfPresent(Int.self, forKey: .careerType) ?? 0
+        isRetire = try c.decodeIfPresent(Bool.self, forKey: .isRetire) ?? false
+        careerStatus = try c.decodeIfPresent(Int.self, forKey: .careerStatus) ?? 0
+        startDate = try c.decodeIfPresent(String.self, forKey: .startDate)
+        endDate = try c.decodeIfPresent(String.self, forKey: .endDate)
+        team = try c.decodeIfPresent(TeamRef.self, forKey: .team)
+    }
+}
+
+struct PlayerAchievementData: Codable, Sendable {
+    let count: Int
+    let list: [PlayerAchievement]
+
+    enum CodingKeys: String, CodingKey {
+        case count
+        case list
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        count = try c.decodeIfPresent(Int.self, forKey: .count) ?? 0
+        list = try c.decodeIfPresent([PlayerAchievement].self, forKey: .list) ?? []
+    }
+}
+
+struct PlayerAchievementTournament: Codable, Sendable, Equatable {
+    let id: String
+    let level: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id = "tournament_id"
+        case level
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(String.self, forKey: .id) ?? ""
+        level = try c.decodeIfPresent(String.self, forKey: .level)
+    }
+}
+
+struct PlayerAchievementMatch: Codable, Sendable, Equatable {
+    let matchId: String
+
+    enum CodingKeys: String, CodingKey {
+        case matchId = "match_id"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        matchId = try c.decodeIfPresent(String.self, forKey: .matchId) ?? ""
+    }
+}
+
+struct PlayerAchievement: Codable, Sendable, Equatable {
+    let date: String?
+    let ranking: String?
+    let tournament: PlayerAchievementTournament?
+    let group: GroupInfo?
+    let lastMatch: PlayerAchievementMatch?
+    let matchCount: Int
+    let matchWinCount: Int
+
+    enum CodingKeys: String, CodingKey {
+        case date
+        case ranking
+        case tournament = "tournament_info"
+        case group = "tournament_group_info"
+        case lastMatch = "last_match"
+        case matchCount = "match_count"
+        case matchWinCount = "match_win_count"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        date = try c.decodeIfPresent(String.self, forKey: .date)
+        ranking = try c.decodeIfPresent(String.self, forKey: .ranking)
+        tournament = try c.decodeIfPresent(PlayerAchievementTournament.self, forKey: .tournament)
+        group = try c.decodeIfPresent(GroupInfo.self, forKey: .group)
+        lastMatch = try c.decodeIfPresent(PlayerAchievementMatch.self, forKey: .lastMatch)
+        matchCount = try c.decodeIfPresent(Int.self, forKey: .matchCount) ?? 0
+        matchWinCount = try c.decodeIfPresent(Int.self, forKey: .matchWinCount) ?? 0
+    }
+}
+
+struct PlayerTopStats: Codable, Sendable {
+    let matchCount: Int
+    let matchWinCount: Int
+    let roundCount: Int
+    let roundWinCount: Int
+
+    enum CodingKeys: String, CodingKey {
+        case matchCount = "match_count"
+        case matchWinCount = "match_win_count"
+        case roundCount = "round_count"
+        case roundWinCount = "round_win_count"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        matchCount = try c.decodeIfPresent(Int.self, forKey: .matchCount) ?? 0
+        matchWinCount = try c.decodeIfPresent(Int.self, forKey: .matchWinCount) ?? 0
+        roundCount = try c.decodeIfPresent(Int.self, forKey: .roundCount) ?? 0
+        roundWinCount = try c.decodeIfPresent(Int.self, forKey: .roundWinCount) ?? 0
+    }
+}
+
+struct PlayerStats: Codable, Sendable {
+    let acs: Double?
+    let adr: Double?
+    let kd: Double?
+    let kda: Double?
+    let kast: Double?
+    let kills: Int
+    let deaths: Int
+    let assists: Int
+    let maxKills: Int
+
+    enum CodingKeys: String, CodingKey {
+        case acs
+        case adr
+        case kd
+        case kda
+        case kast
+        case kills
+        case deaths
+        case assists
+        case maxKills = "max_kills"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        acs = try c.decodeIfPresent(Double.self, forKey: .acs)
+        adr = try c.decodeIfPresent(Double.self, forKey: .adr)
+        kd = try c.decodeIfPresent(Double.self, forKey: .kd)
+        kda = try c.decodeIfPresent(Double.self, forKey: .kda)
+        kast = try c.decodeIfPresent(Double.self, forKey: .kast)
+        kills = try c.decodeIfPresent(Int.self, forKey: .kills) ?? 0
+        deaths = try c.decodeIfPresent(Int.self, forKey: .deaths) ?? 0
+        assists = try c.decodeIfPresent(Int.self, forKey: .assists) ?? 0
+        maxKills = try c.decodeIfPresent(Int.self, forKey: .maxKills) ?? 0
+    }
+}
+
+struct PlayerStatsRequest: Encodable, Sendable {
+    let platform: String
+    let playerId: String
+    let tournamentIds: [String]
+
+    enum CodingKeys: String, CodingKey {
+        case platform
+        case playerId = "player_id"
+        case tournamentIds = "tournament_id"
+    }
+}
+
+struct PlayerCareerStats: Codable, Sendable, Equatable {
+    let matchCount: Int
+    let matchWinCount: Int
+    let roundCount: Int
+    let roundWinCount: Int
+    let kills: Int
+    let deaths: Int
+    let assists: Int
+    let maxKills: Int
+    let acs: Double?
+    let adr: Double?
+    let kd: Double?
+    let kda: Double?
+    let kast: Double?
+}
+
+struct PlayerHeroStat: Codable, Sendable, Equatable {
+    let hero: HeroInfo?
+    let rounds: Int
+    let acs: Double?
+    let kills: Int
+    let deaths: Int
+    let assists: Int
+    let adr: Double?
+
+    enum CodingKeys: String, CodingKey {
+        case hero
+        case rounds = "round_num"
+        case acs
+        case kills
+        case deaths
+        case assists
+        case adr
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        hero = try c.decodeIfPresent(HeroInfo.self, forKey: .hero)
+        rounds = try c.decodeIfPresent(Int.self, forKey: .rounds) ?? 0
+        acs = try c.decodeIfPresent(Double.self, forKey: .acs)
+        kills = try c.decodeIfPresent(Int.self, forKey: .kills) ?? 0
+        deaths = try c.decodeIfPresent(Int.self, forKey: .deaths) ?? 0
+        assists = try c.decodeIfPresent(Int.self, forKey: .assists) ?? 0
+        adr = try c.decodeIfPresent(Double.self, forKey: .adr)
+    }
+}
+
+struct PlayerHeroData: Codable, Sendable, Equatable {
+    let heroes: [PlayerHeroStat]
+
+    enum CodingKeys: String, CodingKey {
+        case heroes = "hero_list"
+    }
+
+    init(heroes: [PlayerHeroStat] = []) {
+        self.heroes = heroes
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        heroes = try c.decodeIfPresent([PlayerHeroStat].self, forKey: .heroes) ?? []
+    }
+}
+
+struct PlayerCareerRequest: Encodable, Sendable {
+    let gameId: String
+    let platform: String
+    let playerId: String
+    let page: Int
+    let pageSize: Int
+
+    enum CodingKeys: String, CodingKey {
+        case gameId = "game_id"
+        case platform
+        case playerId = "player_id"
+        case page
+        case pageSize = "page_size"
+    }
+}

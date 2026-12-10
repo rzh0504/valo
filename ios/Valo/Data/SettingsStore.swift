@@ -79,6 +79,14 @@ func effectiveHiddenSeries(stored: Set<String>?, revision: Int) -> Set<String> {
     return result
 }
 
+/// 赛事页持久化筛选条件
+struct TournamentSavedFilters: Equatable, Sendable {
+    var zone: String = TournamentZones.all
+    var level: String? = nil
+    var year: Int? = nil
+    var status: Int = 0
+}
+
 /// 应用设置（UserDefaults 持久化 + @Observable 响应式更新）
 @MainActor
 @Observable
@@ -89,6 +97,11 @@ final class SettingsStore {
         static let hiddenSeriesRevision = "valo.schedule_hidden_series_revision"
         static let scheduleZones = "valo.schedule_zones"
         static let scheduleLevels = "valo.schedule_levels"
+        static let tournamentFiltersSaved = "valo.tournament_filters_saved"
+        static let tournamentZone = "valo.tournament_zone"
+        static let tournamentLevel = "valo.tournament_level"
+        static let tournamentYear = "valo.tournament_year"
+        static let tournamentStatus = "valo.tournament_status"
     }
 
     private let defaults: UserDefaults
@@ -100,6 +113,8 @@ final class SettingsStore {
     }
 
     var scheduleFilter: ScheduleFilterSettings
+    var tournamentFiltersSaved: Bool
+    var tournamentFilters: TournamentSavedFilters
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -115,6 +130,18 @@ final class SettingsStore {
             hiddenSeries: effectiveHiddenSeries(stored: storedSeries, revision: revision),
             zones: zones,
             levels: levels
+        )
+
+        self.tournamentFiltersSaved = defaults.bool(forKey: Keys.tournamentFiltersSaved)
+        let savedZone = defaults.string(forKey: Keys.tournamentZone) ?? TournamentZones.all
+        let savedLevel = defaults.string(forKey: Keys.tournamentLevel)
+        let savedYear = defaults.object(forKey: Keys.tournamentYear) as? Int
+        let savedStatus = defaults.integer(forKey: Keys.tournamentStatus)
+        self.tournamentFilters = TournamentSavedFilters(
+            zone: savedZone,
+            level: (savedLevel?.isEmpty == false) ? savedLevel : nil,
+            year: savedYear,
+            status: savedStatus
         )
     }
 
@@ -151,5 +178,26 @@ final class SettingsStore {
         }
         scheduleFilter.levels = next
         defaults.set(Array(next), forKey: Keys.scheduleLevels)
+    }
+
+    func setTournamentFiltersSaved(_ saved: Bool) {
+        tournamentFiltersSaved = saved
+        defaults.set(saved, forKey: Keys.tournamentFiltersSaved)
+    }
+
+    func setTournamentFilters(_ filters: TournamentSavedFilters) {
+        tournamentFilters = filters
+        defaults.set(filters.zone, forKey: Keys.tournamentZone)
+        if let level = filters.level, !level.isEmpty {
+            defaults.set(level, forKey: Keys.tournamentLevel)
+        } else {
+            defaults.removeObject(forKey: Keys.tournamentLevel)
+        }
+        if let year = filters.year {
+            defaults.set(year, forKey: Keys.tournamentYear)
+        } else {
+            defaults.removeObject(forKey: Keys.tournamentYear)
+        }
+        defaults.set(filters.status, forKey: Keys.tournamentStatus)
     }
 }

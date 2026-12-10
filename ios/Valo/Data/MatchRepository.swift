@@ -92,16 +92,26 @@ final class MatchRepository: Sendable {
     static let detailTtl: Int64 = 15 * 60_000
     static let finishedTtl: Int64 = 7 * dayMillis
     static let tournamentTtl: Int64 = 6 * hourMillis
+    static let longTtl: Int64 = 12 * hourMillis
+    static let statsTtl: Int64 = 3 * hourMillis
     static let snapshotTtl: Int64 = 24 * hourMillis
 
     private static let pageSize = 100
     private static let maxPages = 3
     private static let tournamentPageSize = 500
+    private static let rewardPageSize = 50
+    private static let maxRewardPages = 10
     private static let sortAsc = 1
+    private static let sortDesc = 2
 
     private struct WindowKey: Hashable, Sendable {
         let start: Int64
         let end: Int64
+    }
+
+    private struct IntegralKey: Hashable, Sendable {
+        let tournamentId: String
+        let stageId: String
     }
 
     struct HomeWarmData: Sendable {
@@ -114,10 +124,24 @@ final class MatchRepository: Sendable {
     private let store: SnapshotStore
 
     private let windowCache = TtlCache<WindowKey, [MatchItem]>(ttlMillis: windowTtl)
+    private let pageCache = TtlCache<Int, MatchListData>(ttlMillis: windowTtl)
+    private let tournamentMatchesCache = TtlCache<String, [MatchItem]>(ttlMillis: windowTtl)
+    private let tournamentStagesCache = TtlCache<String, [TournamentStage]>(ttlMillis: tournamentTtl)
+    private let tournamentIntegralCache = TtlCache<IntegralKey, [IntegralGroup]>(ttlMillis: tournamentTtl)
     private let detailCache = TtlCache<String, MatchItem>(ttlMillis: detailTtl)
     private let roundCache = TtlCache<String, RoundData>(ttlMillis: detailTtl)
     private let fightCache = TtlCache<String, FightHistoryData>(ttlMillis: detailTtl)
     private let mapForesightCache = TtlCache<String, [MapRecord]>(ttlMillis: detailTtl)
+    private let teamBaseCache = TtlCache<String, TeamBase>(ttlMillis: longTtl)
+    private let teamRosterCache = TtlCache<String, TeamRoster>(ttlMillis: longTtl)
+    private let teamStatsCache = TtlCache<String, TeamStats>(ttlMillis: statsTtl)
+    private let teamRecordCache = TtlCache<String, TeamRecord>(ttlMillis: longTtl)
+    private let teamRewardsCache = TtlCache<String, [TeamReward]>(ttlMillis: longTtl)
+    private let playerBaseCache = TtlCache<String, PlayerBase>(ttlMillis: longTtl)
+    private let playerAchievementsCache = TtlCache<String, [PlayerAchievement]>(ttlMillis: longTtl)
+    private let playerCareerCache = TtlCache<String, [PlayerCareer]>(ttlMillis: longTtl)
+    private let playerCareerStatsCache = TtlCache<String, PlayerCareerStats>(ttlMillis: statsTtl)
+    private let playerHeroCache = TtlCache<String, PlayerHeroData>(ttlMillis: statsTtl)
     private let gameMapCache = TtlCache<String, Set<String>>(ttlMillis: dayMillis)
     private let tournamentListCache = TtlCache<String, [TournamentItem]>(ttlMillis: tournamentTtl)
     private let filterMetaCache = TtlCache<String, [String: TournamentFilterMeta]>(ttlMillis: dayMillis)
@@ -363,5 +387,189 @@ final class MatchRepository: Sendable {
         }
         var seen = Set<String>()
         return all.filter { seen.insert($0.id).inserted }
+    }
+
+    // MARK: - 赛事详情 / 战队 / 选手
+
+    /// 整站比赛分页（按开始时间倒序，供战队赛程页回溯）
+    func recentMatchesPage(_ page: Int, force: Bool = false) async throws -> MatchListData {
+        try await pageCache.get(key: page, force: force) {
+            try await self.api.matchList(
+                MatchListRequest(
+                    gameId: HaojiaoApi.gameId,
+                    page: page,
+                    pageSize: Self.pageSize,
+                    platform: "web",
+                    matchStatus: [MatchStatus.scheduled, MatchStatus.live, MatchStatus.finished],
+                    sortByStartTime: Self.sortDesc,
+                    startTime: nil,
+                    endTime: nil,
+                    tournamentId: nil
+                )
+            )
+        }
+    }
+
+    /// 某赛事的全部比赛（升序）
+    func tournamentMatches(tournamentId: String, force: Bool = false) async throws -> [MatchItem] {
+        try await tournamentMatchesCache.get(key: tournamentId, force: force) {
+            try await self.fetchTournamentPages(tournamentId: tournamentId)
+        }
+    }
+
+    /// 赛事阶段与分组
+    func tournamentStages(tournamentId: String, force: Bool = false) async throws -> [TournamentStage] {
+        try await tournamentStagesCache.get(key: tournamentId, force: force) {
+            try await self.api.tournamentStages(tournamentId: tournamentId)
+        }
+    }
+
+    /// 阶段积分榜
+    func tournamentIntegral(tournamentId: String, stageId: String, force: Bool = false) async throws -> [IntegralGroup] {
+        try await tournamentIntegralCache.get(
+            key: IntegralKey(tournamentId: tournamentId, stageId: stageId),
+            force: force
+        ) {
+            try await self.api.tournamentIntegral(tournamentId: tournamentId, stageId: stageId)
+        }
+    }
+
+    func teamBase(teamId: String, force: Bool = false) async throws -> TeamBase {
+        try await teamBaseCache.get(key: teamId, force: force) {
+            try await self.api.teamBase(teamId: teamId)
+        }
+    }
+
+    func teamRoster(teamId: String, force: Bool = false) async throws -> TeamRoster {
+        try await teamRosterCache.get(key: teamId, force: force) {
+            try await self.api.teamRoster(teamId: teamId)
+        }
+    }
+
+    func teamStats(teamId: String, force: Bool = false) async throws -> TeamStats {
+        try await teamStatsCache.get(key: teamId, force: force) {
+            try await self.api.teamStats(teamId: teamId)
+        }
+    }
+
+    func teamRecord(teamId: String, force: Bool = false) async throws -> TeamRecord {
+        try await teamRecordCache.get(key: teamId, force: force) {
+            try await self.api.teamRecord(teamId: teamId)
+        }
+    }
+
+    func teamRewards(teamId: String, force: Bool = false) async throws -> [TeamReward] {
+        try await teamRewardsCache.get(key: teamId, force: force) {
+            try await self.fetchRewards(teamId: teamId)
+        }
+    }
+
+    func playerBase(playerId: String, force: Bool = false) async throws -> PlayerBase {
+        try await playerBaseCache.get(key: playerId, force: force) {
+            try await self.api.playerBase(playerId: playerId)
+        }
+    }
+
+    func playerAchievements(playerId: String, force: Bool = false) async throws -> [PlayerAchievement] {
+        try await playerAchievementsCache.get(key: playerId, force: force) {
+            let data = try await self.api.playerAchievements(playerId: playerId)
+            return data.list.sorted { ($0.date ?? "") > ($1.date ?? "") }
+        }
+    }
+
+    func playerCareerStats(playerId: String, force: Bool = false) async throws -> PlayerCareerStats {
+        try await playerCareerStatsCache.get(key: playerId, force: force) {
+            let achievements = try await self.playerAchievements(playerId: playerId, force: force)
+            var seenIds = Set<String>()
+            let sTournamentIds = achievements
+                .compactMap(\.tournament)
+                .filter { $0.level == "S" && !$0.id.isEmpty }
+                .map(\.id)
+                .filter { seenIds.insert($0).inserted }
+            let totals = try await self.api.playerTopStats(playerId: playerId)
+            let stats: PlayerStats?
+            if sTournamentIds.isEmpty {
+                stats = nil
+            } else {
+                stats = try? await self.api.playerStats(playerId: playerId, tournamentIds: sTournamentIds)
+            }
+            return PlayerCareerStats(
+                matchCount: totals.matchCount,
+                matchWinCount: totals.matchWinCount,
+                roundCount: totals.roundCount,
+                roundWinCount: totals.roundWinCount,
+                kills: stats?.kills ?? 0,
+                deaths: stats?.deaths ?? 0,
+                assists: stats?.assists ?? 0,
+                maxKills: stats?.maxKills ?? 0,
+                acs: stats?.acs,
+                adr: stats?.adr,
+                kd: stats?.kd,
+                kda: stats?.kda,
+                kast: stats?.kast
+            )
+        }
+    }
+
+    func playerHeroStats(playerId: String, force: Bool = false) async throws -> PlayerHeroData {
+        try await playerHeroCache.get(key: playerId, force: force) {
+            let data = try await self.api.playerHeroData(playerId: playerId)
+            return PlayerHeroData(heroes: data.heroes.sorted { $0.rounds > $1.rounds })
+        }
+    }
+
+    func playerCareer(playerId: String, force: Bool = false) async throws -> [PlayerCareer] {
+        try await playerCareerCache.get(key: playerId, force: force) {
+            let list = try await self.api.playerCareer(playerId: playerId)
+            return list
+                .filter { $0.careerType == 1 }
+                .sorted { ($0.startDate ?? "") > ($1.startDate ?? "") }
+        }
+    }
+
+    private func fetchTournamentPages(tournamentId: String) async throws -> [MatchItem] {
+        var all: [MatchItem] = []
+        var page = 1
+        var count = Int.max
+        while page <= Self.maxPages && all.count < count {
+            let data = try await api.matchList(
+                MatchListRequest(
+                    gameId: HaojiaoApi.gameId,
+                    page: page,
+                    pageSize: Self.pageSize,
+                    platform: "web",
+                    matchStatus: [MatchStatus.scheduled, MatchStatus.live, MatchStatus.finished],
+                    sortByStartTime: Self.sortAsc,
+                    startTime: nil,
+                    endTime: nil,
+                    tournamentId: tournamentId
+                )
+            )
+            count = data.count
+            all.append(contentsOf: data.list)
+            if data.list.isEmpty { break }
+            page += 1
+        }
+        var seen = Set<String>()
+        return all
+            .filter { seen.insert($0.id).inserted }
+            .sorted { $0.startTime < $1.startTime }
+    }
+
+    private func fetchRewards(teamId: String) async throws -> [TeamReward] {
+        var all: [TeamReward] = []
+        var page = 1
+        var count = Int.max
+        while page <= Self.maxRewardPages && all.count < count {
+            let data = try await api.teamRewards(teamId: teamId, page: page, pageSize: Self.rewardPageSize)
+            count = data.count
+            all.append(contentsOf: data.list)
+            if data.list.isEmpty { break }
+            page += 1
+        }
+        var seen = Set<String>()
+        return all
+            .filter { !$0.id.isEmpty && seen.insert($0.id).inserted }
+            .sorted { $0.rewardTime > $1.rewardTime }
     }
 }

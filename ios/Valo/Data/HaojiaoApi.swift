@@ -97,6 +97,155 @@ final class HaojiaoApi: Sendable {
         try await postJson("\(Self.base)/wiki/api/v1/tournament/list", body: request)
     }
 
+    /// 赛事阶段与分组
+    func tournamentStages(tournamentId: String) async throws -> [TournamentStage] {
+        try await get(
+            "\(Self.base)/wiki/api/v1/tournament/stage_with_group",
+            query: [
+                URLQueryItem(name: "game_id", value: Self.gameId),
+                URLQueryItem(name: "platform", value: "web"),
+                URLQueryItem(name: "tournament_id", value: tournamentId),
+            ]
+        )
+    }
+
+    /// 阶段积分榜
+    func tournamentIntegral(tournamentId: String, stageId: String) async throws -> [IntegralGroup] {
+        try await get(
+            "\(Self.base)/wiki/api/v1/tournament/integral/table/v2",
+            query: [
+                URLQueryItem(name: "tournament_id", value: tournamentId),
+                URLQueryItem(name: "stage_id", value: stageId),
+            ]
+        )
+    }
+
+    /// 战队基础信息
+    func teamBase(teamId: String) async throws -> TeamBase {
+        try await get(
+            "\(Self.base)/wiki/api/v1/team/base",
+            query: [
+                URLQueryItem(name: "team_id", value: teamId),
+                URLQueryItem(name: "platform", value: "web"),
+            ]
+        )
+    }
+
+    /// 战队名单（现役 / 前成员 / 经理教练组）
+    func teamRoster(teamId: String) async throws -> TeamRoster {
+        try await get(
+            "\(Self.base)/wiki/api/v1/team/roster",
+            query: [
+                URLQueryItem(name: "team_id", value: teamId),
+                URLQueryItem(name: "platform", value: "web"),
+            ]
+        )
+    }
+
+    /// 战队近期数据（full=false）
+    func teamStats(teamId: String) async throws -> TeamStats {
+        try await get(
+            "\(Self.base)/wiki/api/v1/team/get_stats",
+            query: [
+                URLQueryItem(name: "team_id", value: teamId),
+                URLQueryItem(name: "full", value: "false"),
+            ]
+        )
+    }
+
+    /// 全队史总战绩（POST）
+    func teamRecord(teamId: String) async throws -> TeamRecord {
+        try await postJson(
+            "\(Self.base)/wiki/api/v1/tournament/get_team_record",
+            body: TeamStatsRequest(teamId: teamId, gameId: Self.gameId)
+        )
+    }
+
+    /// 战队赛事名次与奖金（分页）
+    func teamRewards(teamId: String, page: Int, pageSize: Int) async throws -> TeamRewardData {
+        try await get(
+            "\(Self.base)/wiki/api/v1/team/reward",
+            query: [
+                URLQueryItem(name: "team_id", value: teamId),
+                URLQueryItem(name: "full", value: "false"),
+                URLQueryItem(name: "page", value: String(page)),
+                URLQueryItem(name: "page_size", value: String(pageSize)),
+                URLQueryItem(name: "platform", value: "web"),
+            ]
+        )
+    }
+
+    /// 选手基础资料
+    func playerBase(playerId: String) async throws -> PlayerBase {
+        try await get(
+            "\(Self.base)/wiki/api/v1/player/base",
+            query: [
+                URLQueryItem(name: "player_id", value: playerId),
+                URLQueryItem(name: "game_id", value: Self.gameId),
+                URLQueryItem(name: "platform", value: "web"),
+            ]
+        )
+    }
+
+    /// 选手赛事成绩
+    func playerAchievements(playerId: String) async throws -> PlayerAchievementData {
+        try await get(
+            "\(Self.base)/wiki/api/v1/player/achievement",
+            query: [
+                URLQueryItem(name: "player_id", value: playerId),
+                URLQueryItem(name: "game_id", value: Self.gameId),
+                URLQueryItem(name: "platform", value: "h5"),
+                URLQueryItem(name: "page", value: "1"),
+                URLQueryItem(name: "page_size", value: "9999"),
+            ]
+        )
+    }
+
+    /// 生涯数据 · S 级赛事总场次/回合
+    func playerTopStats(playerId: String) async throws -> PlayerTopStats {
+        try await get(
+            "\(Self.base)/wiki/api/v1/player/get_top_tournament_stats",
+            query: [
+                URLQueryItem(name: "platform", value: "h5"),
+                URLQueryItem(name: "player_id", value: playerId),
+            ]
+        )
+    }
+
+    /// 生涯数据 · 指定赛事汇总的个人指标（POST）
+    func playerStats(playerId: String, tournamentIds: [String]) async throws -> PlayerStats {
+        try await postJson(
+            "\(Self.base)/wiki/api/v1/player/get_stats",
+            body: PlayerStatsRequest(platform: "h5", playerId: playerId, tournamentIds: tournamentIds)
+        )
+    }
+
+    /// 选手常用特工（近三个月）
+    func playerHeroData(playerId: String) async throws -> PlayerHeroData {
+        try await get(
+            "\(Self.base)/wiki/api/v1/player/get_valorant_hero_data",
+            query: [
+                URLQueryItem(name: "platform", value: "h5"),
+                URLQueryItem(name: "player_id", value: playerId),
+                URLQueryItem(name: "full", value: "false"),
+            ]
+        )
+    }
+
+    /// 选手职业生涯（POST）
+    func playerCareer(playerId: String) async throws -> [PlayerCareer] {
+        try await postJson(
+            "\(Self.base)/wiki/api/v1/player/career_info",
+            body: PlayerCareerRequest(
+                gameId: Self.gameId,
+                platform: "web",
+                playerId: playerId,
+                page: 1,
+                pageSize: 100
+            )
+        )
+    }
+
     // MARK: - 内部请求构造与解密
 
     private func get<T: Decodable>(_ urlString: String, query: [URLQueryItem]) async throws -> T {
