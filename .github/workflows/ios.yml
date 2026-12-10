@@ -1,0 +1,89 @@
+# iOS 原生客户端（SwiftUI / iOS 26+）编译、单测与模拟器截图验证
+name: iOS CI
+
+on:
+  push:
+    branches: ["ios"]
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios.yml"
+  pull_request:
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+
+jobs:
+  build-test-screenshot:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: 查看 Xcode 与可用模拟器
+        run: |
+          xcodebuild -version
+          xcrun simctl list runtimes
+
+      - name: 安装 XcodeGen 并生成 Valo.xcodeproj
+        run: |
+          brew install xcodegen
+          cd ios
+          xcodegen generate
+
+      - name: 选择可用 iPhone 模拟器
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)
+          for runtime, devices in sorted(data.get("devices", {}).items(), reverse=True):
+              if "iOS" not in runtime:
+                  continue
+              for d in devices:
+                  if d.get("isAvailable") and "iPhone" in d.get("name", ""):
+                      print(d["udid"])
+                      sys.exit(0)
+          sys.exit(1)
+          ')
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          echo "Selected simulator UDID: $UDID"
+
+      - name: 编译并运行单元测试（ValoTests）
+        run: |
+          xcodebuild test \
+            -project ios/Valo.xcodeproj \
+            -scheme Valo \
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath "$PWD/ios/build/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: 构建模拟器包（Debug）并截取首屏
+        run: |
+          APP_PATH=$(find ios/build/DerivedData/Build/Products -maxdepth 2 -type d -name "Valo.app" | head -n 1)
+          if [ -z "$APP_PATH" ]; then
+            echo "::error::未找到 Valo.app"
+            exit 1
+          fi
+          UDID="${{ steps.sim.outputs.udid }}"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" "$APP_PATH"
+          xcrun simctl launch "$UDID" com.rzh.valo
+          sleep 6
+          mkdir -p ios/build/screenshots
+          xcrun simctl io "$UDID" screenshot ios/build/screenshots/home.png
+          xcrun simctl shutdown "$UDID" || true
+
+          # 打包 .app 供 Appetize 等云模拟器体验
+          cd "$(dirname "$APP_PATH")"
+          zip -qr "$GITHUB_WORKSPACE/ios/build/Valo-ios-simulator.zip" "$(basename "$APP_PATH")"
+
+      - name: 上传模拟器包与截图
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: valo-ios-ci
+          path: |
+            ios/build/screenshots/*.png
+            ios/build/Valo-ios-simulator.zip
+          if-no-files-found: ignore

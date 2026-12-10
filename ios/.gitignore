@@ -1,0 +1,9 @@
+# XcodeGen 生成，不入库
+Valo.xcodeproj/
+Valo/Info.plist
+*.xcworkspace/
+DerivedData/
+build/
+.DS_Store
+xcuserdata/
+*.xcuserstate

@@ -1,0 +1,209 @@
+import SwiftUI
+
+struct ScheduleView: View {
+    @Binding var bottomAction: ScheduleBottomAction?
+
+    @Environment(AppContainer.self) private var container
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var viewModel: ScheduleViewModel?
+    @State private var showDatePicker = false
+    @State private var todayHeaderVisible = true
+
+    private struct ActionSyncKey: Equatable {
+        let show: Bool
+        let isCustomWindow: Bool
+        let todayId: String?
+    }
+
+    var body: some View {
+        Group {
+            if let vm = viewModel {
+                content(vm)
+            } else {
+                ValoStyle.groupedBackground.ignoresSafeArea()
+            }
+        }
+        .navigationTitle("赛程")
+        .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                NavigationLink(value: Route.scheduleFilter) {
+                    Image(systemName: "line.3.horizontal.decrease")
+                        .foregroundStyle((viewModel?.filterActive == true) ? Color.accentColor : Color.primary)
+                }
+                .accessibilityLabel("赛程过滤")
+
+                Button {
+                    showDatePicker = true
+                } label: {
+                    Image(systemName: "calendar")
+                        .foregroundStyle(Color.accentColor)
+                }
+                .accessibilityLabel("选择日期")
+            }
+        }
+        .sheet(isPresented: $showDatePicker) {
+            DateRangePickerSheet(
+                initialStart: viewModel?.customStart,
+                initialEnd: viewModel?.customEnd
+            ) { start, end in
+                viewModel?.setCustomRange(start: start, end: end)
+            }
+        }
+        .task {
+            if viewModel == nil {
+                let vm = ScheduleViewModel(
+                    repository: container.repository,
+                    settingsStore: container.settingsStore
+                )
+                viewModel = vm
+                vm.onAppear()
+            } else {
+                viewModel?.onResume()
+            }
+        }
+        .onChange(of: container.settingsStore.scheduleFilter) { _, _ in
+            viewModel?.onFilterSettingsChanged()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                viewModel?.onResume()
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func content(_ vm: ScheduleViewModel) -> some View {
+        let todayDay = vm.days.first(where: \.isToday)
+        let showAction = vm.isCustomWindow || (todayDay != nil && !todayHeaderVisible)
+        let syncKey = ActionSyncKey(show: showAction, isCustomWindow: vm.isCustomWindow, todayId: todayDay?.id)
+
+        ScrollViewReader { proxy in
+            Group {
+                if vm.loading {
+                    scheduleSkeleton
+                } else if let err = vm.error, vm.days.isEmpty {
+                    ScrollView {
+                        ErrorPane(message: err) { vm.retry() }
+                            .padding(.top, 80)
+                    }
+                    .background(ValoStyle.groupedBackground)
+                    .refreshable { await vm.refresh() }
+                } else {
+                    scheduleList(vm)
+                }
+            }
+            .onChange(of: syncKey, initial: true) { _, key in
+                guard key.show else {
+                    bottomAction = nil
+                    return
+                }
+                bottomAction = ScheduleBottomAction(
+                    title: key.isCustomWindow ? "回到近期" : "回到今天",
+                    systemImage: key.isCustomWindow ? "arrow.uturn.backward" : "scope"
+                ) {
+                    if vm.isCustomWindow {
+                        vm.backToDefault()
+                    } else if let todayId = key.todayId {
+                        withAnimation {
+                            proxy.scrollTo(todayId, anchor: .top)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var scheduleSkeleton: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 12) {
+                ForEach(0..<2, id: \.self) { group in
+                    Capsule()
+                        .fill(Color(.systemGray4))
+                        .frame(width: group == 0 ? 112 : 96, height: 16)
+                        .padding(.vertical, 8)
+                    SkeletonMatchCard()
+                    SkeletonMatchCard()
+                }
+            }
+            .padding(.horizontal, ValoStyle.pageHorizontalPadding)
+            .padding(.top, 4)
+        }
+        .background(ValoStyle.groupedBackground)
+    }
+
+    private func scheduleList(_ vm: ScheduleViewModel) -> some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 12) {
+                if vm.isCustomWindow, let start = vm.customStart {
+                    let end = vm.customEnd ?? start
+                    let label = start == end
+                        ? formatCnDate(start)
+                        : "\(formatCnDate(start)) – \(formatCnDate(end))"
+                    Text("已选日期：\(label)")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 4)
+                }
+
+                if vm.days.isEmpty {
+                    VStack(spacing: 10) {
+                        Text(vm.filterActive ? "当前过滤条件下暂无比赛" : "该时间段内暂无比赛")
+                            .font(.body)
+                            .foregroundStyle(.secondary)
+                        if vm.filterActive {
+                            NavigationLink(value: Route.scheduleFilter) {
+                                Text("调整过滤")
+                                    .font(.subheadline.weight(.medium))
+                            }
+                            .buttonStyle(.glass)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 64)
+                } else {
+                    ForEach(vm.days) { day in
+                        dayHeader(day)
+                            .id(day.id)
+                            .onAppear {
+                                if day.isToday { todayHeaderVisible = true }
+                            }
+                            .onDisappear {
+                                if day.isToday { todayHeaderVisible = false }
+                            }
+
+                        ForEach(day.matches) { match in
+                            NavigationLink(value: Route.match(match.id)) {
+                                MatchCard(item: match)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, ValoStyle.pageHorizontalPadding)
+            .padding(.top, 4)
+            .padding(.bottom, 24)
+        }
+        .background(ValoStyle.groupedBackground)
+        .refreshable {
+            await vm.refresh()
+        }
+    }
+
+    private func dayHeader(_ day: DayGroup) -> some View {
+        HStack(spacing: 6) {
+            Text(day.isToday ? "今天" : formatCnDateWithWeekday(day.date))
+                .font(.body.weight(.semibold))
+                .foregroundStyle(Color.accentColor)
+            if day.isToday {
+                Text(formatCnDateWithWeekday(day.date))
+                    .font(.body)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+        }
+        .padding(.vertical, 6)
+        .padding(.horizontal, 4)
+    }
+}
