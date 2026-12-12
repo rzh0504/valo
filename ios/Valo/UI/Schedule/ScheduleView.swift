@@ -62,6 +62,11 @@ struct ScheduleView: View {
                 viewModel?.onResume()
             }
         }
+        .onAppear {
+            if viewModel != nil {
+                viewModel?.onResume()
+            }
+        }
         .onChange(of: container.settingsStore.scheduleFilter) { _, _ in
             viewModel?.onFilterSettingsChanged()
         }

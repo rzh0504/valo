@@ -30,6 +30,12 @@ struct HomeView: View {
                 viewModel?.onResume()
             }
         }
+        .onAppear {
+            if viewModel != nil {
+                nowMs = nowMillis()
+                viewModel?.onResume()
+            }
+        }
         .onChange(of: container.settingsStore.scheduleFilter) { _, _ in
             viewModel?.onFilterSettingsChanged()
         }

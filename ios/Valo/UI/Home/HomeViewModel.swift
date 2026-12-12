@@ -25,6 +25,7 @@ final class HomeViewModel {
     private var hasFreshNetworkData = false
     private var firstDataReady = false
     private var lastRequestedAt: Int64 = 0
+    private var lastAppliedFilter: ScheduleFilterSettings? = nil
     private var loadTask: Task<Void, Never>? = nil
     private var started = false
 
@@ -43,6 +44,9 @@ final class HomeViewModel {
     }
 
     func onResume() {
+        if lastAppliedFilter != settingsStore.scheduleFilter {
+            onFilterSettingsChanged()
+        }
         if nowMillis() - lastRequestedAt > MatchRepository.windowTtl {
             load(force: false)
         }
@@ -160,7 +164,9 @@ final class HomeViewModel {
     private func recompute(date: CNDate? = nil, loading: Bool? = nil, error: String? = nil) {
         let visible: [MatchItem]
         if let rawItems {
-            visible = filterBySchedule(rawItems, meta: filterMeta, settings: settingsStore.scheduleFilter)
+            let currentFilter = settingsStore.scheduleFilter
+            lastAppliedFilter = currentFilter
+            visible = filterBySchedule(rawItems, meta: filterMeta, settings: currentFilter)
         } else if let snapshotDisplayItems {
             visible = snapshotDisplayItems
         } else {

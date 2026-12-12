@@ -30,6 +30,7 @@ final class ScheduleViewModel {
     private var items: [MatchItem] = []
     private var filterMeta: [String: TournamentFilterMeta] = [:]
     private var lastRequestedAt: Int64 = 0
+    private var lastAppliedFilter: ScheduleFilterSettings? = nil
     private var filterReady = false
     private var started = false
     private var loadTask: Task<Void, Never>? = nil
@@ -50,6 +51,9 @@ final class ScheduleViewModel {
 
     func onResume() {
         guard filterReady else { return }
+        if lastAppliedFilter != settingsStore.scheduleFilter {
+            onFilterSettingsChanged()
+        }
         if nowMillis() - lastRequestedAt > MatchRepository.windowTtl {
             load(force: false)
         }
@@ -157,7 +161,9 @@ final class ScheduleViewModel {
 
     private func recompute(loading: Bool? = nil, error: String? = nil) {
         let today = todayCn()
-        let filtered = filterBySchedule(items, meta: filterMeta, settings: settingsStore.scheduleFilter)
+        let currentFilter = settingsStore.scheduleFilter
+        lastAppliedFilter = currentFilter
+        let filtered = filterBySchedule(items, meta: filterMeta, settings: currentFilter)
         var grouped: [CNDate: [MatchItem]] = [:]
         for match in filtered {
             let d = epochToCNDate(match.startTime)
