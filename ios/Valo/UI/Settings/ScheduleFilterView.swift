@@ -30,7 +30,7 @@ struct ScheduleFilterView: View {
                             HStack(spacing: 12) {
                                 TeamLogo(path: option.icon, size: 28, cornerRadius: 7)
                                 Text(option.label)
-                                    .foregroundStyle(.primary)
+                                    .foregroundStyle(Color.primary)
                                 Spacer()
                                 choiceMark(selected)
                             }
@@ -51,7 +51,7 @@ struct ScheduleFilterView: View {
                         } label: {
                             HStack {
                                 Text("\(level)级")
-                                    .foregroundStyle(.primary)
+                                    .foregroundStyle(Color.primary)
                                 Spacer()
                                 choiceMark(selected)
                             }
@@ -73,7 +73,7 @@ struct ScheduleFilterView: View {
                             HStack(spacing: 12) {
                                 TeamLogo(path: series.icon, size: 28, cornerRadius: 7)
                                 Text(series.label)
-                                    .foregroundStyle(.primary)
+                                    .foregroundStyle(Color.primary)
                                 Spacer()
                                 choiceMark(selected)
                             }
