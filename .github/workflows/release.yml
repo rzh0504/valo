@@ -26,7 +26,7 @@ jobs:
           chmod +x gradlew
           ./gradlew :shared:testDebugUnitTest
 
-  # 先建 Release（带自动变更说明），Android 构建 job 再附加产物
+  # 先建 Release（带自动变更说明），Android 与 iOS 构建 job 并行附加产物
   create-release:
     needs: test
     runs-on: ubuntu-24.04
@@ -75,7 +75,53 @@ jobs:
       - name: 以 tag 命名产物
         run: cp androidApp/build/outputs/apk/release/androidApp-release.apk "valo-${GITHUB_REF_NAME}.apk"
 
-      - name: 上传到 GitHub Release
+      - name: 上传 APK 到 GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           files: valo-${{ github.ref_name }}.apk
+
+  ios:
+    needs: create-release
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: 安装 XcodeGen 并生成 Valo.xcodeproj
+        run: |
+          brew install xcodegen
+          cd ios
+          xcodegen generate
+
+      - name: 构建无签名 Release Archive（版本号取自 tag）
+        run: |
+          xcodebuild archive \
+            -project ios/Valo.xcodeproj \
+            -scheme Valo \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath "$PWD/ios/build/Valo.xcarchive" \
+            MARKETING_VERSION="${GITHUB_REF_NAME#v}" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_ENTITLEMENTS="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=NO
+
+      - name: 打包无签名 IPA 并以 tag 命名
+        run: |
+          APP_PATH="$PWD/ios/build/Valo.xcarchive/Products/Applications/Valo.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "::error::未找到 $APP_PATH"
+            exit 1
+          fi
+          STAGE_DIR="$PWD/ios/build/ipa-stage"
+          rm -rf "$STAGE_DIR"
+          mkdir -p "$STAGE_DIR/Payload"
+          cp -R "$APP_PATH" "$STAGE_DIR/Payload/"
+          cd "$STAGE_DIR"
+          zip -qr "$GITHUB_WORKSPACE/valo-${GITHUB_REF_NAME}-ios-unsigned.ipa" Payload
+
+      - name: 上传 IPA 到 GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: valo-${{ github.ref_name }}-ios-unsigned.ipa
