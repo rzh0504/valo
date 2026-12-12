@@ -44,6 +44,9 @@ final class HomeViewModel {
     }
 
     func onResume() {
+        if filterMeta.isEmpty {
+            Task { await refreshFilterMeta(force: false) }
+        }
         if lastAppliedFilter != settingsStore.scheduleFilter {
             onFilterSettingsChanged()
         }
@@ -53,9 +56,12 @@ final class HomeViewModel {
     }
 
     func onFilterSettingsChanged() {
-        guard rawItems != nil else { return }
-        recompute()
-        persistSnapshot()
+        if rawItems != nil {
+            recompute()
+            persistSnapshot()
+        } else if started {
+            load(force: false)
+        }
     }
 
     func toggleFilter(_ status: Int) {
@@ -95,24 +101,28 @@ final class HomeViewModel {
 
         // 2. 并发拉取过滤元数据
         Task {
-            if let cached = await repository.cachedFilterMeta() {
-                filterMeta = cached
-                if rawItems != nil {
-                    recompute()
-                    persistSnapshot()
-                }
-            }
-            if let latest = try? await repository.tournamentFilterMeta(), latest != filterMeta {
-                filterMeta = latest
-                if rawItems != nil {
-                    recompute()
-                    persistSnapshot()
-                }
-            }
+            await refreshFilterMeta(force: false)
         }
 
         // 3. 立即发起今日赛程联网请求
         load(force: false)
+    }
+
+    private func refreshFilterMeta(force: Bool) async {
+        if filterMeta.isEmpty, let cached = await repository.cachedFilterMeta(), !cached.isEmpty {
+            filterMeta = cached
+            if rawItems != nil {
+                recompute()
+                persistSnapshot()
+            }
+        }
+        if let latest = try? await repository.tournamentFilterMeta(force: force), !latest.isEmpty, latest != filterMeta {
+            filterMeta = latest
+            if rawItems != nil {
+                recompute()
+                persistSnapshot()
+            }
+        }
     }
 
     private func load(force: Bool) {
@@ -130,6 +140,9 @@ final class HomeViewModel {
         error = nil
         do {
             let today = todayCn()
+            if filterMeta.isEmpty {
+                await refreshFilterMeta(force: false)
+            }
             let fetched = try await repository.schedule(
                 startTime: today.startOfDayMillis(),
                 endTime: today.plusDays(1).startOfDayMillis(),
@@ -153,7 +166,7 @@ final class HomeViewModel {
     }
 
     private func persistSnapshot(date: CNDate? = nil) {
-        guard let rawItems else { return }
+        guard let rawItems, !filterMeta.isEmpty else { return }
         let targetDate = date ?? self.date
         let visible = filterBySchedule(rawItems, meta: filterMeta, settings: settingsStore.scheduleFilter)
         Task {
