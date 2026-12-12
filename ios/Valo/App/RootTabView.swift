@@ -41,6 +41,7 @@ struct RootTabView: View {
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
+        .scrollEdgeEffectStyle(.soft, for: .top)
         .modifier(ScheduleBottomAccessoryModifier(action: activeBottomAccessory))
     }
 
