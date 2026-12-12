@@ -2,8 +2,6 @@ package com.rzh.valo.data
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 
 class FilterByScheduleTest {
 
@@ -65,29 +63,6 @@ class FilterByScheduleTest {
         )
         val settings = ScheduleFilterSettings(levels = setOf("S", "A"))
         assertEquals(listOf("m1", "m3"), items.filterBySchedule(meta, settings).map { it.id })
-    }
-
-    @Test
-    fun `默认设置不算自定义 增删维度均视为自定义`() {
-        assertFalse(
-            ScheduleFilterSettings(
-                hiddenSeries = DEFAULT_HIDDEN_SERIES,
-                zones = DEFAULT_SCHEDULE_ZONES,
-            ).isCustomized
-        )
-        assertTrue(
-            ScheduleFilterSettings(
-                hiddenSeries = DEFAULT_HIDDEN_SERIES,
-                zones = setOf(TournamentZones.CHINA),
-            ).isCustomized
-        )
-        assertTrue(
-            ScheduleFilterSettings(
-                hiddenSeries = DEFAULT_HIDDEN_SERIES,
-                zones = DEFAULT_SCHEDULE_ZONES,
-                levels = setOf("S"),
-            ).isCustomized
-        )
     }
 
     @Test

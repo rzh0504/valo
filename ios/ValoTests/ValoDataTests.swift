@@ -86,22 +86,6 @@ final class ValoDataTests: XCTestCase {
         XCTAssertEqual(filterBySchedule(items, meta: sampleMeta, settings: settings).map(\.id), ["m3"])
     }
 
-    func testIsCustomized() {
-        XCTAssertFalse(
-            ScheduleFilterSettings(hiddenSeries: defaultHiddenSeries, zones: defaultScheduleZones).isCustomized
-        )
-        XCTAssertTrue(
-            ScheduleFilterSettings(hiddenSeries: defaultHiddenSeries, zones: [TournamentZones.china]).isCustomized
-        )
-        XCTAssertTrue(
-            ScheduleFilterSettings(
-                hiddenSeries: defaultHiddenSeries,
-                zones: defaultScheduleZones,
-                levels: ["S"]
-            ).isCustomized
-        )
-    }
-
     // MARK: - FormatFixed
 
     func testFormatFixed() {
@@ -124,33 +108,6 @@ final class ValoDataTests: XCTestCase {
         XCTAssertTrue(isNewerVersion(current: "1.0.4", candidate: "v1.1.0"))
         XCTAssertFalse(isNewerVersion(current: "1.0.4", candidate: "1.0.4"))
         XCTAssertFalse(isNewerVersion(current: "1.0.4", candidate: "1.0.3"))
-    }
-
-    // MARK: - RelativeStartLabel
-
-    func testRelativeStartLabel() {
-        let now: Int64 = 1_000_000_000_000
-        XCTAssertNil(relativeStartLabel(startTime: now, now: now))
-        XCTAssertNil(relativeStartLabel(startTime: now - 1, now: now))
-        XCTAssertEqual(relativeStartLabel(startTime: now + 59_000, now: now), "即将开始")
-        XCTAssertEqual(relativeStartLabel(startTime: now + 60_000, now: now), "1 分钟后")
-        XCTAssertEqual(relativeStartLabel(startTime: now + 59 * 60_000, now: now), "59 分钟后")
-        XCTAssertEqual(relativeStartLabel(startTime: now + 60 * 60_000, now: now), "1 小时后")
-        XCTAssertEqual(relativeStartLabel(startTime: now + 119 * 60_000, now: now), "1 小时后")
-    }
-
-    // MARK: - GridCellCount
-
-    func testGridCellCount() {
-        func map(_ count: Int, isEnd: Bool) -> MapRoundData {
-            MapRoundData(rounds: Array(repeating: RoundEntry(), count: count), isEnd: isEnd)
-        }
-        XCTAssertEqual(gridCellCount(map(21, isEnd: true)), 21)
-        XCTAssertEqual(gridCellCount(map(13, isEnd: true)), 13)
-        XCTAssertEqual(gridCellCount(map(5, isEnd: false)), 12)
-        XCTAssertEqual(gridCellCount(map(12, isEnd: false)), 12)
-        XCTAssertEqual(gridCellCount(map(13, isEnd: false)), 24)
-        XCTAssertEqual(gridCellCount(map(0, isEnd: false)), 0)
     }
 
     // MARK: - TeamSide

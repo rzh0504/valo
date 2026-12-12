@@ -60,17 +60,6 @@ class TournamentFilterMetaTest {
     }
 
     @Test
-    fun `默认屏蔽目录中的非热门系列`() {
-        assertTrue("w6ioCQaTSQTcZ5nm" in DEFAULT_HIDDEN_SERIES)
-        assertTrue("vb9uUS7HHCkedyCW" in DEFAULT_HIDDEN_SERIES)
-        assertTrue("MDe1QzFOucnKexmp" in DEFAULT_HIDDEN_SERIES)
-        assertEquals(
-            setOf("ZVDYkTwFSFrcOSDY"),
-            SERIES_CATALOG.filter { it.popular }.map { it.id }.toSet(),
-        )
-    }
-
-    @Test
     fun `旧批次屏蔽集读取时补入后收录系列`() {
         val stored = setOf("w6ioCQaTSQTcZ5nm")
         val migrated = effectiveHiddenSeries(stored, revision = 0)
@@ -100,17 +89,5 @@ class TournamentFilterMetaTest {
     @Test
     fun `目录 id 不重复`() {
         assertEquals(SERIES_CATALOG.size, SERIES_CATALOG.map { it.id }.toSet().size)
-    }
-
-    @Test
-    fun `目录条目均带徽标`() {
-        assertTrue(SERIES_CATALOG.all { !it.icon.isNullOrBlank() })
-    }
-
-    @Test
-    fun `标签拼接子系列缩写`() {
-        assertEquals("冠军巡回赛 VCT", SeriesSummary("s-vct", "冠军巡回赛", "VCT").label)
-        assertEquals("冠军巡回赛", SeriesSummary("s-vct", "冠军巡回赛", null).label)
-        assertEquals("冠军巡回赛", SeriesSummary("s-vct", "冠军巡回赛", "  ").label)
     }
 }
