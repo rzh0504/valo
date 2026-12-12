@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rzh.valo.data.AppContainer
 import com.rzh.valo.data.DEFAULT_HIDDEN_SERIES
+import com.rzh.valo.data.DEFAULT_SCHEDULE_ZONES
 import com.rzh.valo.data.ScheduleFilterSettings
 import com.rzh.valo.data.ThemeMode
 import com.rzh.valo.data.UpdateChecker
@@ -53,7 +54,10 @@ class SettingsViewModel(
         container.settingsStore.scheduleFilterSettings.stateIn(
             viewModelScope,
             SharingStarted.Eagerly,
-            ScheduleFilterSettings(hiddenSeries = DEFAULT_HIDDEN_SERIES),
+            ScheduleFilterSettings(
+                hiddenSeries = DEFAULT_HIDDEN_SERIES,
+                zones = DEFAULT_SCHEDULE_ZONES,
+            ),
         )
 
     private val _updateCheck = MutableStateFlow<UpdateCheck>(UpdateCheck.Idle)

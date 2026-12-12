@@ -27,6 +27,9 @@ enum ThemeMode: Int, CaseIterable, Identifiable, Sendable {
     }
 }
 
+/// 初始默认选中的赛区（全球 + 中国）
+let defaultScheduleZones: Set<String> = [TournamentZones.global, TournamentZones.china]
+
 /// 赛程过滤设置：系列为屏蔽集（目录外放行），赛区/级别为白名单（空集表示不限制）
 struct ScheduleFilterSettings: Equatable, Sendable {
     var hiddenSeries: Set<String>
@@ -47,9 +50,9 @@ struct ScheduleFilterSettings: Equatable, Sendable {
         !hiddenSeries.isEmpty || !zones.isEmpty || !levels.isEmpty
     }
 
-    /// 是否偏离默认设置（默认 = 仅内置热门系列可见、赛区/级别不限制）
+    /// 是否偏离默认设置（默认 = 全球+中国赛区、仅 VCT 系列可见、级别不限制）
     var isCustomized: Bool {
-        !zones.isEmpty || !levels.isEmpty || hiddenSeries != defaultHiddenSeries
+        zones != defaultScheduleZones || !levels.isEmpty || hiddenSeries != defaultHiddenSeries
     }
 }
 
@@ -123,7 +126,7 @@ final class SettingsStore {
 
         let storedSeries = defaults.stringArray(forKey: Keys.hiddenSeries).map(Set.init)
         let revision = defaults.integer(forKey: Keys.hiddenSeriesRevision)
-        let zones = Set(defaults.stringArray(forKey: Keys.scheduleZones) ?? [])
+        let zones = defaults.stringArray(forKey: Keys.scheduleZones).map(Set.init) ?? defaultScheduleZones
         let levels = Set(defaults.stringArray(forKey: Keys.scheduleLevels) ?? [])
 
         self.scheduleFilter = ScheduleFilterSettings(

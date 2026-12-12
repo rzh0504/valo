@@ -3,6 +3,7 @@ package com.rzh.valo.ui.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rzh.valo.data.DEFAULT_HIDDEN_SERIES
+import com.rzh.valo.data.DEFAULT_SCHEDULE_ZONES
 import com.rzh.valo.data.MatchItem
 import com.rzh.valo.data.MatchRepository
 import com.rzh.valo.data.MatchStatus
@@ -45,7 +46,10 @@ class HomeViewModel(
     settingsStore: SettingsStore,
 ) : ViewModel() {
 
-    private var filterSettings = ScheduleFilterSettings(hiddenSeries = DEFAULT_HIDDEN_SERIES)
+    private var filterSettings = ScheduleFilterSettings(
+        hiddenSeries = DEFAULT_HIDDEN_SERIES,
+        zones = DEFAULT_SCHEDULE_ZONES,
+    )
     private var filterMeta: Map<String, TournamentFilterMeta> = repository.peekFilterMeta().orEmpty()
     private var settingsReady = false
     /** 已过滤的冷启动快照（直接展示，不再二次过滤） */

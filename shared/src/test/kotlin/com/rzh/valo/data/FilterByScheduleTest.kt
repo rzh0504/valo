@@ -69,7 +69,12 @@ class FilterByScheduleTest {
 
     @Test
     fun `默认设置不算自定义 增删维度均视为自定义`() {
-        assertFalse(ScheduleFilterSettings(hiddenSeries = DEFAULT_HIDDEN_SERIES).isCustomized)
+        assertFalse(
+            ScheduleFilterSettings(
+                hiddenSeries = DEFAULT_HIDDEN_SERIES,
+                zones = DEFAULT_SCHEDULE_ZONES,
+            ).isCustomized
+        )
         assertTrue(
             ScheduleFilterSettings(
                 hiddenSeries = DEFAULT_HIDDEN_SERIES,
@@ -79,6 +84,7 @@ class FilterByScheduleTest {
         assertTrue(
             ScheduleFilterSettings(
                 hiddenSeries = DEFAULT_HIDDEN_SERIES,
+                zones = DEFAULT_SCHEDULE_ZONES,
                 levels = setOf("S"),
             ).isCustomized
         )

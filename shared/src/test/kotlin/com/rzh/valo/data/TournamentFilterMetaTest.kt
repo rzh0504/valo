@@ -65,14 +65,7 @@ class TournamentFilterMetaTest {
         assertTrue("vb9uUS7HHCkedyCW" in DEFAULT_HIDDEN_SERIES)
         assertTrue("MDe1QzFOucnKexmp" in DEFAULT_HIDDEN_SERIES)
         assertEquals(
-            setOf(
-                "ZVDYkTwFSFrcOSDY",
-                "oErcu1pVNzClW1O9",
-                "hqWyEQWHbbsQqO7o",
-                "fWumMCSnsdjbVB9M",
-                "aNntuKCoRfQIxD3S",
-                "pTDankGfC4YTtgS3",
-            ),
+            setOf("ZVDYkTwFSFrcOSDY"),
             SERIES_CATALOG.filter { it.popular }.map { it.id }.toSet(),
         )
     }

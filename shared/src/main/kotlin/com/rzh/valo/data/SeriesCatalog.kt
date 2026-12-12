@@ -17,11 +17,11 @@ data class SeriesSummary(
 
 val SERIES_CATALOG = listOf(
     SeriesSummary("ZVDYkTwFSFrcOSDY", "冠军巡回赛", "VCT", "/cms/20240912/1726130881087.png", popular = true),
-    SeriesSummary("oErcu1pVNzClW1O9", "挑战者联赛", "VCL", "/cms/20240806/1722911087302.png", popular = true),
-    SeriesSummary("hqWyEQWHbbsQqO7o", "晋升赛", "Ascension", "/cms/20230607/1686126551476.jpg", popular = true),
-    SeriesSummary("fWumMCSnsdjbVB9M", "进化者系列公开赛", "CN ES", "/cms/20230827/1693094461403.png", popular = true),
-    SeriesSummary("aNntuKCoRfQIxD3S", "电竞世界杯", "ENC", "/cms/20260225/1771988569487.png", popular = true),
-    SeriesSummary("pTDankGfC4YTtgS3", "电竞俱乐部世界杯", "EWC", "/cms/20260514/1778727822419.png", popular = true),
+    SeriesSummary("oErcu1pVNzClW1O9", "挑战者联赛", "VCL", "/cms/20240806/1722911087302.png"),
+    SeriesSummary("hqWyEQWHbbsQqO7o", "晋升赛", "Ascension", "/cms/20230607/1686126551476.jpg"),
+    SeriesSummary("fWumMCSnsdjbVB9M", "进化者系列公开赛", "CN ES", "/cms/20230827/1693094461403.png"),
+    SeriesSummary("aNntuKCoRfQIxD3S", "电竞世界杯", "ENC", "/cms/20260225/1771988569487.png"),
+    SeriesSummary("pTDankGfC4YTtgS3", "电竞俱乐部世界杯", "EWC", "/cms/20260514/1778727822419.png"),
     SeriesSummary("w6ioCQaTSQTcZ5nm", "改变者赛", "GC'", "/cms/20230613/1686623871103.jpg"),
     SeriesSummary("YMJDYFfmnuBrD5BV", "掠夺者电竞大赛", "Predator League", "/cms/20241203/1733191384724.png"),
     SeriesSummary("MEBPSkvwncvPEudn", "休赛期邀请赛", "OFF//SEASON", "/cms/20231007/1696652338594.png"),

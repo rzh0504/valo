@@ -87,9 +87,19 @@ final class ValoDataTests: XCTestCase {
     }
 
     func testIsCustomized() {
-        XCTAssertFalse(ScheduleFilterSettings(hiddenSeries: defaultHiddenSeries).isCustomized)
-        XCTAssertTrue(ScheduleFilterSettings(hiddenSeries: defaultHiddenSeries, zones: [TournamentZones.china]).isCustomized)
-        XCTAssertTrue(ScheduleFilterSettings(hiddenSeries: defaultHiddenSeries, levels: ["S"]).isCustomized)
+        XCTAssertFalse(
+            ScheduleFilterSettings(hiddenSeries: defaultHiddenSeries, zones: defaultScheduleZones).isCustomized
+        )
+        XCTAssertTrue(
+            ScheduleFilterSettings(hiddenSeries: defaultHiddenSeries, zones: [TournamentZones.china]).isCustomized
+        )
+        XCTAssertTrue(
+            ScheduleFilterSettings(
+                hiddenSeries: defaultHiddenSeries,
+                zones: defaultScheduleZones,
+                levels: ["S"]
+            ).isCustomized
+        )
     }
 
     // MARK: - FormatFixed

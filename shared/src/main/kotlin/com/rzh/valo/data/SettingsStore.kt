@@ -26,6 +26,9 @@ enum class ThemeMode(val id: Int, val label: String) {
     }
 }
 
+/** 初始默认选中的赛区（全球 + 中国） */
+val DEFAULT_SCHEDULE_ZONES: Set<String> = setOf(TournamentZones.GLOBAL, TournamentZones.CHINA)
+
 /** 赛程过滤设置：系列为屏蔽集（目录外放行），赛区/级别为白名单（空集表示不限制） */
 data class ScheduleFilterSettings(
     val hiddenSeries: Set<String> = emptySet(),
@@ -34,9 +37,9 @@ data class ScheduleFilterSettings(
 ) {
     val isActive: Boolean get() = hiddenSeries.isNotEmpty() || zones.isNotEmpty() || levels.isNotEmpty()
 
-    /** 是否偏离默认设置（默认 = 仅内置热门系列可见、赛区/级别不限制），用于入口高亮与空态提示 */
+    /** 是否偏离默认设置（默认 = 全球+中国赛区、仅 VCT 系列可见、级别不限制），用于入口高亮与空态提示 */
     val isCustomized: Boolean
-        get() = zones.isNotEmpty() || levels.isNotEmpty() || hiddenSeries != DEFAULT_HIDDEN_SERIES
+        get() = zones != DEFAULT_SCHEDULE_ZONES || levels.isNotEmpty() || hiddenSeries != DEFAULT_HIDDEN_SERIES
 }
 
 /**
@@ -121,7 +124,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
                 it[hiddenSeriesKey],
                 it[hiddenSeriesRevisionKey] ?: 0,
             ),
-            zones = it[scheduleZonesKey].orEmpty(),
+            zones = it[scheduleZonesKey] ?: DEFAULT_SCHEDULE_ZONES,
             levels = it[scheduleLevelsKey].orEmpty(),
         )
     }
@@ -182,9 +185,9 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         }
     }
 
-    /** 原子增删赛区筛选值（空集表示不限制） */
+    /** 原子增删赛区筛选值（空集表示不限制）；首次编辑以默认赛区为基底 */
     suspend fun updateScheduleZones(transform: (Set<String>) -> Set<String>) {
-        dataStore.edit { it[scheduleZonesKey] = transform(it[scheduleZonesKey].orEmpty()) }
+        dataStore.edit { it[scheduleZonesKey] = transform(it[scheduleZonesKey] ?: DEFAULT_SCHEDULE_ZONES) }
     }
 
     /** 原子增删赛事等级筛选值（空集表示不限制） */
