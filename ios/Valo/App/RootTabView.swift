@@ -46,29 +46,26 @@ struct RootTabView: View {
 
     @ViewBuilder
     private func routeDestination(_ route: Route) -> some View {
-        Group {
-            switch route {
-            case .tournaments:
-                TournamentListView()
-            case .tournament(let id, let name):
-                TournamentDetailView(tournamentId: id, tournamentName: name)
-            case .teamInfo(let teamId, let name, let short, let icon):
-                TeamDetailView(teamId: teamId, name: name, short: short, icon: icon)
-            case .teamSchedule(let teamId, let name, let short, let icon):
-                TeamScheduleView(teamId: teamId, name: name, short: short, icon: icon)
-            case .teamRewards(let teamId, let name):
-                TeamRewardsView(teamId: teamId, teamName: name)
-            case .player(let playerId, let name, let icon):
-                PlayerDetailView(playerId: playerId, fallbackName: name, fallbackIcon: icon)
-            case .match(let matchId):
-                MatchDetailView(matchId: matchId)
-            case .scheduleFilter:
-                ScheduleFilterView()
-            case .about:
-                AboutView()
-            }
+        switch route {
+        case .tournaments:
+            TournamentListView()
+        case .tournament(let id, let name):
+            TournamentDetailView(tournamentId: id, tournamentName: name)
+        case .teamInfo(let teamId, let name, let short, let icon):
+            TeamDetailView(teamId: teamId, name: name, short: short, icon: icon)
+        case .teamSchedule(let teamId, let name, let short, let icon):
+            TeamScheduleView(teamId: teamId, name: name, short: short, icon: icon)
+        case .teamRewards(let teamId, let name):
+            TeamRewardsView(teamId: teamId, teamName: name)
+        case .player(let playerId, let name, let icon):
+            PlayerDetailView(playerId: playerId, fallbackName: name, fallbackIcon: icon)
+        case .match(let matchId):
+            MatchDetailView(matchId: matchId)
+        case .scheduleFilter:
+            ScheduleFilterView()
+        case .about:
+            AboutView()
         }
-        .toolbar(.hidden, for: .tabBar)
     }
 }
 

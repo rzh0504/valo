@@ -317,12 +317,10 @@ private fun AppRoot(deepLink: DeepLinkState) {
 
     val bottomBackdrop = rememberSharedGlassBackdrop(navigationBackdrop, navigationBackdrop)
     val bottomBarInsets = WindowInsets.navigationBars
-    val systemNavBottom = bottomBarInsets.asPaddingValues().calculateBottomPadding()
-    val rootBottomPaddingState = rememberUpdatedState(
-        systemNavBottom + NavigationBarSurfaceHeight + BottomBarMargin,
+    val bottomPaddingState = rememberUpdatedState(
+        bottomBarInsets.asPaddingValues().calculateBottomPadding() +
+            NavigationBarSurfaceHeight + BottomBarMargin,
     )
-    // 二级及以下页面隐藏底栏，底部仅保留系统导航栏 inset 与常规留白
-    val detailBottomPaddingState = rememberUpdatedState(systemNavBottom + 16.dp)
     val tabItems = remember {
         listOf(
             GlasmioTabItem<Route>(Route.Home, "今天", SfSymbol.Clock),
@@ -381,8 +379,7 @@ private fun AppRoot(deepLink: DeepLinkState) {
                             navigationBackdrop,
                             navigationScrollState,
                             expandOnScrollUp,
-                            rootBottomPaddingState,
-                            detailBottomPaddingState,
+                            bottomPaddingState,
                             navigate,
                         ) {
                             { key ->
@@ -395,11 +392,7 @@ private fun AppRoot(deepLink: DeepLinkState) {
                                         navigationScrollState = navigationScrollState,
                                         expandOnScrollUp = expandOnScrollUp,
                                         headerEntry = ::headerEntry,
-                                        bottomPadding = if (key.level == 0) {
-                                            rootBottomPaddingState.value
-                                        } else {
-                                            detailBottomPaddingState.value
-                                        },
+                                        bottomPadding = bottomPaddingState.value,
                                         onNavigate = navigate,
                                     )
                                 }
@@ -457,51 +450,37 @@ private fun AppRoot(deepLink: DeepLinkState) {
             }
             GlasmioBackdropProvider(bottomBackdrop) {
                 val compactStartMarginPx = with(LocalDensity.current) { 16.dp.toPx() }
-                val hideOffsetPx = with(LocalDensity.current) { (NavigationBarSurfaceHeight + BottomBarMargin).toPx() }
-                val bottomBarVisibility by animateFloatAsState(
-                    targetValue = if (currentKey.level == 0) 1f else 0f,
-                    animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
-                    label = "bottomBarVisibility",
+                GlasmioNavigationBar(
+                    items = tabItems,
+                    selectedKey = selectedRoot,
+                    onSelected = { selectTab(TopLevelRoutes.indexOf(it)) },
+                    onReselect = { selectTab(TopLevelRoutes.indexOf(it)) },
+                    onExpand = navigationScrollState::expand,
+                    compactProgress = navigationScrollState.compactProgress,
+                    compactSize = CompactBottomControlSize,
+                    backdrop = bottomBackdrop,
+                    // 对齐 iOS 26 悬浮页签栏：展开时占屏宽 75.6%（每页签 92pt 折算占比）并水平居中；
+                    // 收起时随 compactProgress 同步左移至距屏边 16.dp，与右侧底栏按钮对称对齐
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(bottom = BottomBarMargin)
+                        .windowInsetsPadding(bottomBarInsets)
+                        .layout { measurable, constraints ->
+                            val parentWidth = constraints.maxWidth
+                            val barWidth = (parentWidth * 0.756f).roundToInt().coerceAtLeast(0)
+                            val placeable = measurable.measure(
+                                constraints.copy(minWidth = barWidth, maxWidth = barWidth),
+                            )
+                            val expandedX = (parentWidth - barWidth) / 2f
+                            val collapsedX = compactStartMarginPx.coerceAtMost(expandedX)
+                            layout(parentWidth, placeable.height) {
+                                val compact = navigationScrollState.compactProgress.value.coerceIn(0f, 1f)
+                                val x = (expandedX + (collapsedX - expandedX) * compact).roundToInt()
+                                placeable.placeRelative(x, 0)
+                            }
+                        }
+                        .glasmioNavigationScrollHint(navigationScrollState.scrollHintProgress),
                 )
-                if (bottomBarVisibility > 0.01f) {
-                    GlasmioNavigationBar(
-                        items = tabItems,
-                        selectedKey = selectedRoot,
-                        onSelected = { selectTab(TopLevelRoutes.indexOf(it)) },
-                        onReselect = { selectTab(TopLevelRoutes.indexOf(it)) },
-                        onExpand = navigationScrollState::expand,
-                        compactProgress = navigationScrollState.compactProgress,
-                        compactSize = CompactBottomControlSize,
-                        backdrop = bottomBackdrop,
-                        // 对齐 iOS 26 悬浮页签栏：展开时占屏宽 75.6%（每页签 92pt 折算占比）并水平居中；
-                        // 收起时随 compactProgress 同步左移至距屏边 16.dp，与右侧底栏按钮对称对齐；
-                        // 推入二级页面时平滑下沉淡出隐藏
-                        modifier = Modifier.align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .padding(bottom = BottomBarMargin)
-                            .windowInsetsPadding(bottomBarInsets)
-                            .graphicsLayer {
-                                alpha = bottomBarVisibility.coerceIn(0f, 1f)
-                                translationY = hideOffsetPx * (1f - bottomBarVisibility)
-                                clip = false
-                            }
-                            .layout { measurable, constraints ->
-                                val parentWidth = constraints.maxWidth
-                                val barWidth = (parentWidth * 0.756f).roundToInt().coerceAtLeast(0)
-                                val placeable = measurable.measure(
-                                    constraints.copy(minWidth = barWidth, maxWidth = barWidth),
-                                )
-                                val expandedX = (parentWidth - barWidth) / 2f
-                                val collapsedX = compactStartMarginPx.coerceAtMost(expandedX)
-                                layout(parentWidth, placeable.height) {
-                                    val compact = navigationScrollState.compactProgress.value.coerceIn(0f, 1f)
-                                    val x = (expandedX + (collapsedX - expandedX) * compact).roundToInt()
-                                    placeable.placeRelative(x, 0)
-                                }
-                            }
-                            .glasmioNavigationScrollHint(navigationScrollState.scrollHintProgress),
-                    )
-                }
                 val activeBottomAction = headerEntry(currentKey).bottomAction
                 var lastBottomAction by remember { mutableStateOf<ValoBottomAction?>(null) }
                 if (activeBottomAction != null) lastBottomAction = activeBottomAction
