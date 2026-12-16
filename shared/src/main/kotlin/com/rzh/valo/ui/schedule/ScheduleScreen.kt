@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -174,7 +175,7 @@ fun ScheduleScreen(
     }
 }
 
-/** 加载骨架：与 [ScheduleList] 相同的标题与大标题位置，含日期头 + 比赛卡占位，不闪动 */
+/** 加载骨架：与 [ScheduleList] 相同的大标题、间距与日期头高度，比赛卡占位不跳版 */
 @Composable
 private fun ScheduleSkeleton(layout: ValoPageLayout) {
     val pulse = rememberSkeletonPulse()
@@ -187,18 +188,21 @@ private fun ScheduleSkeleton(layout: ValoPageLayout) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "title") { ValoLargeTitle(layout.title, layout.collapseProgress) }
-        item(key = "day_0") {
-            Box(Modifier.height(34.dp), contentAlignment = Alignment.CenterStart) {
-                SkeletonBlock(Modifier.size(112.dp, 16.dp), pulse)
-            }
-        }
+        item(key = "day_0") { SkeletonDayHeader(144.dp, pulse) }
         items(count = 2, key = { "card_a_$it" }) { SkeletonMatchCard(pulse) }
-        item(key = "day_1") {
-            Box(Modifier.height(34.dp), contentAlignment = Alignment.CenterStart) {
-                SkeletonBlock(Modifier.size(96.dp, 16.dp), pulse)
-            }
-        }
+        item(key = "day_1") { SkeletonDayHeader(116.dp, pulse) }
         items(count = 2, key = { "card_b_$it" }) { SkeletonMatchCard(pulse) }
+    }
+}
+
+/** 日期头占位：正文行高 22dp + 上下各 6dp 内边距同 [DayHeader] */
+@Composable
+private fun SkeletonDayHeader(width: Dp, pulse: State<Float>) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).height(22.dp),
+    ) {
+        SkeletonBlock(Modifier.size(width, 16.dp), pulse)
     }
 }
 

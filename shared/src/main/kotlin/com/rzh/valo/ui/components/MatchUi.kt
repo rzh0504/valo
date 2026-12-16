@@ -162,13 +162,16 @@ fun SkeletonBlock(modifier: Modifier = Modifier, pulse: State<Float>, shape: Sha
     )
 }
 
-/** 骨架比赛卡：行高、间距与 [MatchCard] 逐行对齐，加载完成时不跳版 */
+/** 比赛卡统一连续圆角：骨架卡与实卡共用，避免加载前后圆角不一致 */
+private val MatchCardShape = squircleShape(20.dp)
+
+/** 骨架比赛卡：圆角、内边距与三行高度同 [MatchCard]，内部灰块做简化 */
 @Composable
 fun SkeletonMatchCard(pulse: State<Float>, modifier: Modifier = Modifier) {
     Column(
         modifier
             .fillMaxWidth()
-            .clip(squircleShape(20.dp))
+            .clip(MatchCardShape)
             .background(valoCardColor())
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
@@ -176,28 +179,26 @@ fun SkeletonMatchCard(pulse: State<Float>, modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.height(26.dp),
         ) {
-            SkeletonBlock(Modifier.size(40.dp, 14.dp), pulse)
-            Spacer(Modifier.width(8.dp))
-            SkeletonBlock(Modifier.size(52.dp, 24.dp), pulse)
+            SkeletonBlock(Modifier.size(96.dp, 16.dp), pulse)
             Spacer(Modifier.weight(1f))
-            SkeletonBlock(Modifier.size(32.dp, 14.dp), pulse)
+            SkeletonBlock(Modifier.size(28.dp, 14.dp), pulse)
         }
         Spacer(Modifier.height(10.dp))
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.height(30.dp),
         ) {
-            SkeletonBlock(Modifier.weight(1f).height(18.dp), pulse, squircleShape(4.dp))
+            SkeletonBlock(Modifier.weight(1f).height(16.dp), pulse, squircleShape(4.dp))
             Spacer(Modifier.width(8.dp))
             SkeletonBlock(Modifier.size(30.dp), pulse, squircleShape(8.dp))
             Spacer(Modifier.width(10.dp))
             Box(Modifier.width(76.dp), contentAlignment = Alignment.Center) {
-                SkeletonBlock(Modifier.size(44.dp, 24.dp), pulse, squircleShape(4.dp))
+                SkeletonBlock(Modifier.size(40.dp, 24.dp), pulse, squircleShape(4.dp))
             }
             Spacer(Modifier.width(10.dp))
             SkeletonBlock(Modifier.size(30.dp), pulse, squircleShape(8.dp))
             Spacer(Modifier.width(8.dp))
-            SkeletonBlock(Modifier.weight(1f).height(18.dp), pulse, squircleShape(4.dp))
+            SkeletonBlock(Modifier.weight(1f).height(16.dp), pulse, squircleShape(4.dp))
         }
         Spacer(Modifier.height(10.dp))
         Box(Modifier.height(20.dp), contentAlignment = Alignment.CenterStart) {
@@ -233,7 +234,7 @@ fun MatchCard(
     Column(
         modifier
             .fillMaxWidth()
-            .clip(squircleShape(20.dp))
+            .clip(MatchCardShape)
             .background(valoCardColor())
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
