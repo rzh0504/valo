@@ -15,13 +15,17 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
@@ -96,6 +100,7 @@ import io.github.neoruaa.glasmio.glass.rememberSharedGlassBackdrop
 import io.github.neoruaa.glasmio.icons.GlasmioIconProvider
 import io.github.neoruaa.glasmio.icons.SfIcon
 import io.github.neoruaa.glasmio.icons.SfSymbol
+import io.github.neoruaa.glasmio.scaffold.GlasmioAdaptiveNavigationDefaults
 import io.github.neoruaa.glasmio.scaffold.GlasmioHeaderAction
 import io.github.neoruaa.glasmio.scaffold.GlasmioHeaderGroup
 import io.github.neoruaa.glasmio.scaffold.GlasmioHeaderSpec
@@ -104,6 +109,8 @@ import io.github.neoruaa.glasmio.scaffold.GlasmioNavigationPhase
 import io.github.neoruaa.glasmio.scaffold.GlasmioNavigationScaffold
 import io.github.neoruaa.glasmio.scaffold.GlasmioNavigationScrollState
 import io.github.neoruaa.glasmio.scaffold.GlasmioPageTitle
+import io.github.neoruaa.glasmio.scaffold.glasmioNavigationBarBottomMargin
+import io.github.neoruaa.glasmio.scaffold.glasmioNavigationBarStyle
 import io.github.neoruaa.glasmio.scaffold.glasmioNavigationScrollHint
 import io.github.neoruaa.glasmio.scaffold.navigation.GlasmioDecoratedNavDisplay
 import io.github.neoruaa.glasmio.scaffold.navigation.GlasmioNavHeaderMotion
@@ -113,9 +120,9 @@ import io.github.neoruaa.glasmio.ui.CompactBottomControlSize
 import io.github.neoruaa.glasmio.ui.GlasmioButton
 import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
 import io.github.neoruaa.glasmio.ui.GlasmioNavigationBar
+import io.github.neoruaa.glasmio.ui.GlasmioNavigationBarStyle
 import io.github.neoruaa.glasmio.ui.GlasmioTabItem
 import io.github.neoruaa.glasmio.ui.GlasmioTextSelectionHost
-import io.github.neoruaa.glasmio.ui.NavigationBarSurfaceHeight
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -316,10 +323,24 @@ private fun AppRoot(deepLink: DeepLinkState) {
     }
 
     val bottomBackdrop = rememberSharedGlassBackdrop(navigationBackdrop, navigationBackdrop)
-    val bottomBarInsets = WindowInsets.navigationBars
+    // 短横屏窗口改用 Glasmio 44dp Horizontal 底栏；竖屏保留 iOS 26 悬浮胶囊收窄布局
+    val bottomBarStyle = glasmioNavigationBarStyle()
+    val horizontalBottomBar = bottomBarStyle == GlasmioNavigationBarStyle.Horizontal
+    val bottomBarInsets = if (horizontalBottomBar) {
+        WindowInsets.navigationBars.union(WindowInsets.displayCutout.only(WindowInsetsSides.Bottom))
+            .only(WindowInsetsSides.Bottom)
+    } else {
+        WindowInsets.navigationBars
+    }
+    val bottomBarMargin = if (horizontalBottomBar) {
+        glasmioNavigationBarBottomMargin(bottomBarInsets)
+    } else {
+        BottomBarMargin
+    }
+    val bottomBarSurfaceHeight = bottomBarStyle.surfaceHeight
     val bottomPaddingState = rememberUpdatedState(
         bottomBarInsets.asPaddingValues().calculateBottomPadding() +
-            NavigationBarSurfaceHeight + BottomBarMargin,
+            bottomBarSurfaceHeight + bottomBarMargin,
     )
     val tabItems = remember {
         listOf(
@@ -459,27 +480,37 @@ private fun AppRoot(deepLink: DeepLinkState) {
                     compactProgress = navigationScrollState.compactProgress,
                     compactSize = CompactBottomControlSize,
                     backdrop = bottomBackdrop,
-                    // 对齐 iOS 26 悬浮页签栏：展开时占屏宽 75.6%（每页签 92pt 折算占比）并水平居中；
-                    // 收起时随 compactProgress 同步左移至距屏边 16.dp，与右侧底栏按钮对称对齐
-                    modifier = Modifier.align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .padding(bottom = BottomBarMargin)
-                        .windowInsetsPadding(bottomBarInsets)
-                        .layout { measurable, constraints ->
-                            val parentWidth = constraints.maxWidth
-                            val barWidth = (parentWidth * 0.756f).roundToInt().coerceAtLeast(0)
-                            val placeable = measurable.measure(
-                                constraints.copy(minWidth = barWidth, maxWidth = barWidth),
-                            )
-                            val expandedX = (parentWidth - barWidth) / 2f
-                            val collapsedX = compactStartMarginPx.coerceAtMost(expandedX)
-                            layout(parentWidth, placeable.height) {
-                                val compact = navigationScrollState.compactProgress.value.coerceIn(0f, 1f)
-                                val x = (expandedX + (collapsedX - expandedX) * compact).roundToInt()
-                                placeable.placeRelative(x, 0)
+                    style = bottomBarStyle,
+                    modifier = if (horizontalBottomBar) {
+                        Modifier.align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .padding(horizontal = GlasmioAdaptiveNavigationDefaults.HorizontalLayoutSideMargin)
+                            .padding(bottom = bottomBarMargin)
+                            .windowInsetsPadding(bottomBarInsets)
+                            .glasmioNavigationScrollHint(navigationScrollState.scrollHintProgress)
+                    } else {
+                        // 对齐 iOS 26 悬浮页签栏：展开时占屏宽 75.6%（每页签 92pt 折算占比）并水平居中；
+                        // 收起时随 compactProgress 同步左移至距屏边 16.dp，与右侧底栏按钮对称对齐
+                        Modifier.align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .padding(bottom = bottomBarMargin)
+                            .windowInsetsPadding(bottomBarInsets)
+                            .layout { measurable, constraints ->
+                                val parentWidth = constraints.maxWidth
+                                val barWidth = (parentWidth * 0.756f).roundToInt().coerceAtLeast(0)
+                                val placeable = measurable.measure(
+                                    constraints.copy(minWidth = barWidth, maxWidth = barWidth),
+                                )
+                                val expandedX = (parentWidth - barWidth) / 2f
+                                val collapsedX = compactStartMarginPx.coerceAtMost(expandedX)
+                                layout(parentWidth, placeable.height) {
+                                    val compact = navigationScrollState.compactProgress.value.coerceIn(0f, 1f)
+                                    val x = (expandedX + (collapsedX - expandedX) * compact).roundToInt()
+                                    placeable.placeRelative(x, 0)
+                                }
                             }
-                        }
-                        .glasmioNavigationScrollHint(navigationScrollState.scrollHintProgress),
+                            .glasmioNavigationScrollHint(navigationScrollState.scrollHintProgress)
+                    },
                 )
                 val activeBottomAction = headerEntry(currentKey).bottomAction
                 var lastBottomAction by remember { mutableStateOf<ValoBottomAction?>(null) }
@@ -490,15 +521,20 @@ private fun AppRoot(deepLink: DeepLinkState) {
                     animationSpec = spring(dampingRatio = 0.8f, stiffness = 438.6f),
                     label = "bottomActionVisibility",
                 )
-                val liftDistancePx = with(LocalDensity.current) { (NavigationBarSurfaceHeight + 10.dp).toPx() }
+                val liftDistancePx = with(LocalDensity.current) { (bottomBarSurfaceHeight + 10.dp).toPx() }
+                val bottomActionSideMargin = if (horizontalBottomBar) {
+                    GlasmioAdaptiveNavigationDefaults.HorizontalLayoutSideMargin
+                } else {
+                    16.dp
+                }
                 if (actionProgress > 0.01f) {
                     lastBottomAction?.let { action ->
                         Box(
                             modifier = Modifier
                                 .align(Alignment.BottomEnd)
-                                .padding(end = 16.dp, bottom = BottomBarMargin)
+                                .padding(end = bottomActionSideMargin, bottom = bottomBarMargin)
                                 .windowInsetsPadding(bottomBarInsets)
-                                .height(NavigationBarSurfaceHeight)
+                                .height(bottomBarSurfaceHeight)
                                 .graphicsLayer {
                                     // 底栏收起时停靠在右侧与左侧收起圆钮同高对齐；底栏展开时平滑上移避让；
                                     // 关闭 clip 避免入场缩放裁切胶囊圆弧与液态玻璃阴影
