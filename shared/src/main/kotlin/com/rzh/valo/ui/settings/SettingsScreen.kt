@@ -71,7 +71,6 @@ fun SettingsScreen(
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val liquidGlassEnabled by viewModel.liquidGlassEnabled.collectAsStateWithLifecycle()
     val reduceTransparency by viewModel.reduceTransparency.collectAsStateWithLifecycle()
-    val headerBlurEnabled by viewModel.headerBlurEnabled.collectAsStateWithLifecycle()
     val filterSettings by viewModel.filterSettings.collectAsStateWithLifecycle()
     val updateCheck by viewModel.updateCheck.collectAsStateWithLifecycle()
 
@@ -128,19 +127,6 @@ fun SettingsScreen(
                                 GlasmioSwitch(
                                     checked = reduceTransparency,
                                     onCheckedChange = { viewModel.setReduceTransparency(it) },
-                                )
-                            },
-                        )
-                        GlasmioListRow(
-                            title = "顶栏渐进模糊",
-                            subtitle = "滚动时顶栏下方内容模糊渐显",
-                            showTopSeparator = true,
-                            showDisclosure = false,
-                            onClick = { viewModel.setHeaderBlurEnabled(!headerBlurEnabled) },
-                            trailing = {
-                                GlasmioSwitch(
-                                    checked = headerBlurEnabled,
-                                    onCheckedChange = { viewModel.setHeaderBlurEnabled(it) },
                                 )
                             },
                         )

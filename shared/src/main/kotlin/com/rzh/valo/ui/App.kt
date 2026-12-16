@@ -156,7 +156,6 @@ fun App(
     val themeMode by container.settingsStore.themeMode.collectAsStateWithLifecycle(ThemeMode.SYSTEM)
     val liquidGlassEnabled by container.settingsStore.liquidGlassEnabled.collectAsStateWithLifecycle(true)
     val reduceTransparency by container.settingsStore.reduceTransparency.collectAsStateWithLifecycle(false)
-    val headerBlurEnabled by container.settingsStore.headerBlurEnabled.collectAsStateWithLifecycle(true)
     ValoTheme(
         themeMode = themeMode,
         liquidGlassEnabled = liquidGlassEnabled,
@@ -166,7 +165,6 @@ fun App(
             LocalAppContainer provides container,
             LocalVersionName provides versionName,
             LocalWidgetRefresher provides onWidgetDataChanged,
-            LocalHeaderBlurEnabled provides headerBlurEnabled,
         ) {
             GlasmioIconProvider(resolver = ValoSymbolResolver) {
                 AppRoot(deepLink)

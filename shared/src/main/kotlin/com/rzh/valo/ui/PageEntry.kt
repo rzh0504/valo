@@ -74,9 +74,6 @@ internal class ValoHeaderEntry(val alwaysCompact: Boolean) {
 internal val LocalValoHeaderEntry = staticCompositionLocalOf<ValoHeaderEntry> { error("Missing header entry") }
 internal val LocalValoBodyPadding = staticCompositionLocalOf { PaddingValues() }
 
-/** 顶栏渐进模糊开关（设置页可关闭） */
-internal val LocalHeaderBlurEnabled = staticCompositionLocalOf { true }
-
 /** 把页面自身的滚动容器交给底栏收起/展开手势与顶栏材质 */
 @Composable
 internal fun BindValoPageScroll(scroll: ScrollableState) {
@@ -133,11 +130,10 @@ internal fun ValoTabPage(
     val collapseProgress = rememberGlasmioHeaderCollapseState(listState)
     SideEffect { entry.collapseProgress = collapseProgress }
     val scrollEdge = rememberGlasmioHeaderScrollEdgeState(listState)
-    val blurEnabled = LocalHeaderBlurEnabled.current
     GlasmioPageBody(
         contentPadding = valoBodyPadding(bottomPadding),
         scrollBarState = listState,
-        topBarBlurProgress = { if (blurEnabled) scrollEdge.value else 0f },
+        topBarBlurProgress = { scrollEdge.value },
     ) { padding ->
         content(ValoPageLayout(title, padding, listState, collapseProgress))
     }
@@ -155,11 +151,10 @@ internal fun ValoDetailPage(
     val scrollEdge = remember(scrollState, edgePx) {
         derivedStateOf { (scrollState.value / edgePx).coerceIn(0f, 1f) }
     }
-    val blurEnabled = LocalHeaderBlurEnabled.current
     GlasmioPageBody(
         contentPadding = valoBodyPadding(bottomPadding),
         scrollBarState = scrollState,
-        topBarBlurProgress = { if (blurEnabled) scrollEdge.value else 0f },
+        topBarBlurProgress = { scrollEdge.value },
         content = { padding -> content(padding, scrollState) },
     )
 }
@@ -173,11 +168,10 @@ internal fun ValoLazyDetailPage(
 ) {
     BindValoPageScroll(listState)
     val scrollEdge = rememberGlasmioHeaderScrollEdgeState(listState)
-    val blurEnabled = LocalHeaderBlurEnabled.current
     GlasmioPageBody(
         contentPadding = valoBodyPadding(bottomPadding),
         scrollBarState = listState,
-        topBarBlurProgress = { if (blurEnabled) scrollEdge.value else 0f },
+        topBarBlurProgress = { scrollEdge.value },
         content = { padding -> content(padding, listState) },
     )
 }

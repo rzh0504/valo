@@ -46,9 +46,6 @@ class SettingsViewModel(
     val reduceTransparency: StateFlow<Boolean> =
         container.settingsStore.reduceTransparency.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
-    val headerBlurEnabled: StateFlow<Boolean> =
-        container.settingsStore.headerBlurEnabled.stateIn(viewModelScope, SharingStarted.Eagerly, true)
-
     /** 赛程过滤设置（仅用于设置页摘要展示） */
     val filterSettings: StateFlow<ScheduleFilterSettings> =
         container.settingsStore.scheduleFilterSettings.stateIn(
@@ -76,10 +73,6 @@ class SettingsViewModel(
 
     fun setReduceTransparency(enabled: Boolean) {
         viewModelScope.launch { container.settingsStore.setReduceTransparency(enabled) }
-    }
-
-    fun setHeaderBlurEnabled(enabled: Boolean) {
-        viewModelScope.launch { container.settingsStore.setHeaderBlurEnabled(enabled) }
     }
 
     /** 手动触发检查；已是最新/失败后可再次触发 */

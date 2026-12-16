@@ -87,7 +87,6 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     private val themeKey = intPreferencesKey("theme_mode")
     private val liquidGlassKey = booleanPreferencesKey("liquid_glass_enabled")
     private val reduceTransparencyKey = booleanPreferencesKey("reduce_transparency")
-    private val headerBlurKey = booleanPreferencesKey("header_progressive_blur")
     private val hiddenSeriesKey = stringSetPreferencesKey("schedule_hidden_series")
     private val hiddenSeriesRevisionKey = intPreferencesKey("schedule_hidden_series_revision")
     private val scheduleZonesKey = stringSetPreferencesKey("schedule_zones")
@@ -113,9 +112,6 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
 
     /** 降低透明度：纯色替代毛玻璃 */
     val reduceTransparency: Flow<Boolean> = safeData.map { it[reduceTransparencyKey] ?: false }
-
-    /** 顶栏渐进模糊：滚动时顶栏下方内容模糊渐显 */
-    val headerBlurEnabled: Flow<Boolean> = safeData.map { it[headerBlurKey] ?: true }
 
     /** 赛程过滤设置；读取异常时回退默认值而不是让界面一直等待 */
     val scheduleFilterSettings: Flow<ScheduleFilterSettings> = safeData.map {
@@ -154,10 +150,6 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setReduceTransparency(enabled: Boolean) {
         dataStore.edit { it[reduceTransparencyKey] = enabled }
-    }
-
-    suspend fun setHeaderBlurEnabled(enabled: Boolean) {
-        dataStore.edit { it[headerBlurKey] = enabled }
     }
 
     suspend fun setTournamentFiltersSaved(enabled: Boolean) {
