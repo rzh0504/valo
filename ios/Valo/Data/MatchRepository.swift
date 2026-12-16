@@ -122,6 +122,7 @@ final class MatchRepository: Sendable {
 
     private let api: HaojiaoApi
     private let store: SnapshotStore
+    private let teamLogos: TeamLogoStore?
 
     private let windowCache = TtlCache<WindowKey, [MatchItem]>(ttlMillis: windowTtl)
     private let pageCache = TtlCache<Int, MatchListData>(ttlMillis: windowTtl)
@@ -160,14 +161,19 @@ final class MatchRepository: Sendable {
 
     private let warmMemory = WarmMemory()
 
-    init(api: HaojiaoApi, store: SnapshotStore) {
+    init(api: HaojiaoApi, store: SnapshotStore, teamLogos: TeamLogoStore? = nil) {
         self.api = api
         self.store = store
+        self.teamLogos = teamLogos
     }
 
     /// 拉取 [startTime, endTime) 时间窗内的比赛（升序）
     func schedule(startTime: Int64, endTime: Int64, force: Bool = false) async throws -> [MatchItem] {
-        try await windowCache.get(key: WindowKey(start: startTime, end: endTime), force: force) { [self] in
+        // 顺带刷新虎扑队徽映射（节流），随后拉取/解码的赛程直接带上最新徽标
+        if let teamLogos = self.teamLogos {
+            await teamLogos.refresh()
+        }
+        return try await windowCache.get(key: WindowKey(start: startTime, end: endTime), force: force) { [self] in
             try await self.fetchPages(startTime: startTime, endTime: endTime)
         }
     }

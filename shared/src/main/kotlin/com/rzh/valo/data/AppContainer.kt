@@ -11,7 +11,12 @@ import kotlinx.coroutines.launch
  */
 class AppContainer(filesDir: String) {
     val settingsStore: SettingsStore = SettingsStore.create(filesDir)
-    val repository: MatchRepository = MatchRepository(HaojiaoApi(), SnapshotStore(filesDir))
+    val teamLogos: TeamLogoStore = TeamLogoStore(filesDir)
+    val repository: MatchRepository = MatchRepository(
+        api = HaojiaoApi(teamLogos::rewriteJson),
+        store = SnapshotStore(filesDir, teamLogos::rewriteJson),
+        teamLogos = teamLogos,
+    )
 
     private val warmUpScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 

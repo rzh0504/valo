@@ -29,7 +29,10 @@ class ApiException(message: String) : Exception(message)
  * Content-Type 为 text/plain 的响应是 AES-192-CBC 加密的 Base64 文本，
  * key 固定 24 字节，IV 取 key 前 16 字节，PKCS7 填充。
  */
-class HaojiaoApi {
+class HaojiaoApi(
+    /** 解码前的响应 JSON 改写（把号角队徽替换为虎扑队徽；默认不处理） */
+    private val transformJson: (String) -> String = { it },
+) {
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -240,7 +243,7 @@ class HaojiaoApi {
         if (!status.isSuccess()) throw ApiException("HTTP ${status.value}")
         val contentTypeName = response.headers[HttpHeaders.ContentType]
         val text = if (contentTypeName?.contains("text/plain", ignoreCase = true) == true) decrypt(raw) else raw
-        val envelope = json.decodeFromString<ApiEnvelope<T>>(text)
+        val envelope = json.decodeFromString<ApiEnvelope<T>>(transformJson(text))
         if (envelope.code != 200) throw ApiException("业务码 ${envelope.code}")
         return envelope.data ?: throw ApiException("响应数据为空")
     }

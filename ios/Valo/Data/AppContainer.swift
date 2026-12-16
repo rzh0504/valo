@@ -6,13 +6,20 @@ import Observation
 @Observable
 final class AppContainer {
     let settingsStore: SettingsStore
+    let teamLogos: TeamLogoStore
     let repository: MatchRepository
     let updateChecker: UpdateChecker
     let appVersion: String
 
     init() {
         self.settingsStore = SettingsStore()
-        self.repository = MatchRepository(api: HaojiaoApi(), store: SnapshotStore())
+        let teamLogos = TeamLogoStore()
+        self.teamLogos = teamLogos
+        self.repository = MatchRepository(
+            api: HaojiaoApi(transformPayload: { teamLogos.rewritePayload($0) }),
+            store: SnapshotStore(transformPayload: { teamLogos.rewritePayload($0) }),
+            teamLogos: teamLogos
+        )
         self.updateChecker = UpdateChecker()
         self.appVersion = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.0.14"
     }

@@ -116,6 +116,7 @@ private class LongCache<K : Any, V : Any>(
 class MatchRepository(
     private val api: HaojiaoApi,
     private val store: SnapshotStore,
+    private val teamLogos: TeamLogoStore? = null,
 ) {
 
     private val windowCache = TtlCache<Pair<Long, Long>, List<MatchItem>>(WINDOW_TTL)
@@ -185,6 +186,8 @@ class MatchRepository(
      */
     suspend fun schedule(startTime: Long, endTime: Long, force: Boolean = false): List<MatchItem> =
         withContext(Dispatchers.IO) {
+            // 顺带刷新虎扑队徽映射（节流），随后拉取/解码的赛程直接带上最新徽标
+            teamLogos?.refresh()
             windowCache.get(startTime to endTime, force) { fetchPages(startTime, endTime) }
         }
 

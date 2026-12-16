@@ -29,12 +29,14 @@ actor SnapshotStore {
     private let fileManager = FileManager.default
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
+    /// 读取缓存 JSON 前的改写（把旧缓存/快照里的号角队徽替换为虎扑队徽）
+    private let transformPayload: @Sendable (Data) -> Data
     private var apiCacheWrites = 0
 
     private static let maxApiCacheEntries = 300
     private static let pruneInterval = 20
 
-    init(baseDirectory: URL? = nil) {
+    init(baseDirectory: URL? = nil, transformPayload: @escaping @Sendable (Data) -> Data = { $0 }) {
         let root: URL
         if let baseDirectory {
             root = baseDirectory
@@ -45,6 +47,7 @@ actor SnapshotStore {
         }
         self.baseURL = root
         self.apiCacheURL = root.appendingPathComponent("api_cache", isDirectory: true)
+        self.transformPayload = transformPayload
     }
 
     private var scheduleFile: URL { baseURL.appendingPathComponent("schedule_snapshot.json") }
@@ -86,7 +89,7 @@ actor SnapshotStore {
         guard let entry = readJson(ApiCacheEntry.self, from: url) else { return nil }
         guard nowMillis() - entry.savedAt <= maxAgeMillis else { return nil }
         guard let raw = Data(base64Encoded: entry.payloadBase64) else { return nil }
-        return CachedJson(data: raw, savedAt: entry.savedAt)
+        return CachedJson(data: transformPayload(raw), savedAt: entry.savedAt)
     }
 
     func saveCachedJson(key: String, data: Data) {
@@ -123,7 +126,7 @@ actor SnapshotStore {
 
     private func readJson<T: Decodable>(_ type: T.Type, from url: URL) -> T? {
         guard let data = try? Data(contentsOf: url) else { return nil }
-        return try? decoder.decode(type, from: data)
+        return try? decoder.decode(type, from: transformPayload(data))
     }
 
     private func writeJson<T: Encodable>(_ value: T, to url: URL) {
