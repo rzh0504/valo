@@ -121,6 +121,13 @@ object ValoIcons {
         }
     }
 
+    /** 更多（横向三点） */
+    val MoreHoriz: ImageVector by lazy {
+        materialIcon("MoreHoriz") {
+            add("M6,10c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2zM18,10c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2zM12,10c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2z")
+        }
+    }
+
     private fun materialIcon(
         name: String,
         autoMirror: Boolean = false,

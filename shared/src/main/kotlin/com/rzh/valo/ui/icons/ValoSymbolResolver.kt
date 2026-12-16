@@ -27,6 +27,7 @@ object ValoSymbolResolver : GlasmioIconResolver {
         "checkmark" -> ValoIcons.Check
         "checkmark.circle.fill" -> ValoIcons.CheckCircle
         "circle" -> ValoIcons.CircleOutlined
+        "ellipsis" -> ValoIcons.MoreHoriz
 
         // 页面元素与加载指示器
         "calendar" -> ValoIcons.CalendarMonth
