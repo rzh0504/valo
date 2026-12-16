@@ -48,6 +48,7 @@ import io.github.neoruaa.glasmio.glass.GlassEmphasis
 import io.github.neoruaa.glasmio.scaffold.GlasmioPullToRefreshBox
 import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalContentPadding
 import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalEdgeToEdge
+import io.github.neoruaa.glasmio.scaffold.rememberGlasmioFlingBehavior
 import io.github.neoruaa.glasmio.ui.GlasmioButton
 import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
 import kotlinx.coroutines.delay
@@ -118,6 +119,7 @@ private fun HomeContent(
 ) {
     LazyColumn(
         state = layout.listState,
+        flingBehavior = rememberGlasmioFlingBehavior(),
         modifier = Modifier
             .fillMaxSize()
             .glasmioHorizontalEdgeToEdge()

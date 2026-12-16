@@ -38,6 +38,7 @@ import io.github.neoruaa.glasmio.scaffold.GlasmioContentUnavailableView
 import io.github.neoruaa.glasmio.scaffold.GlasmioPullToRefreshBox
 import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalContentPadding
 import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalEdgeToEdge
+import io.github.neoruaa.glasmio.scaffold.rememberGlasmioFlingBehavior
 import io.github.neoruaa.glasmio.ui.GlasmioButton
 import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
 import io.github.neoruaa.glasmio.ui.GlasmioCard
@@ -87,6 +88,7 @@ private fun RewardsList(
 ) {
     LazyColumn(
         state = listState,
+        flingBehavior = rememberGlasmioFlingBehavior(),
         modifier = Modifier
             .fillMaxSize()
             .glasmioHorizontalEdgeToEdge()

@@ -26,6 +26,7 @@ import com.rzh.valo.ui.ValoTabPage
 import com.rzh.valo.ui.components.ValoGroupedCard
 import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalContentPadding
 import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalEdgeToEdge
+import io.github.neoruaa.glasmio.scaffold.rememberGlasmioFlingBehavior
 import io.github.neoruaa.glasmio.ui.GlasmioListRow
 import io.github.neoruaa.glasmio.ui.GlasmioPopUpButton
 import io.github.neoruaa.glasmio.ui.GlasmioSectionTitle
@@ -77,6 +78,7 @@ fun SettingsScreen(
     ValoTabPage(title = "设置", bottomPadding = bottomPadding) { layout ->
         LazyColumn(
             state = layout.listState,
+            flingBehavior = rememberGlasmioFlingBehavior(),
             modifier = Modifier
                 .fillMaxSize()
                 .glasmioHorizontalEdgeToEdge()

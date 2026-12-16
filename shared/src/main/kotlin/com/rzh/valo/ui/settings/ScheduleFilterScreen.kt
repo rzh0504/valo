@@ -27,6 +27,7 @@ import com.rzh.valo.ui.components.TeamLogo
 import com.rzh.valo.ui.components.ValoGroupedCard
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.icons.SfIcon
+import io.github.neoruaa.glasmio.scaffold.rememberGlasmioFlingBehavior
 import io.github.neoruaa.glasmio.ui.GlasmioGroupedTableFooter
 import io.github.neoruaa.glasmio.ui.GlasmioListRow
 import io.github.neoruaa.glasmio.ui.GlasmioSectionTitle
@@ -54,7 +55,7 @@ fun ScheduleFilterScreen(bottomPadding: Dp) {
         Column(
             Modifier
                 .fillMaxSize()
-                .verticalScroll(scrollState)
+                .verticalScroll(scrollState, flingBehavior = rememberGlasmioFlingBehavior())
                 .padding(padding),
         ) {
             GlasmioSegmentedControl(

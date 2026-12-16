@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.rzh.valo.ui.LocalVersionName
 import com.rzh.valo.ui.ValoDetailPage
 import com.rzh.valo.ui.components.ValoGroupedCard
+import io.github.neoruaa.glasmio.scaffold.rememberGlasmioFlingBehavior
 import io.github.neoruaa.glasmio.ui.GlasmioAlertButtonSpec
 import io.github.neoruaa.glasmio.ui.GlasmioAlertDialog
 import io.github.neoruaa.glasmio.ui.GlasmioListRow
@@ -34,7 +35,7 @@ fun AboutScreen(bottomPadding: Dp) {
         Column(
             Modifier
                 .fillMaxSize()
-                .verticalScroll(scrollState)
+                .verticalScroll(scrollState, flingBehavior = rememberGlasmioFlingBehavior())
                 .padding(padding),
         ) {
             GlasmioSectionTitle("应用")

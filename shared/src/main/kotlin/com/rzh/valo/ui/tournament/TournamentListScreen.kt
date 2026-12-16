@@ -63,6 +63,7 @@ import io.github.neoruaa.glasmio.scaffold.GlasmioHeaderAction
 import io.github.neoruaa.glasmio.scaffold.GlasmioPullToRefreshBox
 import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalContentPadding
 import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalEdgeToEdge
+import io.github.neoruaa.glasmio.scaffold.rememberGlasmioFlingBehavior
 import io.github.neoruaa.glasmio.ui.GlasmioBottomSheet
 import io.github.neoruaa.glasmio.ui.GlasmioButton
 import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
@@ -344,6 +345,7 @@ private fun TournamentList(
 ) {
     LazyColumn(
         state = listState,
+        flingBehavior = rememberGlasmioFlingBehavior(),
         modifier = Modifier
             .fillMaxSize()
             .glasmioHorizontalEdgeToEdge()

@@ -94,8 +94,10 @@ import io.github.neoruaa.glasmio.glass.GlassEmphasis
 import io.github.neoruaa.glasmio.glass.GlasmioBackdropHost
 import io.github.neoruaa.glasmio.glass.GlasmioBackdropProvider
 import io.github.neoruaa.glasmio.glass.LocalBlurBackdrop
+import io.github.neoruaa.glasmio.glass.render.Backdrop
 import io.github.neoruaa.glasmio.glass.render.backdrops.LayerBackdrop
 import io.github.neoruaa.glasmio.glass.render.backdrops.rememberLayerBackdrop
+import io.github.neoruaa.glasmio.glass.rememberDetachedSharedGlassBackdrop
 import io.github.neoruaa.glasmio.glass.rememberSharedGlassBackdrop
 import io.github.neoruaa.glasmio.icons.GlasmioIconProvider
 import io.github.neoruaa.glasmio.icons.SfIcon
@@ -323,6 +325,8 @@ private fun AppRoot(deepLink: DeepLinkState) {
     }
 
     val bottomBackdrop = rememberSharedGlassBackdrop(navigationBackdrop, navigationBackdrop)
+    // 弹层/菜单采样跨窗口缓存纹理而非逐帧重放宿主窗口；底栏与弹层共用同一份共享玻璃背景
+    val modalBackdrop = rememberDetachedSharedGlassBackdrop(bottomBackdrop) { true }
     // 短横屏窗口改用 Glasmio 44dp Horizontal 底栏；竖屏保留 iOS 26 悬浮胶囊收窄布局
     val bottomBarStyle = glasmioNavigationBarStyle()
     val horizontalBottomBar = bottomBarStyle == GlasmioNavigationBarStyle.Horizontal
@@ -398,6 +402,7 @@ private fun AppRoot(deepLink: DeepLinkState) {
                             currentKeyState,
                             headerMotion,
                             navigationBackdrop,
+                            modalBackdrop,
                             navigationScrollState,
                             expandOnScrollUp,
                             bottomPaddingState,
@@ -410,6 +415,7 @@ private fun AppRoot(deepLink: DeepLinkState) {
                                         currentKeyState = currentKeyState,
                                         headerMotion = headerMotion,
                                         navigationBackdrop = navigationBackdrop,
+                                        modalBackdrop = modalBackdrop,
                                         navigationScrollState = navigationScrollState,
                                         expandOnScrollUp = expandOnScrollUp,
                                         headerEntry = ::headerEntry,
@@ -573,6 +579,7 @@ private fun ValoEntryContent(
     currentKeyState: State<EntryKey>,
     headerMotion: GlasmioNavHeaderMotion,
     navigationBackdrop: LayerBackdrop,
+    modalBackdrop: Backdrop,
     navigationScrollState: GlasmioNavigationScrollState,
     expandOnScrollUp: NestedScrollConnection,
     headerEntry: (EntryKey) -> ValoHeaderEntry,
@@ -641,8 +648,8 @@ private fun ValoEntryContent(
             sampledColor = LocalGlassColors.current.groupedBackground,
             modifier = Modifier.fillMaxSize(),
         ) { _ ->
-            // 弹层/菜单模糊直接采样外层 GlasmioNavigationScaffold 捕获的真实页面内容，避免只模糊纯色底
-            CompositionLocalProvider(LocalBlurBackdrop provides navigationBackdrop) {
+            // 弹层/菜单复用共享底栏的跨窗口采样纹理：模糊基于真实页面内容，且由 Glasmio 缓存而非逐帧重放
+            CompositionLocalProvider(LocalBlurBackdrop provides modalBackdrop) {
                 Box(
                     Modifier
                         .fillMaxSize()

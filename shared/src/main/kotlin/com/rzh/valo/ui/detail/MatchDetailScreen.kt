@@ -59,6 +59,7 @@ import io.github.neoruaa.glasmio.scaffold.GlasmioProgressIndicator
 import io.github.neoruaa.glasmio.scaffold.GlasmioPullToRefreshBox
 import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalContentPadding
 import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalEdgeToEdge
+import io.github.neoruaa.glasmio.scaffold.rememberGlasmioFlingBehavior
 import io.github.neoruaa.glasmio.ui.GlasmioButton
 import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
 
@@ -157,6 +158,7 @@ private fun DetailContent(
 
     LazyColumn(
         state = listState,
+        flingBehavior = rememberGlasmioFlingBehavior(),
         modifier = Modifier
             .fillMaxSize()
             .glasmioHorizontalEdgeToEdge()
