@@ -24,12 +24,13 @@ import com.rzh.valo.ui.LocalWidgetRefresher
 import com.rzh.valo.ui.ValoLargeTitle
 import com.rzh.valo.ui.ValoTabPage
 import com.rzh.valo.ui.components.ValoGroupedCard
+import io.github.neoruaa.glasmio.core.IosCardGroupSpacing
 import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalContentPadding
 import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalEdgeToEdge
 import io.github.neoruaa.glasmio.scaffold.rememberGlasmioFlingBehavior
+import io.github.neoruaa.glasmio.ui.GlasmioCardTitle
 import io.github.neoruaa.glasmio.ui.GlasmioListRow
 import io.github.neoruaa.glasmio.ui.GlasmioPopUpButton
-import io.github.neoruaa.glasmio.ui.GlasmioSectionTitle
 import io.github.neoruaa.glasmio.ui.GlasmioSwitch
 
 /** 设置页入口的摘要：已勾选（显示）的系列数 + 生效中的赛区/级别 */
@@ -83,13 +84,13 @@ fun SettingsScreen(
                 .glasmioHorizontalEdgeToEdge()
                 .consumeWindowInsets(layout.padding),
             contentPadding = glasmioHorizontalContentPadding(layout.padding),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(IosCardGroupSpacing),
         ) {
             item(key = "title") { ValoLargeTitle(layout.title, layout.collapseProgress) }
 
             item(key = "appearance") {
                 Column {
-                    GlasmioSectionTitle("外观")
+                    GlasmioCardTitle("外观")
                     ValoGroupedCard {
                         GlasmioListRow(
                             title = "主题模式",
@@ -136,7 +137,7 @@ fun SettingsScreen(
 
             item(key = "filter") {
                 Column {
-                    GlasmioSectionTitle("赛程过滤")
+                    GlasmioCardTitle("赛程过滤")
                     ValoGroupedCard {
                         GlasmioListRow(
                             title = "管理过滤项",
@@ -150,7 +151,7 @@ fun SettingsScreen(
 
             item(key = "app") {
                 Column {
-                    GlasmioSectionTitle("应用")
+                    GlasmioCardTitle("应用")
                     ValoGroupedCard {
                         GlasmioListRow(
                             title = "关于",

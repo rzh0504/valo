@@ -20,8 +20,8 @@ import com.rzh.valo.ui.components.ValoGroupedCard
 import io.github.neoruaa.glasmio.scaffold.rememberGlasmioFlingBehavior
 import io.github.neoruaa.glasmio.ui.GlasmioAlertButtonSpec
 import io.github.neoruaa.glasmio.ui.GlasmioAlertDialog
+import io.github.neoruaa.glasmio.ui.GlasmioCardTitle
 import io.github.neoruaa.glasmio.ui.GlasmioListRow
-import io.github.neoruaa.glasmio.ui.GlasmioSectionTitle
 
 /** 关于页：版本、开源仓库、数据来源与免责声明 */
 @Composable
@@ -38,7 +38,7 @@ fun AboutScreen(bottomPadding: Dp) {
                 .verticalScroll(scrollState, flingBehavior = rememberGlasmioFlingBehavior())
                 .padding(padding),
         ) {
-            GlasmioSectionTitle("应用")
+            GlasmioCardTitle("应用")
             ValoGroupedCard {
                 GlasmioListRow(
                     title = "版本",

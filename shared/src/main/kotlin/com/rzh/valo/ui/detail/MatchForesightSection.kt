@@ -32,6 +32,7 @@ import com.rzh.valo.ui.components.StatusPill
 import com.rzh.valo.ui.components.TeamLogo
 import com.rzh.valo.ui.components.tableZebraColor
 import io.github.neoruaa.glasmio.core.GlasmioTheme
+import io.github.neoruaa.glasmio.core.IosCardGroupSpacing
 import io.github.neoruaa.glasmio.core.systemGray5
 import io.github.neoruaa.glasmio.ui.GlasmioCard
 import io.github.neoruaa.glasmio.scaffold.GlasmioProgressIndicator
@@ -67,7 +68,7 @@ internal fun ForesightSection(foresight: ForesightUiState, main: Participant, gu
                 )
             }
 
-            else -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            else -> Column(verticalArrangement = Arrangement.spacedBy(IosCardGroupSpacing)) {
                 foresight.fight?.let { fight ->
                     StatsTableCard(title = "历史交手") {
                         Row(

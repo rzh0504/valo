@@ -1,29 +1,21 @@
 package com.rzh.valo.ui.components
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.ui.GlasmioCard
+import io.github.neoruaa.glasmio.ui.GlasmioCardTitle
 
-/** 详情页通用区块：小标题 + 圆角低阴影容器 */
+/** 详情页通用区块：Glasmio 分组标题 + 圆角容器（内容 20dp 内边距与标题文案对齐） */
 @Composable
 fun SectionCard(title: String, content: @Composable () -> Unit) {
     Column {
-        Text(
-            title,
-            style = GlasmioTheme.textStyles.footnote,
-            color = GlasmioTheme.colors.secondaryContent,
-        )
-        Spacer(Modifier.height(8.dp))
+        GlasmioCardTitle(title)
         GlasmioCard(Modifier.fillMaxWidth()) {
-            Column(Modifier.fillMaxWidth().padding(16.dp)) { content() }
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp)) { content() }
         }
     }
 }

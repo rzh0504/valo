@@ -52,6 +52,7 @@ import com.rzh.valo.ui.components.rememberSkeletonPulse
 import com.rzh.valo.ui.components.squircleShape
 import com.rzh.valo.ui.components.tableZebraColor
 import io.github.neoruaa.glasmio.core.GlasmioTheme
+import io.github.neoruaa.glasmio.core.IosCardGroupSpacing
 import io.github.neoruaa.glasmio.core.systemGray5
 import io.github.neoruaa.glasmio.glass.GlassEmphasis
 import io.github.neoruaa.glasmio.icons.SfIcon
@@ -123,7 +124,7 @@ fun TeamDetailScreen(
                         .padding(padding),
                 ) {
                     TeamHeaderCard(state.base, route)
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(IosCardGroupSpacing))
                     if (state.detailsLoading) {
                         DetailsSkeleton()
                     } else {
@@ -135,17 +136,17 @@ fun TeamDetailScreen(
                         state.stats?.let { stats ->
                             val maps = stats.mapStats.filter { it.games > 0 }.sortedByDescending { it.games }
                             if (maps.isNotEmpty()) {
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(IosCardGroupSpacing))
                                 TeamMapCard(maps)
                             }
                         }
                         if (state.rewards.isNotEmpty()) {
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(IosCardGroupSpacing))
                             TeamRewardCard(state.rewards, onOpenRewards)
                         }
                         state.roster?.let { roster ->
                             if (roster.active.isNotEmpty()) {
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(IosCardGroupSpacing))
                                 TeamRosterCard(roster.active, onOpenPlayer)
                             }
                         }
@@ -241,7 +242,7 @@ private fun RecentMatchesSection(
 @Composable
 private fun DetailsSkeleton() {
     val pulse = rememberSkeletonPulse()
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(IosCardGroupSpacing)) {
         SkeletonTable(rows = 6, pulse = pulse)
         SkeletonTable(rows = 3, pulse = pulse)
     }
@@ -250,8 +251,13 @@ private fun DetailsSkeleton() {
 @Composable
 private fun SkeletonTable(rows: Int, pulse: androidx.compose.runtime.State<Float>) {
     Column {
-        SkeletonBlock(Modifier.size(60.dp, 14.dp), pulse)
-        Spacer(Modifier.height(8.dp))
+        // 对齐 GlasmioCardTitle：上 8dp + 22dp 文案行高 + 下 6dp
+        Box(
+            Modifier.padding(top = 8.dp, bottom = 6.dp).height(22.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            SkeletonBlock(Modifier.size(60.dp, 14.dp), pulse)
+        }
         GlasmioCard(Modifier.fillMaxWidth()) {
             Column(
                 Modifier.fillMaxWidth().padding(16.dp),

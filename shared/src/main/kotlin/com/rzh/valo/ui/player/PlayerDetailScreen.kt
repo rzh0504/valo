@@ -46,6 +46,7 @@ import com.rzh.valo.ui.components.TeamLogo
 import com.rzh.valo.ui.components.squircleShape
 import com.rzh.valo.ui.components.tableZebraColor
 import io.github.neoruaa.glasmio.core.GlasmioTheme
+import io.github.neoruaa.glasmio.core.IosCardGroupSpacing
 import io.github.neoruaa.glasmio.core.systemGray5
 import io.github.neoruaa.glasmio.icons.SfIcon
 import io.github.neoruaa.glasmio.scaffold.GlasmioPullToRefreshBox
@@ -53,6 +54,7 @@ import io.github.neoruaa.glasmio.scaffold.rememberGlasmioFlingBehavior
 import io.github.neoruaa.glasmio.ui.GlasmioButton
 import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
 import io.github.neoruaa.glasmio.ui.GlasmioCard
+import io.github.neoruaa.glasmio.ui.GlasmioCardTitle
 
 /** 选手详情：基础资料、职业生涯、所属战队、生涯数据、特工数据与赛事成绩 */
 @Composable
@@ -122,7 +124,7 @@ private fun PlayerContent(
         PlayerHeaderCard(base, fallbackName, fallbackIcon)
 
         if (state.careers.isNotEmpty()) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(IosCardGroupSpacing))
             SectionCard("职业生涯") {
                 Column {
                     state.careers.forEachIndexed { index, career ->
@@ -134,22 +136,22 @@ private fun PlayerContent(
         }
 
         base?.team?.takeIf { it.id.isNotBlank() }?.let { team ->
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(IosCardGroupSpacing))
             SectionCard("所属战队") { TeamRow(team, onOpenTeam) }
         }
 
         state.careerStats?.let { stats ->
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(IosCardGroupSpacing))
             CareerStatsCard(stats)
         }
 
         state.heroData?.heroes?.takeIf { it.isNotEmpty() }?.let { heroes ->
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(IosCardGroupSpacing))
             HeroStatsCard(heroes)
         }
 
         if (state.achievements.isNotEmpty()) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(IosCardGroupSpacing))
             PlayerTableSection("赛事成绩") {
                 state.achievements.forEachIndexed { index, achievement ->
                     AchievementRow(achievement, index, onOpenMatch)
@@ -312,19 +314,14 @@ private fun CareerRow(career: PlayerCareer, onOpenTeam: (String, String, String,
 private fun CareerStatsCard(stats: PlayerCareerStats) {
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "生涯数据",
-                style = GlasmioTheme.textStyles.footnote,
-                color = GlasmioTheme.colors.secondaryContent,
-            )
-            Spacer(Modifier.weight(1f))
+            GlasmioCardTitle("生涯数据", Modifier.weight(1f))
             Text(
                 "仅统计 S 级赛事",
                 style = GlasmioTheme.textStyles.footnote,
                 color = GlasmioTheme.colors.tertiaryContent,
+                modifier = Modifier.padding(end = 20.dp),
             )
         }
-        Spacer(Modifier.height(8.dp))
         GlasmioCard(Modifier.fillMaxWidth()) {
             Column(
                 Modifier.fillMaxWidth().padding(16.dp),
@@ -445,12 +442,7 @@ private fun HeroStatsCard(heroes: List<PlayerHeroStat>) {
 @Composable
 private fun PlayerTableSection(title: String, content: @Composable () -> Unit) {
     Column {
-        Text(
-            title,
-            style = GlasmioTheme.textStyles.footnote,
-            color = GlasmioTheme.colors.secondaryContent,
-        )
-        Spacer(Modifier.height(8.dp))
+        GlasmioCardTitle(title)
         GlasmioCard(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth()) { content() }
         }

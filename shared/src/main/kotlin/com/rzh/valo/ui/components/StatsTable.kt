@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.ui.GlasmioCard
+import io.github.neoruaa.glasmio.ui.GlasmioCardTitle
 
 /**
  * 数据表通用视觉（参照喵扑「比赛数据」面板）：
@@ -29,7 +30,7 @@ import io.github.neoruaa.glasmio.ui.GlasmioCard
  * [StatsTableHeaderRow] / [StatsTableCell] / [tableZebraColor] 提供表头带与行内单元格。
  */
 
-/** 数据表区块卡：标题在卡外（右侧可带快捷动作），卡内边距为 0，行内容自行布局（表头带 + 斑马行） */
+/** 数据表区块卡：Glasmio 分组标题在卡外（右侧可带快捷动作），卡内边距为 0，行内容自行布局（表头带 + 斑马行） */
 @Composable
 fun StatsTableCard(
     title: String,
@@ -38,17 +39,9 @@ fun StatsTableCard(
 ) {
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                title,
-                style = GlasmioTheme.textStyles.footnote,
-                color = GlasmioTheme.colors.secondaryContent,
-            )
-            if (action != null) {
-                Spacer(Modifier.weight(1f))
-                action()
-            }
+            GlasmioCardTitle(title, Modifier.weight(1f))
+            if (action != null) action()
         }
-        Spacer(Modifier.height(8.dp))
         GlasmioCard(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth(), content = content)
         }
