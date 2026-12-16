@@ -4,7 +4,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
-val glasmioVersion = "0.1.6"
+val glasmioVersion = "0.1.7"
 val ktorVersion = "3.2.2"
 val coilVersion = "3.2.0"
 
