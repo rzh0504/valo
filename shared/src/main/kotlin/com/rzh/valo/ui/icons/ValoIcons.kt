@@ -128,6 +128,25 @@ object ValoIcons {
         }
     }
 
+    /** 日历头部月份切换用：同一 Material chevron 放大到网格约 80%，弥补 24dp 网格的留白 */
+    val ChevronLeftLarge: ImageVector by lazy {
+        materialIcon("ChevronLeftLarge") {
+            add("M15.41,7.41L14,6l-6,6 6,6 1.41,-1.41L10.83,12z", scale = 1.6f)
+        }
+    }
+
+    val ChevronRightLarge: ImageVector by lazy {
+        materialIcon("ChevronRightLarge") {
+            add("M10,6L8.59,7.41 13.17,12l-4.58,4.59L10,18l6,-6z", scale = 1.6f)
+        }
+    }
+
+    val ChevronDownLarge: ImageVector by lazy {
+        materialIcon("ChevronDownLarge") {
+            add("M7.41,8.59L12,13.17l4.59,-4.58L18,10l-6,6 -6,-6 1.41,-1.41z", scale = 1.6f)
+        }
+    }
+
     private fun materialIcon(
         name: String,
         autoMirror: Boolean = false,
@@ -146,11 +165,17 @@ object ValoIcons {
     }
 
     private class IconBuilder(private val builder: ImageVector.Builder) {
-        fun add(pathData: String) {
+        fun add(pathData: String, scale: Float = 1f) {
+            if (scale != 1f) {
+                builder.addGroup("", 0f, 12f, 12f, scale, scale, 0f, 0f, emptyList())
+            }
             builder.addPath(
                 pathData = addPathNodes(pathData),
                 fill = SolidColor(Color.Black),
             )
+            if (scale != 1f) {
+                builder.clearGroup()
+            }
         }
     }
 }

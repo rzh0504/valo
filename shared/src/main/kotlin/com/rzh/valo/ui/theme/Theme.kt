@@ -1,8 +1,14 @@
 package com.rzh.valo.ui.theme
 
+import androidx.compose.foundation.IndicationNodeFactory
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.unit.dp
 import com.rzh.valo.data.ThemeMode
 import io.github.neoruaa.glasmio.core.GlasmioTheme
@@ -38,6 +44,16 @@ fun ValoTheme(
             reduceTransparency = reduceTransparency,
         ),
         dimensions = GlassDimensions(regularCornerRadius = 20.dp),
-        content = content,
-    )
+    ) {
+        // 全局禁用 Material 矩形点击 ripple：玻璃控件自带按压高光，其余点击不再叠加水波纹
+        CompositionLocalProvider(LocalIndication provides NoRippleIndication) {
+            content()
+        }
+    }
+}
+
+private object NoRippleIndication : IndicationNodeFactory {
+    override fun create(interactionSource: InteractionSource): DelegatableNode = object : Modifier.Node() {}
+    override fun equals(other: Any?): Boolean = other === this
+    override fun hashCode(): Int = System.identityHashCode(this)
 }

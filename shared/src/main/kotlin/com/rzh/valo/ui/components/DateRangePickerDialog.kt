@@ -1,17 +1,12 @@
 package com.rzh.valo.ui.components
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -19,34 +14,39 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.rzh.valo.data.formatCnDate
 import com.rzh.valo.data.plusDays
-import io.github.neoruaa.glasmio.core.GlasmioTheme
-import io.github.neoruaa.glasmio.core.systemGray5
-import io.github.neoruaa.glasmio.icons.SfIcon
+import com.rzh.valo.data.todayCn
+import com.rzh.valo.ui.icons.ValoCalendarSymbolResolver
+import io.github.neoruaa.glasmio.core.IosTypography
+import io.github.neoruaa.glasmio.icons.GlasmioIconProvider
+import io.github.neoruaa.glasmio.scaffold.rememberGlasmioHeaderScrollEdge
 import io.github.neoruaa.glasmio.ui.GlasmioBottomSheet
 import io.github.neoruaa.glasmio.ui.GlasmioButton
 import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
-import io.github.neoruaa.glasmio.ui.GlasmioIconButton
-import io.github.neoruaa.glasmio.ui.GlasmioSheetToolbarButton
+import io.github.neoruaa.glasmio.ui.GlasmioCard
+import io.github.neoruaa.glasmio.ui.GlasmioCardTitle
+import io.github.neoruaa.glasmio.ui.GlasmioDatePicker
+import io.github.neoruaa.glasmio.ui.GlasmioDatePickerMode
+import io.github.neoruaa.glasmio.ui.GlasmioDatePickerStyle
+import io.github.neoruaa.glasmio.ui.GlasmioGroupedList
+import io.github.neoruaa.glasmio.ui.GlasmioListRow
+import io.github.neoruaa.glasmio.ui.GlasmioSheetButton
+import io.github.neoruaa.glasmio.ui.GlasmioSheetCardList
 import io.github.neoruaa.glasmio.ui.GlasmioSheetTopToolbar
 import io.github.neoruaa.glasmio.ui.LocalGlasmioSheetContentPadding
-import io.github.neoruaa.glasmio.glass.GlassEmphasis
-import kotlinx.datetime.DateTimeUnit
+import io.github.neoruaa.glasmio.ui.rememberGlasmioSheetState
+import java.time.LocalDate as JavaLocalDate
+import java.time.LocalDateTime
+import java.util.Locale
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.minus
 import kotlinx.datetime.number
-import kotlinx.datetime.plus
 
 /**
- * 日期范围选择（底部弹层）：月历翻页 + 起止两段式选择；只选一天即查单日。周一为每周首日。
+ * 日期范围选择（底部弹层，对齐 iOS 原生 Form 版）：快捷选择 + 起止紧凑日期选择器；
+ * 只选一天即查单日，结束日期不早于开始日期。
  */
 @Composable
 fun DateRangePickerDialog(
@@ -56,199 +56,150 @@ fun DateRangePickerDialog(
     onDismiss: () -> Unit,
     visible: Boolean = true,
 ) {
-    var start by remember { mutableStateOf(initialStart) }
-    var end by remember { mutableStateOf(initialEnd) }
-    // 月历游标：所选区间的锚点月份（默认当前月）
-    var monthAnchor by remember { mutableStateOf((initialStart ?: initialEnd ?: todayOrAnchor()).withDayOfMonth(1)) }
+    val defaultRange = remember(initialStart, initialEnd) { initialRange(initialStart, initialEnd) }
+    var start by remember { mutableStateOf(defaultRange.first) }
+    var end by remember { mutableStateOf(defaultRange.second) }
     LaunchedEffect(visible) {
         if (visible) {
-            start = initialStart
-            end = initialEnd
-            monthAnchor = (initialStart ?: initialEnd ?: todayOrAnchor()).withDayOfMonth(1)
+            val range = initialRange(initialStart, initialEnd)
+            start = range.first
+            end = range.second
         }
     }
 
-    val currentMonth = todayOrAnchor().withDayOfMonth(1)
-
+    val sheetState = rememberGlasmioSheetState(skipPartiallyExpanded = false)
+    val listState = rememberLazyListState()
     GlasmioBottomSheet(
         onDismissRequest = onDismiss,
         visible = visible,
-        title = "选择日期范围",
-        // 内容高度自适应，避免全高留白
-        fitContent = true,
+        title = "选择日期",
+        sheetState = sheetState,
+        prefersScrollingExpandsWhenScrolledToEdge = false,
+        topBarBlurProgress = rememberGlasmioHeaderScrollEdge(listState),
         topBar = {
             GlasmioSheetTopToolbar(
-                title = "选择日期范围",
-                navigation = if (monthAnchor != currentMonth) {
-                    {
-                        GlasmioButton(
-                            onClick = { monthAnchor = currentMonth },
-                            size = GlasmioButtonSize.Small,
-                        ) {
-                            Text("本月")
-                        }
-                    }
-                } else {
-                    null
+                title = "选择日期",
+                navigation = {
+                    GlasmioSheetButton(onClick = onDismiss) { Text("取消") }
                 },
                 actions = {
-                    GlasmioSheetToolbarButton(onClick = onDismiss) {
-                        SfIcon("xmark", "关闭")
-                    }
+                    GlasmioSheetButton(
+                        onClick = { onConfirm(minOf(start, end), maxOf(start, end)) },
+                    ) { Text("确定") }
                 },
             )
         },
     ) {
         val sheetPadding = LocalGlasmioSheetContentPadding.current
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                // 顶栏悬浮在内容上方，内容需让出顶栏高度
-                .padding(top = sheetPadding.calculateTopPadding()),
+        GlasmioSheetCardList(
+            Modifier.fillMaxWidth().weight(1f),
+            state = listState,
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                top = sheetPadding.calculateTopPadding() + 8.dp,
+                end = 16.dp,
+                bottom = sheetPadding.calculateBottomPadding() + 16.dp,
+            ),
         ) {
-            // ---- 已选区间摘要 ----
-            Text(
-                when {
-                    start == null -> "开始日期 – 结束日期"
-                    end == null || start == end -> formatCnDate(start!!)
-                    else -> "${formatCnDate(start!!)} – ${formatCnDate(end!!)}"
-                },
-                style = GlasmioTheme.textStyles.subheadline,
-                color = GlasmioTheme.colors.secondaryContent,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(8.dp))
-            // ---- 月份行 ----
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                GlasmioIconButton(onClick = { monthAnchor = monthAnchor.minus(1, DateTimeUnit.MONTH) }) {
-                    SfIcon("chevron.left", "上一月")
-                }
-                Text(
-                    "${monthAnchor.year}年${monthAnchor.month.number}月",
-                    style = GlasmioTheme.textStyles.body,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f),
-                    textAlign = TextAlign.Center,
-                )
-                GlasmioIconButton(onClick = { monthAnchor = monthAnchor.plus(1, DateTimeUnit.MONTH) }) {
-                    SfIcon("chevron.right", "下一月")
-                }
-            }
-            Spacer(Modifier.height(6.dp))
-            // ---- 星期表头（周一起始） ----
-            Row(Modifier.fillMaxWidth()) {
-                listOf("一", "二", "三", "四", "五", "六", "日").forEach { label ->
-                    Text(
-                        label,
-                        style = GlasmioTheme.textStyles.footnote,
-                        color = GlasmioTheme.colors.tertiaryContent,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-            Spacer(Modifier.height(4.dp))
-            // ---- 日历网格 ----
-            val firstDay = monthAnchor
-            // kotlinx LocalDate 的 dayOfWeek 与 ISO 一致，周一 = 0
-            val leadingBlanks = firstDay.dayOfWeek.ordinal
-            val daysInMonth = firstDay.monthNumberOfDays()
-            val rows = (leadingBlanks + daysInMonth + 6) / 7
-            repeat(rows) { row ->
-                Row(Modifier.fillMaxWidth()) {
-                    repeat(7) { col ->
-                        val index = row * 7 + col - leadingBlanks
-                        Box(Modifier.weight(1f).aspectRatio(1f), contentAlignment = Alignment.Center) {
-                            if (index in 0 until daysInMonth) {
-                                val date = firstDay.plusDays(index)
-                                DayCell(
-                                    date = date,
-                                    state = dayState(date, start, end),
-                                    onClick = {
-                                        when {
-                                            start == null || (start != null && end != null) -> {
-                                                start = date
-                                                end = null
-                                            }
-                                            date < start!! -> start = date
-                                            else -> end = date
-                                        }
-                                    },
-                                )
+            item(key = "quick") {
+                Column {
+                    GlasmioCardTitle("快捷选择")
+                    GlasmioCard(Modifier.fillMaxWidth()) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            QuickButton("今天") {
+                                val today = todayCn()
+                                start = today
+                                end = today
+                            }
+                            QuickButton("近 7 天") {
+                                val today = todayCn()
+                                start = today.plusDays(-6)
+                                end = today
+                            }
+                            QuickButton("未来 7 天") {
+                                val today = todayCn()
+                                start = today
+                                end = today.plusDays(6)
                             }
                         }
                     }
                 }
             }
-            Spacer(Modifier.height(14.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                GlasmioButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
-                    Text("取消", Modifier.weight(1f), textAlign = TextAlign.Center)
-                }
-                GlasmioButton(
-                    onClick = {
-                        val s = start ?: return@GlasmioButton
-                        onConfirm(s, end ?: s)
-                    },
-                    modifier = Modifier.weight(1f),
-                    enabled = start != null,
-                    emphasis = GlassEmphasis.Prominent,
-                ) {
-                    Text("查询", Modifier.weight(1f), textAlign = TextAlign.Center)
+            item(key = "range") {
+                Column {
+                    GlasmioCardTitle("日期区间（北京时间）")
+                    GlasmioGroupedList {
+                        GlasmioListRow(
+                            title = "开始日期",
+                            showTopSeparator = false,
+                            trailing = {
+                                DatePickerPill(
+                                    date = start,
+                                    onDateChange = { newStart ->
+                                        start = newStart
+                                        if (end < newStart) end = newStart
+                                    },
+                                )
+                            },
+                        )
+                        GlasmioListRow(
+                            title = "结束日期",
+                            trailing = {
+                                DatePickerPill(
+                                    date = end,
+                                    onDateChange = { end = it },
+                                    minimumDate = start,
+                                )
+                            },
+                        )
+                    }
                 }
             }
-            Spacer(Modifier.height(16.dp))
         }
     }
 }
 
 @Composable
-private fun DayCell(date: LocalDate, state: Int, onClick: () -> Unit) {
-    // state：0 普通 · 1 区间起点/终点 · 2 区间中间
-    val colors = GlasmioTheme.colors
-    val container = when (state) {
-        1 -> colors.accent
-        2 -> colors.accent.copy(alpha = 0.16f)
-        else -> Color.Transparent
+private fun QuickButton(label: String, onClick: () -> Unit) {
+    GlasmioButton(onClick = onClick, size = GlasmioButtonSize.Medium) {
+        Text(label, style = IosTypography.footnote, fontWeight = FontWeight.Medium)
     }
-    val content = when (state) {
-        1 -> Color.White
-        else -> colors.content
-    }
-    Box(
-        Modifier
-            .padding(2.dp)
-            .fillMaxWidth()
-            .aspectRatio(1f)
-            .clip(CircleShape)
-            .background(container)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            "${date.day}",
-            style = GlasmioTheme.textStyles.body,
-            fontWeight = if (state == 1) FontWeight.Bold else FontWeight.Normal,
-            color = content,
+}
+
+/** 应用仅提供中文：固定中文 locale，日期胶囊与日历不随系统语言变化 */
+private val ValoLocale = Locale.SIMPLIFIED_CHINESE
+
+@Composable
+private fun DatePickerPill(
+    date: LocalDate,
+    onDateChange: (LocalDate) -> Unit,
+    minimumDate: LocalDate? = null,
+) {
+    GlasmioIconProvider(resolver = ValoCalendarSymbolResolver) {
+        GlasmioDatePicker(
+            date = date.toPickerDateTime(),
+            onDateChange = { selected -> onDateChange(selected.toValoDate()) },
+            mode = GlasmioDatePickerMode.Date,
+            style = GlasmioDatePickerStyle.Compact,
+            minimumDate = minimumDate?.toPickerDateTime(),
+            locale = ValoLocale,
         )
     }
 }
 
-private fun dayState(date: LocalDate, start: LocalDate?, end: LocalDate?): Int = when {
-    date == start || date == end -> 1
-    start != null && end != null && date > start && date < end -> 2
-    else -> 0
+/** 首次打开时的默认区间：未指定时默认未来 7 天（与 iOS 端一致） */
+private fun initialRange(initialStart: LocalDate?, initialEnd: LocalDate?): Pair<LocalDate, LocalDate> {
+    val today = todayCn()
+    val start = initialStart ?: today
+    val end = initialEnd ?: initialStart ?: today.plusDays(6)
+    return start to maxOf(start, end)
 }
 
-private fun todayOrAnchor(): LocalDate = com.rzh.valo.data.todayCn()
+private fun LocalDate.toPickerDateTime(): LocalDateTime =
+    JavaLocalDate.of(year, month.number, day).atStartOfDay()
 
-/** 该月天数（kotlinx LocalDate 没有 lengthOfMonth，按 1 日 + 1 月 - 1 天推算） */
-private fun LocalDate.monthNumberOfDays(): Int {
-    val nextMonth = plus(1, DateTimeUnit.MONTH).withDayOfMonth(1)
-    return nextMonth.minus(1, DateTimeUnit.DAY).day
-}
-
-/** 取当月 1 号 */
-private fun LocalDate.withDayOfMonth(day: Int): LocalDate = LocalDate(year, month.number, day)
+private fun LocalDateTime.toValoDate(): LocalDate =
+    LocalDate(year, monthValue, dayOfMonth)

@@ -42,3 +42,13 @@ object ValoSymbolResolver : GlasmioIconResolver {
         else -> null
     }
 }
+
+/** 日期选择器弹层专用：Glasmio 0.1.7 日历头部 chevron 偏小，换用放大版 Material chevron */
+object ValoCalendarSymbolResolver : GlasmioIconResolver {
+    override fun resolve(systemName: String): ImageVector? = when (systemName) {
+        "chevron.left" -> ValoIcons.ChevronLeftLarge
+        "chevron.right" -> ValoIcons.ChevronRightLarge
+        "chevron.down" -> ValoIcons.ChevronDownLarge
+        else -> ValoSymbolResolver.resolve(systemName)
+    }
+}
