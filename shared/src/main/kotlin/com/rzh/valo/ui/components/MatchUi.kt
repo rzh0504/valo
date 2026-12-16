@@ -48,7 +48,8 @@ import com.rzh.valo.data.formatTime
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.systemGray4
 import io.github.neoruaa.glasmio.core.systemGray5
-import io.github.neoruaa.glasmio.scaffold.GlasmioProgressIndicator
+import io.github.neoruaa.glasmio.scaffold.GlasmioContentUnavailableConfiguration
+import io.github.neoruaa.glasmio.scaffold.GlasmioContentUnavailableView
 
 /** 未开赛的相对开赛时间；已到点/已开赛返回 null */
 fun relativeStartLabel(startTime: Long, now: Long = com.rzh.valo.data.nowMillis()): String? {
@@ -207,18 +208,10 @@ fun SkeletonMatchCard(pulse: State<Float>, modifier: Modifier = Modifier) {
 
 @Composable
 fun LoadingPane(modifier: Modifier = Modifier, label: String = "正在获取赛程") {
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        GlasmioProgressIndicator()
-        Text(
-            label,
-            style = GlasmioTheme.textStyles.subheadline,
-            color = GlasmioTheme.colors.secondaryContent,
-        )
-    }
+    GlasmioContentUnavailableView(
+        GlasmioContentUnavailableConfiguration.loading(label),
+        modifier,
+    )
 }
 
 @Composable

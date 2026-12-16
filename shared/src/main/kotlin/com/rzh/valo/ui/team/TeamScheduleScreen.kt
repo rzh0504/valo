@@ -53,6 +53,9 @@ import com.rzh.valo.ui.schedule.ScheduleFilter
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.glass.GlassEmphasis
 import io.github.neoruaa.glasmio.icons.SfIcon
+import io.github.neoruaa.glasmio.scaffold.GlasmioContentUnavailableAction
+import io.github.neoruaa.glasmio.scaffold.GlasmioContentUnavailableConfiguration
+import io.github.neoruaa.glasmio.scaffold.GlasmioContentUnavailableView
 import io.github.neoruaa.glasmio.scaffold.GlasmioHeaderAction
 import io.github.neoruaa.glasmio.scaffold.GlasmioProgressIndicator
 import io.github.neoruaa.glasmio.scaffold.GlasmioPullToRefreshBox
@@ -486,33 +489,24 @@ private fun ListFooter(state: TeamScheduleUiState, viewModel: TeamScheduleViewMo
 
 @Composable
 private fun EmptyPane(state: TeamScheduleUiState, viewModel: TeamScheduleViewModel) {
-    Box(
-        Modifier.fillMaxWidth().padding(vertical = 48.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                "没有符合条件的比赛",
-                style = GlasmioTheme.textStyles.body,
-                color = GlasmioTheme.colors.secondaryContent,
-            )
-            if (state.hasActiveFilters) {
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "试试调整筛选条件或搜索关键词",
-                    style = GlasmioTheme.textStyles.footnote,
-                    color = GlasmioTheme.colors.secondaryContent,
-                )
-            }
-            // 仅默认视图能继续向历史回溯
-            if (state.rangeStart == null && state.selectedTabId == null && !state.endReached) {
-                Spacer(Modifier.height(12.dp))
-                GlasmioButton(onClick = viewModel::loadMore, size = GlasmioButtonSize.Small) {
-                    Text("加载更早的比赛")
-                }
-            }
-        }
+    val base = if (state.hasActiveFilters) {
+        GlasmioContentUnavailableConfiguration.search(
+            text = "没有符合条件的比赛",
+            secondaryText = "试试调整筛选条件或搜索关键词",
+        )
+    } else {
+        GlasmioContentUnavailableConfiguration.empty("没有符合条件的比赛")
     }
+    // 仅默认视图能继续向历史回溯
+    val canLoadEarlier = state.rangeStart == null && state.selectedTabId == null && !state.endReached
+    GlasmioContentUnavailableView(
+        if (canLoadEarlier) {
+            base.copy(button = GlasmioContentUnavailableAction("加载更早的比赛", viewModel::loadMore))
+        } else {
+            base
+        },
+        Modifier.padding(vertical = 24.dp),
+    )
 }
 
 @Composable

@@ -55,6 +55,8 @@ import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.systemGray5
 import io.github.neoruaa.glasmio.glass.GlassEmphasis
 import io.github.neoruaa.glasmio.icons.SfIcon
+import io.github.neoruaa.glasmio.scaffold.GlasmioContentUnavailableConfiguration
+import io.github.neoruaa.glasmio.scaffold.GlasmioContentUnavailableView
 import io.github.neoruaa.glasmio.scaffold.GlasmioPullToRefreshBox
 import io.github.neoruaa.glasmio.ui.GlasmioButton
 import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
@@ -183,12 +185,8 @@ private fun RecentMatchesSection(
         }
     }) {
         if (matches.isEmpty()) {
-            Text(
-                "暂无近期比赛",
-                style = GlasmioTheme.textStyles.body,
-                color = GlasmioTheme.colors.secondaryContent,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),
+            GlasmioContentUnavailableView(
+                GlasmioContentUnavailableConfiguration.empty("暂无近期比赛"),
             )
         } else {
             StatsTableHeaderRow("对阵", listOf("比分" to 64.dp))

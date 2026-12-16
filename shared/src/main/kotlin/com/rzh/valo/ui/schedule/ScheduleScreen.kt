@@ -50,6 +50,9 @@ import com.rzh.valo.ui.components.rememberSkeletonPulse
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.icons.SfIcon
 import io.github.neoruaa.glasmio.icons.SfSymbol
+import io.github.neoruaa.glasmio.scaffold.GlasmioContentUnavailableAction
+import io.github.neoruaa.glasmio.scaffold.GlasmioContentUnavailableConfiguration
+import io.github.neoruaa.glasmio.scaffold.GlasmioContentUnavailableView
 import io.github.neoruaa.glasmio.scaffold.GlasmioHeaderAction
 import io.github.neoruaa.glasmio.scaffold.GlasmioPullToRefreshBox
 import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalContentPadding
@@ -222,27 +225,14 @@ private fun ScheduleList(
 
         if (state.days.isEmpty()) {
             item(key = "empty") {
-                Box(
-                    Modifier.fillMaxWidth().padding(vertical = 64.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            if (state.filterActive) "当前过滤条件下暂无比赛" else "该时间段内暂无比赛",
-                            style = GlasmioTheme.textStyles.body,
-                            color = GlasmioTheme.colors.secondaryContent,
-                        )
-                        if (state.filterActive) {
-                            Spacer(Modifier.height(8.dp))
-                            GlasmioButton(
-                                onClick = onOpenScheduleFilter,
-                                size = GlasmioButtonSize.Small,
-                            ) {
-                                Text("调整过滤")
-                            }
-                        }
-                    }
+                val configuration = if (state.filterActive) {
+                    GlasmioContentUnavailableConfiguration.search("当前过滤条件下暂无比赛").copy(
+                        button = GlasmioContentUnavailableAction("调整过滤", onOpenScheduleFilter),
+                    )
+                } else {
+                    GlasmioContentUnavailableConfiguration.empty("该时间段内暂无比赛")
                 }
+                GlasmioContentUnavailableView(configuration, Modifier.padding(vertical = 32.dp))
             }
             return@LazyColumn
         }

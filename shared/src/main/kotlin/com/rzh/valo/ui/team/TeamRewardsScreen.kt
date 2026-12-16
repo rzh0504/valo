@@ -33,6 +33,8 @@ import com.rzh.valo.ui.ValoLazyDetailPage
 import com.rzh.valo.ui.components.LoadingPane
 import com.rzh.valo.ui.components.TeamLogo
 import io.github.neoruaa.glasmio.core.GlasmioTheme
+import io.github.neoruaa.glasmio.scaffold.GlasmioContentUnavailableConfiguration
+import io.github.neoruaa.glasmio.scaffold.GlasmioContentUnavailableView
 import io.github.neoruaa.glasmio.scaffold.GlasmioPullToRefreshBox
 import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalContentPadding
 import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalEdgeToEdge
@@ -94,12 +96,9 @@ private fun RewardsList(
     ) {
         if (rewards.isEmpty()) {
             item(key = "empty") {
-                Text(
-                    "暂无赛事名次",
-                    style = GlasmioTheme.textStyles.body,
-                    color = GlasmioTheme.colors.secondaryContent,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 64.dp),
+                GlasmioContentUnavailableView(
+                    GlasmioContentUnavailableConfiguration.empty("暂无赛事名次"),
+                    Modifier.padding(vertical = 32.dp),
                 )
             }
         } else {

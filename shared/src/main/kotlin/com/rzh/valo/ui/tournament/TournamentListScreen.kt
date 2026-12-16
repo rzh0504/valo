@@ -57,6 +57,8 @@ import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.systemGray4
 import io.github.neoruaa.glasmio.glass.GlassEmphasis
 import io.github.neoruaa.glasmio.icons.SfIcon
+import io.github.neoruaa.glasmio.scaffold.GlasmioContentUnavailableConfiguration
+import io.github.neoruaa.glasmio.scaffold.GlasmioContentUnavailableView
 import io.github.neoruaa.glasmio.scaffold.GlasmioHeaderAction
 import io.github.neoruaa.glasmio.scaffold.GlasmioPullToRefreshBox
 import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalContentPadding
@@ -352,12 +354,9 @@ private fun TournamentList(
         val groups = state.groups
         if (groups.isEmpty()) {
             item(key = "empty") {
-                Text(
-                    "暂无赛事",
-                    style = GlasmioTheme.textStyles.body,
-                    color = GlasmioTheme.colors.secondaryContent,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 64.dp),
+                GlasmioContentUnavailableView(
+                    GlasmioContentUnavailableConfiguration.empty("暂无赛事"),
+                    Modifier.padding(vertical = 32.dp),
                 )
             }
         }

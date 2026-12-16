@@ -39,6 +39,8 @@ import com.rzh.valo.ui.components.TeamLogo
 import com.rzh.valo.ui.team.TeamMatchGroup
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.glass.GlassEmphasis
+import io.github.neoruaa.glasmio.scaffold.GlasmioContentUnavailableConfiguration
+import io.github.neoruaa.glasmio.scaffold.GlasmioContentUnavailableView
 import io.github.neoruaa.glasmio.scaffold.GlasmioProgressIndicator
 import io.github.neoruaa.glasmio.scaffold.GlasmioPullToRefreshBox
 import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalContentPadding
@@ -140,12 +142,11 @@ private fun TournamentList(
         item(key = "match_title") { SectionTitle("赛程") }
         if (state.groups.isEmpty()) {
             item(key = "empty") {
-                Text(
-                    if (state.selectedStageId == null) "该赛事暂无比赛" else "该阶段暂无比赛",
-                    style = GlasmioTheme.textStyles.body,
-                    color = GlasmioTheme.colors.secondaryContent,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 40.dp),
+                GlasmioContentUnavailableView(
+                    GlasmioContentUnavailableConfiguration.empty(
+                        if (state.selectedStageId == null) "该赛事暂无比赛" else "该阶段暂无比赛",
+                    ),
+                    Modifier.padding(vertical = 24.dp),
                 )
             }
         } else {
