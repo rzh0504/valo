@@ -11,7 +11,7 @@ final class TeamLogoStore: @unchecked Sendable {
     }
 
     private let lock = NSLock()
-    private let refreshLock = NSLock()
+    private var isRefreshing = false
     private var logos: [String: String] = TeamLogoCatalog.aliases
     private var lastFetchAt: Int64 = 0
     private let fileURL: URL
@@ -64,25 +64,37 @@ final class TeamLogoStore: @unchecked Sendable {
 
     /// 拉取虎扑赛程并合并队徽映射；带节流与单飞，失败静默保留旧数据
     func refresh(force: Bool = false) async {
-        if !force, nowMillis() - currentLastFetchAt() < Self.refreshIntervalMillis { return }
-        guard refreshLock.try() else { return }
-        defer { refreshLock.unlock() }
-        if !force, nowMillis() - currentLastFetchAt() < Self.refreshIntervalMillis { return }
+        guard beginRefresh(force: force) else { return }
+        defer { endRefresh() }
         guard let fetched = await fetchLogos(), !fetched.isEmpty else { return }
         let stamp = nowMillis()
+        let merged = mergeFetched(fetched, at: stamp)
+        persist(merged, lastFetchAt: stamp)
+    }
+
+    private func beginRefresh(force: Bool) -> Bool {
         lock.lock()
+        defer { lock.unlock() }
+        if isRefreshing { return false }
+        if !force, nowMillis() - lastFetchAt < Self.refreshIntervalMillis { return false }
+        isRefreshing = true
+        return true
+    }
+
+    private func endRefresh() {
+        lock.lock()
+        isRefreshing = false
+        lock.unlock()
+    }
+
+    private func mergeFetched(_ fetched: [String: String], at stamp: Int64) -> [String: String] {
+        lock.lock()
+        defer { lock.unlock() }
         var merged = logos
         for (key, value) in fetched { merged[key] = value }
         logos = merged
         lastFetchAt = stamp
-        lock.unlock()
-        persist(merged, lastFetchAt: stamp)
-    }
-
-    private func currentLastFetchAt() -> Int64 {
-        lock.lock()
-        defer { lock.unlock() }
-        return lastFetchAt
+        return merged
     }
 
     private func loadFromDisk() {
