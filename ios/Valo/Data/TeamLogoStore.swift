@@ -48,8 +48,9 @@ final class TeamLogoStore: @unchecked Sendable {
         defer { lock.unlock() }
         if diskLoaded { return nil }
         if let existing = loadTask { return existing }
-        let task = Task.detached(priority: .utility) { [weak self] in
-            self?.performDiskLoad()
+        let task: Task<Void, Never> = Task.detached(priority: .utility) { [weak self] in
+            guard let self else { return }
+            self.performDiskLoad()
         }
         loadTask = task
         return task
