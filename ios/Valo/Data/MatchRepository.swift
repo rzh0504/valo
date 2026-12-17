@@ -169,9 +169,11 @@ final class MatchRepository: Sendable {
 
     /// 拉取 [startTime, endTime) 时间窗内的比赛（升序）
     func schedule(startTime: Int64, endTime: Int64, force: Bool = false) async throws -> [MatchItem] {
-        // 顺带刷新虎扑队徽映射（节流），随后拉取/解码的赛程直接带上最新徽标
+        // 后台异步刷新虎扑队徽映射（节流且不阻塞主赛程请求）
         if let teamLogos = self.teamLogos {
-            await teamLogos.refresh()
+            Task.detached(priority: .utility) {
+                await teamLogos.refresh()
+            }
         }
         return try await windowCache.get(key: WindowKey(start: startTime, end: endTime), force: force) { [self] in
             try await self.fetchPages(startTime: startTime, endTime: endTime)
