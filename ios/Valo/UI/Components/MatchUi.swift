@@ -1,31 +1,48 @@
 import SwiftUI
 
-/// 队伍/英雄/地图图标：原样展示不裁切、不加底框；无图时留同尺寸空位保持布局
+/// 队伍/英雄/地图图标：原样展示不裁切、不加底框；走共享 ValoImageLoader，内存命中同步直出无闪烁
 struct TeamLogo: View {
     let path: String?
     let size: CGFloat
     var cornerRadius: CGFloat = 8
     var isCircle: Bool = false
 
+    @State private var loadedImage: UIImage?
+    @State private var loadedKey: String?
+
     var body: some View {
+        let url = HaojiaoApi.imageUrl(path)
+        let bucketPx = ValoImageLoader.bucketPx(for: size)
+        let key = url.map { ValoImageLoader.cacheKey(url: $0, bucketPx: bucketPx) }
+        let cached = url.flatMap { ValoImageLoader.shared.cachedImage(url: $0, bucketPx: bucketPx) }
+        let placeholder = cached == nil
+            ? url.flatMap { ValoImageLoader.shared.placeholderImage(url: $0, bucketPx: bucketPx) }
+            : nil
+        let displayImage = cached ?? (loadedKey == key ? loadedImage : nil) ?? placeholder
+
         Group {
-            if let url = HaojiaoApi.imageUrl(path) {
-                AsyncImage(url: url, transaction: Transaction(animation: .easeIn(duration: 0.15))) { phase in
-                    switch phase {
-                    case .success(let image):
-                        image
-                            .resizable()
-                            .scaledToFit()
-                    default:
-                        Color.clear
-                    }
-                }
+            if let uiImage = displayImage {
+                Image(uiImage: uiImage)
+                    .resizable()
+                    .scaledToFit()
             } else {
                 Color.clear
             }
         }
         .frame(width: size, height: size)
         .modifier(LogoClipModifier(cornerRadius: cornerRadius, isCircle: isCircle))
+        .task(id: key) {
+            guard let url, let key else { return }
+            if ValoImageLoader.shared.cachedImage(url: url, bucketPx: bucketPx) != nil {
+                return
+            }
+            if let fetched = await ValoImageLoader.shared.load(url: url, bucketPx: bucketPx) {
+                withAnimation(.easeIn(duration: 0.15)) {
+                    loadedKey = key
+                    loadedImage = fetched
+                }
+            }
+        }
     }
 }
 
