@@ -22,6 +22,8 @@ struct SettingsView: View {
     @Environment(AppContainer.self) private var container
     @Environment(\.openURL) private var openURL
     @State private var updateState: UpdateCheckState = .idle
+    @State private var imageCacheBytes: Int64?
+    @State private var clearingCache = false
 
     var body: some View {
         @Bindable var settings = container.settingsStore
@@ -58,6 +60,23 @@ struct SettingsView: View {
                 }
 
                 Button {
+                    clearImageCache()
+                } label: {
+                    HStack {
+                        Text("清理图片缓存")
+                            .foregroundStyle(.primary)
+                        Spacer()
+                        if clearingCache {
+                            ProgressView()
+                        } else if let bytes = imageCacheBytes {
+                            Text(formatCacheSize(bytes))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .disabled(clearingCache)
+
+                Button {
                     handleUpdateTap()
                 } label: {
                     HStack {
@@ -81,6 +100,28 @@ struct SettingsView: View {
         }
         .navigationTitle("设置")
         .navigationBarTitleDisplayMode(.large)
+        .task {
+            imageCacheBytes = await ValoImageLoader.shared.diskCacheSizeBytes()
+        }
+    }
+
+    private func clearImageCache() {
+        clearingCache = true
+        Task {
+            await ValoImageLoader.shared.clearCache()
+            imageCacheBytes = await ValoImageLoader.shared.diskCacheSizeBytes()
+            clearingCache = false
+        }
+    }
+
+    private func formatCacheSize(_ bytes: Int64) -> String {
+        if bytes < 1024 {
+            return "\(bytes) B"
+        }
+        if bytes < 1024 * 1024 {
+            return "\(bytes / 1024) KB"
+        }
+        return String(format: "%.1f MB", Double(bytes) / (1024.0 * 1024.0))
     }
 
     private func filterSummary(_ settings: ScheduleFilterSettings) -> String {

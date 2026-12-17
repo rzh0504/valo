@@ -6,8 +6,14 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -18,6 +24,10 @@ import com.rzh.valo.data.ScheduleFilterSettings
 import com.rzh.valo.data.TOURNAMENT_LEVELS
 import com.rzh.valo.data.TOURNAMENT_ZONE_OPTIONS
 import com.rzh.valo.data.ThemeMode
+import com.rzh.valo.data.clearImageCache
+import com.rzh.valo.data.imageCacheSizeBytes
+import java.util.Locale
+import kotlinx.coroutines.launch
 import com.rzh.valo.ui.LocalAppContainer
 import com.rzh.valo.ui.LocalVersionName
 import com.rzh.valo.ui.LocalWidgetRefresher
@@ -56,6 +66,12 @@ private fun updateSummary(state: UpdateCheck): String? = when (state) {
     UpdateCheck.Failed -> "检查失败，点击重试"
 }
 
+private fun formatCacheSize(bytes: Long): String = when {
+    bytes < 1024L -> "$bytes B"
+    bytes < 1024L * 1024L -> "${bytes / 1024L} KB"
+    else -> String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
+}
+
 @Composable
 fun SettingsScreen(
     onOpenScheduleFilter: () -> Unit,
@@ -66,6 +82,8 @@ fun SettingsScreen(
     val versionName = LocalVersionName.current
     val widgetRefresher = LocalWidgetRefresher.current
     val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val viewModel: SettingsViewModel = viewModel(key = "settings") {
         SettingsViewModel(container, widgetRefresher, currentVersion = versionName)
     }
@@ -74,6 +92,12 @@ fun SettingsScreen(
     val reduceTransparency by viewModel.reduceTransparency.collectAsStateWithLifecycle()
     val filterSettings by viewModel.filterSettings.collectAsStateWithLifecycle()
     val updateCheck by viewModel.updateCheck.collectAsStateWithLifecycle()
+    var cacheBytes by remember { mutableStateOf<Long?>(null) }
+    var clearingCache by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        cacheBytes = imageCacheSizeBytes(context)
+    }
 
     ValoTabPage(title = "设置", bottomPadding = bottomPadding) { layout ->
         LazyColumn(
@@ -158,6 +182,25 @@ fun SettingsScreen(
                             detail = versionName.ifBlank { "1.0.14" },
                             showTopSeparator = false,
                             onClick = onOpenAbout,
+                        )
+                        GlasmioListRow(
+                            title = "清理图片缓存",
+                            detail = when {
+                                clearingCache -> "清理中…"
+                                cacheBytes != null -> formatCacheSize(cacheBytes!!)
+                                else -> ""
+                            },
+                            enabled = !clearingCache,
+                            showTopSeparator = true,
+                            showDisclosure = false,
+                            onClick = {
+                                scope.launch {
+                                    clearingCache = true
+                                    clearImageCache(context)
+                                    cacheBytes = imageCacheSizeBytes(context)
+                                    clearingCache = false
+                                }
+                            },
                         )
                         GlasmioListRow(
                             title = "检查更新",
