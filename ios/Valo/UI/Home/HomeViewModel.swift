@@ -192,5 +192,6 @@ final class HomeViewModel {
         self.live = visible.filter { $0.status == MatchStatus.live }.sorted { $0.startTime < $1.startTime }
         self.scheduled = visible.filter { $0.status == MatchStatus.scheduled }.sorted { $0.startTime < $1.startTime }
         self.finished = visible.filter { $0.status == MatchStatus.finished }.sorted { $0.startTime > $1.startTime }
+        ValoImageLoader.shared.prefetchMatchLogos(self.live + self.scheduled + self.finished)
     }
 }

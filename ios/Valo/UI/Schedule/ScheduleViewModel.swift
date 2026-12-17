@@ -178,6 +178,11 @@ final class ScheduleViewModel {
         self.days = sortedDays
         self.totalCount = filtered.count
         self.filterActive = settingsStore.scheduleFilter.isCustomized
+        if !sortedDays.isEmpty {
+            let startIdx = sortedDays.firstIndex { $0.isToday } ?? 0
+            let upcoming = sortedDays.dropFirst(startIdx).flatMap(\.matches)
+            ValoImageLoader.shared.prefetchMatchLogos(upcoming.isEmpty ? sortedDays.flatMap(\.matches) : upcoming)
+        }
     }
 
     private func currentWindow(customStart: CNDate?, customEnd: CNDate?) -> (Int64, Int64) {
