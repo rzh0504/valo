@@ -25,8 +25,9 @@ final class AppContainer {
         self.updateChecker = UpdateChecker()
         self.appVersion = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.0.14"
         teamLogos.setOnChange { [weak self] in
-            Task { @MainActor [weak self] in
-                self?.teamLogoRevision += 1
+            guard let container = self else { return }
+            Task { @MainActor in
+                container.teamLogoRevision += 1
             }
         }
     }

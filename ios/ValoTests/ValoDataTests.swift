@@ -1,3 +1,4 @@
+import Foundation
 import XCTest
 @testable import Valo
 
@@ -135,5 +136,100 @@ final class ValoDataTests: XCTestCase {
         XCTAssertEqual(tournamentZoneBucket("EMEA赛区"), TournamentZones.emea)
         XCTAssertEqual(tournamentZoneBucket("巴西"), TournamentZones.americas)
         XCTAssertNil(tournamentZoneBucket("未知赛区"))
+    }
+
+    // MARK: - TeamLogoStore
+
+    func testNormalizeTeamName() {
+        XCTAssertEqual(TeamLogoStore.normalizeTeamName("100 Thieves"), "100thieves")
+        XCTAssertEqual(TeamLogoStore.normalizeTeamName("Gen.G Esports"), "gengesports")
+        XCTAssertEqual(TeamLogoStore.normalizeTeamName(" 广州花都BLG "), "广州花都blg")
+        XCTAssertEqual(TeamLogoStore.normalizeTeamName("Leviatán"), "leviatan")
+        XCTAssertEqual(TeamLogoStore.normalizeTeamName("Leviata\u{0301}n"), "leviatan")
+        XCTAssertNil(TeamLogoStore.normalizeTeamName("   "))
+        XCTAssertNil(TeamLogoStore.normalizeTeamName(nil))
+    }
+
+    func testSeedCatalogMatchesAliases() {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("valo-team-logos-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = TeamLogoStore(baseDirectory: dir)
+
+        let edg = store.logo(names: ["EDG"])
+        XCTAssertNotNil(edg)
+        XCTAssertTrue(edg?.hasPrefix("https://") == true)
+        XCTAssertEqual(edg, store.logo(names: ["EDWard Gaming"]))
+        XCTAssertEqual(edg, store.logo(names: [nil, "未知队伍", "EDWard Gaming"]))
+        XCTAssertEqual(store.logo(names: ["NV"]), store.logo(names: ["ENVY"]))
+        XCTAssertEqual(store.logo(names: ["100T"]), store.logo(names: ["100 Thieves"]))
+        XCTAssertEqual(store.logo(names: ["LEV"]), store.logo(names: ["Leviatán"]))
+        XCTAssertEqual(store.logo(names: ["LEV"]), store.logo(names: ["Leviatan"]))
+        XCTAssertNil(store.logo(names: ["不存在的队伍"]))
+    }
+
+    func testParseHupuLogosAndSkipsPlaceholders() {
+        let json = """
+        {"result":{"dayGameData":[{"matchData":[{"againstInfo":{"memberInfos":[
+          {"memberName":"EDG","memberLogo":"https://i1.hoopchina.com.cn/edg.png"},
+          {"memberName":"待定","memberLogo":"https://i1.hoopchina.com.cn/tbd.png"},
+          {"memberName":"TBD","memberLogo":"https://i1.hoopchina.com.cn/tbd2.png"},
+          {"memberName":"NOVA","memberLogo":null},
+          {"memberName":null,"memberLogo":"https://i1.hoopchina.com.cn/none.png"},
+          {"memberName":"KBG","memberLogo":"/relative.png"}
+        ]}}]}]}}
+        """
+        XCTAssertEqual(
+            TeamLogoStore.parseLogos(from: Data(json.utf8)),
+            ["edg": "https://i1.hoopchina.com.cn/edg.png"]
+        )
+    }
+
+    func testPersistedEntriesLoadLazilyAndMergeWithSeed() async throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("valo-team-logos-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+
+        let stored = """
+        {"logos":{"newteam":"https://i1.hoopchina.com.cn/new.png","edg":"https://i1.hoopchina.com.cn/edg2.png"},"lastFetchAt":900}
+        """
+        try Data(stored.utf8).write(to: dir.appendingPathComponent("team_logos.json"))
+
+        let store = TeamLogoStore(baseDirectory: dir)
+        // 构造阶段不阻塞主线程读盘，loadIfNeeded 后才载入磁盘增量映射
+        XCTAssertNil(store.logo(names: ["NewTeam"]))
+        await store.loadIfNeeded()
+        XCTAssertEqual(store.logo(names: ["NewTeam"]), "https://i1.hoopchina.com.cn/new.png")
+        XCTAssertEqual(store.logo(names: ["EDG"]), "https://i1.hoopchina.com.cn/edg2.png")
+        XCTAssertNotNil(store.logo(names: ["100T"]))
+    }
+
+    func testPersistWritesDynamicEntriesOnlyWithoutSeedPollution() async throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("valo-team-logos-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let seedEdg = try XCTUnwrap(TeamLogoCatalog.aliases["edg"])
+        let store = TeamLogoStore(baseDirectory: dir)
+        let dynamic = store.applyFetched(
+            [
+                "newteam": "https://i1.hoopchina.com.cn/new.png",
+                "edg": seedEdg,
+            ],
+            at: 2_000
+        )
+        store.persist(dynamic, lastFetchAt: 2_000)
+
+        let data = try Data(contentsOf: dir.appendingPathComponent("team_logos.json"))
+        let obj = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let persistedLogos = try XCTUnwrap(obj["logos"] as? [String: String])
+        XCTAssertEqual(persistedLogos, ["newteam": "https://i1.hoopchina.com.cn/new.png"])
+        XCTAssertEqual(obj["schemaVersion"] as? Int, 1)
+
+        let reloaded = TeamLogoStore(baseDirectory: dir)
+        await reloaded.loadIfNeeded()
+        XCTAssertEqual(reloaded.logo(names: ["EDG"]), seedEdg)
+        XCTAssertEqual(reloaded.logo(names: ["NewTeam"]), "https://i1.hoopchina.com.cn/new.png")
     }
 }

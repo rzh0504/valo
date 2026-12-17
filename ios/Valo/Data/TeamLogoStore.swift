@@ -168,7 +168,7 @@ final class TeamLogoStore: @unchecked Sendable {
         return true
     }
 
-    private func persist(_ dynamic: [String: String], lastFetchAt: Int64) {
+    func persist(_ dynamic: [String: String], lastFetchAt: Int64) {
         let payload = Stored(logos: dynamic, lastFetchAt: lastFetchAt, schemaVersion: Self.schemaVersion)
         guard let data = try? JSONEncoder().encode(payload) else { return }
         do {
