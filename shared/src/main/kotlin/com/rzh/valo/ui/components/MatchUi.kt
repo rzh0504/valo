@@ -39,12 +39,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
 import com.kyant.shapes.Capsule
 import com.rzh.valo.data.HaojiaoApi
 import com.rzh.valo.data.MatchItem
 import com.rzh.valo.data.MatchStatus
 import com.rzh.valo.data.Participant
+import com.rzh.valo.data.buildLogoImageRequest
 import com.rzh.valo.data.formatTime
+import com.rzh.valo.data.logoBucketPx
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.scaffold.GlasmioContentUnavailableConfiguration
 import io.github.neoruaa.glasmio.scaffold.GlasmioContentUnavailableView
@@ -80,8 +83,13 @@ fun TeamLogo(path: String?, size: Int, modifier: Modifier = Modifier, shape: Sha
     val url = HaojiaoApi.imageUrl(path)
     val resolvedShape = shape ?: squircleShape(8.dp)
     if (url != null) {
+        val context = LocalPlatformContext.current
+        val bucketPx = logoBucketPx(size)
+        val request = remember(context, url, bucketPx) {
+            buildLogoImageRequest(context, url, bucketPx)
+        }
         AsyncImage(
-            model = url,
+            model = request,
             contentDescription = null,
             contentScale = ContentScale.Fit,
             modifier = modifier

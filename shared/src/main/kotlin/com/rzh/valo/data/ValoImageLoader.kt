@@ -7,7 +7,9 @@ import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import coil3.request.ImageRequest
 import coil3.request.crossfade
+import coil3.size.Precision
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +20,34 @@ import okio.Path.Companion.toOkioPath
 
 private const val IMAGE_CACHE_DIR = "valo_image_cache"
 private const val IMAGE_DISK_CACHE_BYTES = 64L * 1024 * 1024
+
+/** 规范化解码尺寸分档：列表/表格小标（<=36dp）统一 108px，详情大标（>36dp）统一 216px */
+const val LOGO_BUCKET_SMALL_PX = 108
+const val LOGO_BUCKET_LARGE_PX = 216
+
+fun logoBucketPx(sizeDp: Int): Int =
+    if (sizeDp <= 36) LOGO_BUCKET_SMALL_PX else LOGO_BUCKET_LARGE_PX
+
+fun logoMemoryCacheKey(url: String, bucketPx: Int): String = "$url#$bucketPx"
+
+/** 构造带规范化尺寸、显式缓存键与大图标小图占位的图标请求 */
+fun buildLogoImageRequest(
+    context: PlatformContext,
+    url: String,
+    bucketPx: Int,
+): ImageRequest {
+    val builder = ImageRequest.Builder(context)
+        .data(url)
+        .size(bucketPx)
+        .precision(Precision.INEXACT)
+        .memoryCacheKey(logoMemoryCacheKey(url, bucketPx))
+        .diskCacheKey(url)
+    if (bucketPx > LOGO_BUCKET_SMALL_PX) {
+        // 详情页大标解码期间优先展示列表已缓存的小标位图，避免切页闪白
+        builder.placeholderMemoryCacheKey(logoMemoryCacheKey(url, LOGO_BUCKET_SMALL_PX))
+    }
+    return builder.build()
+}
 
 /**
  * 构造进程级 Coil 3 ImageLoader（由 Application 实现 [SingletonImageLoader.Factory] 惰性创建）：
