@@ -146,7 +146,7 @@ struct MatchDetailView: View {
     @ViewBuilder
     private func teamBlock(_ participant: Participant?, winner: Bool) -> some View {
         let block = VStack(spacing: 8) {
-            TeamLogo(path: participant?.icon, size: 60, isCircle: true)
+            TeamLogo(path: participant?.icon, size: 60, cornerRadius: 12)
             Text(participant?.nameMain ?? "待定")
                 .font(.body)
                 .fontWeight(winner ? .bold : .regular)

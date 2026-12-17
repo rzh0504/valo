@@ -278,7 +278,7 @@ private fun TeamHeaderCard(base: TeamBase?, route: Route.TeamInfo) {
             Modifier.fillMaxWidth().padding(vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            TeamLogo(base?.icon ?: route.icon.takeIf { it.isNotBlank() }, size = 72, shape = CircleShape)
+            TeamLogo(base?.icon ?: route.icon.takeIf { it.isNotBlank() }, size = 72)
             val meta = listOfNotNull(
                 base?.zoneName,
                 base?.city,
