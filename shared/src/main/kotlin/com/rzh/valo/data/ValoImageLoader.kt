@@ -11,6 +11,7 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import coil3.size.Precision
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -84,6 +85,50 @@ fun buildValoImageLoader(context: PlatformContext): ImageLoader {
         .build()
 }
 
+/**
+ * 统一图标预热器：会话级去重、单次限量预取到与 TeamLogo 完全一致的规范化内存缓存键。
+ */
+object ValoImagePrefetcher {
+    private const val DEFAULT_MAX_URLS = 30
+    private val prefetchedKeys = ConcurrentHashMap.newKeySet<String>()
+
+    fun prefetchMatchLogos(
+        context: PlatformContext,
+        matches: List<MatchItem>,
+        maxMatches: Int = 15,
+    ) {
+        if (matches.isEmpty()) return
+        val paths = ArrayList<String>(maxMatches * 2)
+        for (match in matches.take(maxMatches)) {
+            match.versus?.mainCamp?.firstOrNull()?.icon?.let(paths::add)
+            match.versus?.guestCamp?.firstOrNull()?.icon?.let(paths::add)
+        }
+        prefetch(context, paths)
+    }
+
+    fun prefetch(
+        context: PlatformContext,
+        paths: Iterable<String?>,
+        bucketPx: Int = LOGO_BUCKET_SMALL_PX,
+        maxCount: Int = DEFAULT_MAX_URLS,
+    ) {
+        val loader = SingletonImageLoader.get(context)
+        var enqueued = 0
+        for (path in paths) {
+            if (enqueued >= maxCount) break
+            val url = HaojiaoApi.imageUrl(path) ?: continue
+            val key = logoMemoryCacheKey(url, bucketPx)
+            if (!prefetchedKeys.add(key)) continue
+            loader.enqueue(buildLogoImageRequest(context, url, bucketPx))
+            enqueued++
+        }
+    }
+
+    fun reset() {
+        prefetchedKeys.clear()
+    }
+}
+
 /** 统计图片磁盘缓存占用字节数 */
 suspend fun imageCacheSizeBytes(context: Context): Long = withContext(Dispatchers.IO) {
     directorySize(context.cacheDir.resolve(IMAGE_CACHE_DIR))
@@ -94,6 +139,7 @@ suspend fun clearImageCache(context: Context) = withContext(Dispatchers.IO) {
     val loader = SingletonImageLoader.get(context)
     loader.memoryCache?.clear()
     loader.diskCache?.clear()
+    ValoImagePrefetcher.reset()
 }
 
 private fun directorySize(dir: File): Long {

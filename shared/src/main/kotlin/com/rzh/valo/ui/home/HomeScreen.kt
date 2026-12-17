@@ -47,6 +47,8 @@ import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.glass.GlassEmphasis
 import io.github.neoruaa.glasmio.scaffold.GlasmioPullToRefreshBox
 import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalContentPadding
+import coil3.compose.LocalPlatformContext
+import com.rzh.valo.data.ValoImagePrefetcher
 import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalEdgeToEdge
 import io.github.neoruaa.glasmio.scaffold.rememberGlasmioFlingBehavior
 import io.github.neoruaa.glasmio.ui.GlasmioButton
@@ -64,7 +66,15 @@ fun HomeScreen(
         HomeViewModel(container.repository, container.settingsStore)
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val platformContext = LocalPlatformContext.current
     var nowMs by remember { mutableLongStateOf(com.rzh.valo.data.nowMillis()) }
+
+    LaunchedEffect(state.live, state.scheduled, state.finished) {
+        ValoImagePrefetcher.prefetchMatchLogos(
+            platformContext,
+            state.live + state.scheduled + state.finished,
+        )
+    }
 
     // 有未开赛场次时按分钟推进时钟，避免倒计时标签停留在旧值
     LaunchedEffect(state.scheduled.isNotEmpty()) {

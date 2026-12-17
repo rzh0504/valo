@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -61,6 +62,8 @@ import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalEdgeToEdge
 import io.github.neoruaa.glasmio.scaffold.rememberGlasmioFlingBehavior
 import io.github.neoruaa.glasmio.ui.GlasmioButton
 import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
+import coil3.compose.LocalPlatformContext
+import com.rzh.valo.data.ValoImagePrefetcher
 import kotlinx.coroutines.launch
 
 @Composable
@@ -83,6 +86,14 @@ fun ScheduleScreen(
 
     val todayIndex = remember(state.days) {
         state.days.indexOfFirst { it.isToday }.takeIf { it >= 0 }
+    }
+    val platformContext = LocalPlatformContext.current
+    LaunchedEffect(state.days, todayIndex) {
+        if (state.days.isEmpty()) return@LaunchedEffect
+        val startDay = (todayIndex ?: 0).coerceAtLeast(0)
+        val upcoming = state.days.drop(startDay).flatMap { it.matches }
+        val targets = upcoming.ifEmpty { state.days.flatMap { it.matches } }
+        ValoImagePrefetcher.prefetchMatchLogos(platformContext, targets)
     }
     val scrolledPastToday by remember(state.days, todayIndex) {
         derivedStateOf {
