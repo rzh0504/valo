@@ -72,7 +72,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
-/** 小组件配色：与 shared/ui/theme 的自定义深浅色完全一致（浅色卡片 #F2F2F3 / 深色 #1E1E1E） */
+/** 小组件配色：与主程序冷雾灰卡方案一致（浅色底 #F5F6F8 / 卡 #DCE0E8，深色底 #0D0E12 / 卡 #1B1D24） */
 private data class WidgetPaletteColors(
     val background: Color,
     val card: Color,
@@ -82,19 +82,19 @@ private data class WidgetPaletteColors(
 )
 
 private val WidgetLightColors = WidgetPaletteColors(
-    background = Color(0xFFF7F7F7),
-    card = Color(0xFFF2F2F3),
+    background = Color(0xFFF5F6F8),
+    card = Color(0xFFDCE0E8),
     onSurface = Color(0xFF000000),
     secondary = Color(0x99000000),
-    primary = Color(0xFF3482FF),
+    primary = Color(0xFFD44048),
 )
 
 private val WidgetDarkColors = WidgetPaletteColors(
-    background = Color(0xFF141414),
-    card = Color(0xFF1E1E1E),
+    background = Color(0xFF0D0E12),
+    card = Color(0xFF1B1D24),
     onSurface = Color(0xFFF2F2F2),
-    secondary = Color(0x80FFFFFF),
-    primary = Color(0xFF277AF7),
+    secondary = Color(0x8CFFFFFF),
+    primary = Color(0xFFE05259),
 )
 
 /**

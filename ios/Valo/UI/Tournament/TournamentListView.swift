@@ -104,18 +104,18 @@ struct TournamentListView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
                 Capsule()
-                    .fill(Color(.systemGray4))
+                    .fill(ValoStyle.skeletonFill)
                     .frame(width: 64, height: 16)
                     .padding(.top, 6)
                 ForEach(0..<5, id: \.self) { _ in
                     ValoCard {
                         HStack(spacing: 12) {
                             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(Color(.systemGray4))
+                                .fill(ValoStyle.skeletonFill)
                                 .frame(width: 44, height: 44)
                             VStack(alignment: .leading, spacing: 8) {
-                                Capsule().fill(Color(.systemGray4)).frame(width: 180, height: 16)
-                                Capsule().fill(Color(.systemGray4)).frame(width: 120, height: 13)
+                                Capsule().fill(ValoStyle.skeletonFill).frame(width: 180, height: 16)
+                                Capsule().fill(ValoStyle.skeletonFill).frame(width: 120, height: 13)
                             }
                             Spacer()
                         }

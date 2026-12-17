@@ -45,9 +45,9 @@ import com.rzh.valo.ui.components.StatsTableHeaderRow
 import com.rzh.valo.ui.components.TeamLogo
 import com.rzh.valo.ui.components.squircleShape
 import com.rzh.valo.ui.components.tableZebraColor
+import com.rzh.valo.ui.components.valoChipColor
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.IosCardGroupSpacing
-import io.github.neoruaa.glasmio.core.systemGray5
 import io.github.neoruaa.glasmio.icons.SfIcon
 import io.github.neoruaa.glasmio.scaffold.GlasmioPullToRefreshBox
 import io.github.neoruaa.glasmio.scaffold.rememberGlasmioFlingBehavior
@@ -361,7 +361,7 @@ private fun CareerStatsCard(stats: PlayerCareerStats) {
 private fun StatTile(label: String, value: String, sub: String = "", modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
-            .background(GlasmioTheme.colors.systemGray5, squircleShape(20.dp))
+            .background(valoChipColor(), squircleShape(20.dp))
             .padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
         Text(

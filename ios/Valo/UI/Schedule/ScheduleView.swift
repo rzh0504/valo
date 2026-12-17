@@ -124,7 +124,7 @@ struct ScheduleView: View {
             LazyVStack(alignment: .leading, spacing: 12) {
                 ForEach(0..<2, id: \.self) { group in
                     Capsule()
-                        .fill(Color(.systemGray4))
+                        .fill(ValoStyle.skeletonFill)
                         .frame(width: group == 0 ? 112 : 96, height: 16)
                         .padding(.vertical, 8)
                     SkeletonMatchCard()

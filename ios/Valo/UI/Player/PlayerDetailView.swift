@@ -139,7 +139,7 @@ struct PlayerDetailView: View {
             .foregroundStyle(.secondary)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
-            .background(Color(.systemGray5), in: Capsule())
+            .background(ValoStyle.chipBackground, in: Capsule())
     }
 
     private func currentTeamCard(_ team: TeamRef) -> some View {
@@ -239,7 +239,7 @@ struct PlayerDetailView: View {
                         .padding(.horizontal, 10)
                         .padding(.vertical, 8)
                         .background(
-                            Color(.systemGray5),
+                            ValoStyle.chipBackground,
                             in: RoundedRectangle(cornerRadius: 12, style: .continuous)
                         )
                     }

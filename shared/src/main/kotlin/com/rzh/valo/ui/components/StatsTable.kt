@@ -98,11 +98,11 @@ fun StatsTableCell(
     }
 }
 
-/** 表头带底色：极淡前景色叠加 */
+/** 表头带底色：轻微前景色叠加 */
 @Composable
-fun tableHeaderBandColor(): Color = GlasmioTheme.colors.content.copy(alpha = 0.035f)
+fun tableHeaderBandColor(): Color = GlasmioTheme.colors.content.copy(alpha = 0.045f)
 
-/** 斑马行底色：奇数行叠加极淡前景色，偶数行透出卡片底色 */
+/** 斑马行底色：奇数行叠加轻微前景色，偶数行透出卡片底色 */
 @Composable
 fun tableZebraColor(index: Int): Color =
-    if (index % 2 == 1) GlasmioTheme.colors.content.copy(alpha = 0.025f) else Color.Transparent
+    if (index % 2 == 1) GlasmioTheme.colors.content.copy(alpha = 0.03f) else Color.Transparent

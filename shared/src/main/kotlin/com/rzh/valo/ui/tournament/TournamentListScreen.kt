@@ -53,8 +53,8 @@ import com.rzh.valo.ui.components.TeamLogo
 import com.rzh.valo.ui.components.ValoCard
 import com.rzh.valo.ui.components.rememberSkeletonPulse
 import com.rzh.valo.ui.components.squircleShape
+import com.rzh.valo.ui.components.valoSkeletonColor
 import io.github.neoruaa.glasmio.core.GlasmioTheme
-import io.github.neoruaa.glasmio.core.systemGray4
 import io.github.neoruaa.glasmio.glass.GlassEmphasis
 import io.github.neoruaa.glasmio.icons.SfIcon
 import io.github.neoruaa.glasmio.scaffold.GlasmioContentUnavailableConfiguration
@@ -475,7 +475,7 @@ private fun LevelBadge(level: String?) {
     Box(
         Modifier
             // 卡片本身是浅灰底，徽标用更深一档的灰保证可读
-            .background(GlasmioTheme.colors.systemGray4, squircleShape(4.dp))
+            .background(valoSkeletonColor(), squircleShape(4.dp))
             .padding(horizontal = 5.dp, vertical = 2.dp),
     ) {
         Text(

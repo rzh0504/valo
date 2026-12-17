@@ -51,9 +51,9 @@ import com.rzh.valo.ui.ValoLazyDetailPage
 import com.rzh.valo.ui.components.StatusPill
 import com.rzh.valo.ui.components.TeamLogo
 import com.rzh.valo.ui.components.bouncyPress
+import com.rzh.valo.ui.components.valoChipColor
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.IosPageHorizontalPadding
-import io.github.neoruaa.glasmio.core.systemGray5
 import io.github.neoruaa.glasmio.icons.SfIcon
 import io.github.neoruaa.glasmio.scaffold.GlasmioProgressIndicator
 import io.github.neoruaa.glasmio.scaffold.GlasmioPullToRefreshBox
@@ -407,7 +407,7 @@ private fun LinkPill(link: LinkInfo) {
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .clip(ContinuousRoundedRectangle(20.dp))
-            .background(colors.systemGray5)
+            .background(valoChipColor())
             .bouncyPress(interaction)
             .clickable(interactionSource = interaction, indication = null) { urlOpener(link.url) }
             .padding(horizontal = 10.dp, vertical = 6.dp),

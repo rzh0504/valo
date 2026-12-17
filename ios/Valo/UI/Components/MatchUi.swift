@@ -58,7 +58,7 @@ struct StatusPill: View {
         if status == MatchStatus.live {
             return Color.accentColor.opacity(0.16)
         }
-        return Color(.systemGray5)
+        return ValoStyle.chipBackground
     }
 
     private var foregroundColor: Color {
@@ -245,9 +245,9 @@ struct SkeletonMatchCard: View {
         Group {
             if let cornerRadius {
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(Color(.systemGray4))
+                    .fill(ValoStyle.skeletonFill)
             } else {
-                Capsule().fill(Color(.systemGray4))
+                Capsule().fill(ValoStyle.skeletonFill)
             }
         }
         .frame(width: width, height: height)

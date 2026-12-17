@@ -55,8 +55,8 @@ import com.rzh.valo.data.RoundData
 import com.rzh.valo.data.RoundEntry
 import com.rzh.valo.data.RoundTeam
 import com.rzh.valo.ui.components.TeamLogo
+import com.rzh.valo.ui.components.valoChipColor
 import io.github.neoruaa.glasmio.core.GlasmioTheme
-import io.github.neoruaa.glasmio.core.systemGray5
 import io.github.neoruaa.glasmio.ui.GlasmioCard
 import kotlinx.coroutines.launch
 
@@ -181,7 +181,7 @@ private fun MapTabBar(
         modifier = modifier
             .horizontalScroll(rememberScrollState())
             .clip(Capsule())
-            .background(colors.systemGray5)
+            .background(valoChipColor())
             .padding(3.dp),
     ) {
         if (indicatorW.value > 0f) {
@@ -284,7 +284,7 @@ private fun RoundGridLegend(showUnplayed: Boolean) {
         ) {
             LegendCell(DEFENSE_WIN_COLOR, "防守胜")
             LegendCell(ATTACK_WIN_COLOR, "进攻胜")
-            LegendCell(colors.systemGray5, "落败")
+            LegendCell(valoChipColor(), "落败")
             if (showUnplayed) {
                 val shape = ContinuousRoundedRectangle(3.dp)
                 Box(
@@ -445,7 +445,7 @@ private fun RoundCellBox(entry: RoundEntry?, teamId: Int) {
             Modifier
                 .size(CELL_SIZE)
                 .clip(shape)
-                .background(colors.systemGray5),
+                .background(valoChipColor()),
         )
         else -> {
             val bg = when (entry.winCamp) {

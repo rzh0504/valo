@@ -106,7 +106,7 @@ struct MatchMapsSectionView: View {
                 }
             }
             .padding(3)
-            .background(Color(.systemGray5), in: Capsule())
+            .background(ValoStyle.chipBackground, in: Capsule())
         }
     }
 }
@@ -213,7 +213,7 @@ private struct RoundGridView: View {
                 .frame(width: cellSize, height: cellSize)
         } else if entry?.winTeam != teamId {
             shape
-                .fill(Color(.systemGray5))
+                .fill(ValoStyle.chipBackground)
                 .frame(width: cellSize, height: cellSize)
         } else if let entry {
             let bg: Color = switch entry.winCamp {
@@ -239,7 +239,7 @@ private struct RoundGridLegendView: View {
             HStack(spacing: 12) {
                 legendCell(color: ValoStyle.defenseWinColor, label: "防守胜")
                 legendCell(color: ValoStyle.attackWinColor, label: "进攻胜")
-                legendCell(color: Color(.systemGray5), label: "落败")
+                legendCell(color: ValoStyle.chipBackground, label: "落败")
                 if showUnplayed {
                     HStack(spacing: 4) {
                         RoundedRectangle(cornerRadius: 3, style: .continuous)

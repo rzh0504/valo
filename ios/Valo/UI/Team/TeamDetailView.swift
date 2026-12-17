@@ -270,7 +270,7 @@ struct TeamDetailView: View {
                                                 .padding(.horizontal, 8)
                                                 .padding(.vertical, 3)
                                                 .background(
-                                                    won ? Color.accentColor.opacity(0.16) : Color(.systemGray5),
+                                                    won ? Color.accentColor.opacity(0.16) : ValoStyle.chipBackground,
                                                     in: Capsule()
                                                 )
                                         } else {
@@ -322,7 +322,7 @@ struct TeamDetailView: View {
                                             .padding(.horizontal, 10)
                                             .padding(.vertical, 4)
                                             .background(
-                                                i == idx ? Color.accentColor : Color(.systemGray5),
+                                                i == idx ? Color.accentColor : ValoStyle.chipBackground,
                                                 in: Capsule()
                                             )
                                     }
@@ -353,7 +353,7 @@ struct TeamDetailView: View {
                                                     .foregroundStyle(.secondary)
                                                     .padding(.horizontal, 6)
                                                     .padding(.vertical, 2)
-                                                    .background(Color(.systemGray5), in: Capsule())
+                                                    .background(ValoStyle.chipBackground, in: Capsule())
                                             }
                                             if member.isInactive {
                                                 Text("非活跃")
@@ -361,7 +361,7 @@ struct TeamDetailView: View {
                                                     .foregroundStyle(.secondary)
                                                     .padding(.horizontal, 6)
                                                     .padding(.vertical, 2)
-                                                    .background(Color(.systemGray5), in: Capsule())
+                                                    .background(ValoStyle.chipBackground, in: Capsule())
                                             }
                                         }
                                         let role = member.career?.roleLabel ?? ""

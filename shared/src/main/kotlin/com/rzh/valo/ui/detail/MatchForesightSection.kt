@@ -31,9 +31,9 @@ import com.rzh.valo.ui.components.StatsTableHeaderRow
 import com.rzh.valo.ui.components.StatusPill
 import com.rzh.valo.ui.components.TeamLogo
 import com.rzh.valo.ui.components.tableZebraColor
+import com.rzh.valo.ui.components.valoChipColor
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.IosCardGroupSpacing
-import io.github.neoruaa.glasmio.core.systemGray5
 import io.github.neoruaa.glasmio.ui.GlasmioCard
 import io.github.neoruaa.glasmio.scaffold.GlasmioProgressIndicator
 import kotlin.math.roundToInt
@@ -254,7 +254,7 @@ private fun ResultPill(won: Boolean) {
     Box(
         modifier = Modifier
             .background(
-                color = if (won) colors.accent.copy(alpha = 0.16f) else colors.systemGray5,
+                color = if (won) colors.accent.copy(alpha = 0.16f) else valoChipColor(),
                 shape = Capsule(),
             )
             .padding(horizontal = 8.dp, vertical = 3.dp),

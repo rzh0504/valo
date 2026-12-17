@@ -126,7 +126,7 @@ struct ForesightSectionView: View {
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 3)
                                 .background(
-                                    won ? Color.accentColor.opacity(0.16) : Color(.systemGray5),
+                                    won ? Color.accentColor.opacity(0.16) : ValoStyle.chipBackground,
                                     in: Capsule()
                                 )
                         } else {

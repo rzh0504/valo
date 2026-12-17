@@ -46,8 +46,6 @@ import com.rzh.valo.data.MatchStatus
 import com.rzh.valo.data.Participant
 import com.rzh.valo.data.formatTime
 import io.github.neoruaa.glasmio.core.GlasmioTheme
-import io.github.neoruaa.glasmio.core.systemGray4
-import io.github.neoruaa.glasmio.core.systemGray5
 import io.github.neoruaa.glasmio.scaffold.GlasmioContentUnavailableConfiguration
 import io.github.neoruaa.glasmio.scaffold.GlasmioContentUnavailableView
 
@@ -98,14 +96,15 @@ fun TeamLogo(path: String?, size: Int, modifier: Modifier = Modifier, shape: Sha
 @Composable
 fun StatusPill(status: Int, modifier: Modifier = Modifier) {
     val colors = GlasmioTheme.colors
+    val chipBg = valoChipColor()
     val (label, container, content) = when {
         status == MatchStatus.LIVE -> Triple(
             "进行中",
             colors.accent.copy(alpha = 0.16f),
             colors.accent,
         )
-        status == MatchStatus.FINISHED -> Triple("已结束", colors.systemGray5, colors.secondaryContent)
-        else -> Triple("未开始", colors.systemGray5, colors.content)
+        status == MatchStatus.FINISHED -> Triple("已结束", chipBg, colors.secondaryContent)
+        else -> Triple("未开始", chipBg, colors.content)
     }
     Box(
         modifier = modifier
@@ -151,13 +150,13 @@ fun rememberSkeletonPulse(): State<Float> {
     )
 }
 
-/** 骨架灰块（卡片底色为 systemGray5，占位块用深一档的 systemGray4 保证可见） */
+/** 骨架灰块（比冷雾灰卡片深一档，保证脉动占位清晰可见） */
 @Composable
 fun SkeletonBlock(modifier: Modifier = Modifier, pulse: State<Float>, shape: Shape = Capsule()) {
     Box(
         modifier
             .clip(shape)
-            .background(GlasmioTheme.colors.systemGray4)
+            .background(valoSkeletonColor())
             .graphicsLayer { alpha = pulse.value },
     )
 }

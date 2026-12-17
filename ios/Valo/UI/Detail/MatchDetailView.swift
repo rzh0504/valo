@@ -226,7 +226,7 @@ struct MatchDetailView: View {
                             .foregroundStyle(.secondary)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 6)
-                            .background(Color(.systemGray5), in: Capsule())
+                            .background(ValoStyle.chipBackground, in: Capsule())
                         }
                         .buttonStyle(.plain)
                     }

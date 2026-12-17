@@ -26,6 +26,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rzh.valo.data.ThemeMode
 import com.rzh.valo.ui.App
 import com.rzh.valo.ui.DeepLinkState
+import com.rzh.valo.ui.theme.ValoPalette
 import com.rzh.valo.widget.updateAllScheduleWidgets
 
 class MainActivity : ComponentActivity() {
@@ -81,7 +82,9 @@ class MainActivity : ComponentActivity() {
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .background(if (darkTheme) ComposeColor.Black else ComposeColor(0xFFF2F2F7))
+                        .background(
+                            if (darkTheme) ValoPalette.GroupedBackgroundDark else ValoPalette.GroupedBackgroundLight,
+                        )
                         .consumeWindowInsets(systemBarInsets),
                 )
             } else {
