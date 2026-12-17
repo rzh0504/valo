@@ -29,6 +29,7 @@ import okio.Path.Companion.toPath
 private data class StoredTeamLogos(
     val logos: Map<String, String> = emptyMap(),
     val lastFetchAt: Long = 0L,
+    val schemaVersion: Int = 0,
 )
 
 /**
@@ -55,6 +56,9 @@ class TeamLogoStore(
             }
         }
     }
+
+    @Volatile
+    private var dynamicLogos: Map<String, String> = emptyMap()
 
     private val _logos = MutableStateFlow(TeamLogoCatalog.aliases)
     val logosFlow: StateFlow<Map<String, String>> = _logos.asStateFlow()
@@ -93,15 +97,27 @@ class TeamLogoStore(
         try {
             if (!force && now() - lastFetchAt < REFRESH_INTERVAL_MILLIS) return
             val fetched = fetch() ?: return
-            val merged = HashMap(logos)
-            for ((key, url) in fetched) merged[key] = url
             val stamp = now()
-            logos = merged
-            lastFetchAt = stamp
-            persist(merged, stamp)
+            applyFetched(fetched, stamp)
         } finally {
             mutex.unlock()
         }
+    }
+
+    internal fun applyFetched(fetched: Map<String, String>, stamp: Long = now()) {
+        if (fetched.isEmpty()) return
+        val nextDynamic = HashMap(dynamicLogos)
+        for ((key, url) in fetched) {
+            if (TeamLogoCatalog.aliases[key] == url) {
+                nextDynamic.remove(key)
+            } else {
+                nextDynamic[key] = url
+            }
+        }
+        dynamicLogos = nextDynamic
+        logos = mergeWithSeed(nextDynamic)
+        lastFetchAt = stamp
+        persist(nextDynamic, stamp)
     }
 
     private suspend fun fetch(): Map<String, String>? = withContext(Dispatchers.IO) {
@@ -121,19 +137,39 @@ class TeamLogoStore(
         runCatching {
             if (!fs.exists(file)) return@runCatching
             val stored = json.decodeFromString<StoredTeamLogos>(fs.read(file) { readUtf8() })
-            logos = buildMap(TeamLogoCatalog.aliases.size + stored.logos.size) {
-                putAll(TeamLogoCatalog.aliases)
-                putAll(stored.logos)
+            val loadedDynamic = if (stored.schemaVersion >= SCHEMA_VERSION) {
+                stored.logos
+            } else {
+                // 兼容旧版：旧文件曾把种子表一并落盘，升级时剔除与种子一致的条目
+                stored.logos.filter { (key, url) -> TeamLogoCatalog.aliases[key] != url }
             }
+            dynamicLogos = loadedDynamic
+            logos = mergeWithSeed(loadedDynamic)
             lastFetchAt = stored.lastFetchAt
         }.onFailure { logWarn("valo", "队徽映射读取失败", it) }
     }
 
-    private fun persist(logos: Map<String, String>, lastFetchAt: Long) {
+    private fun mergeWithSeed(dynamic: Map<String, String>): Map<String, String> =
+        if (dynamic.isEmpty()) {
+            TeamLogoCatalog.aliases
+        } else {
+            buildMap(TeamLogoCatalog.aliases.size + dynamic.size) {
+                putAll(TeamLogoCatalog.aliases)
+                putAll(dynamic)
+            }
+        }
+
+    private fun persist(dynamic: Map<String, String>, lastFetchAt: Long) {
         runCatching {
             val parent = file.parent
             if (parent != null && !fs.exists(parent)) fs.createDirectories(parent)
-            val payload = json.encodeToString(StoredTeamLogos(logos = logos, lastFetchAt = lastFetchAt))
+            val payload = json.encodeToString(
+                StoredTeamLogos(
+                    logos = dynamic,
+                    lastFetchAt = lastFetchAt,
+                    schemaVersion = SCHEMA_VERSION,
+                )
+            )
             val tmp = parent!! / (file.name + ".tmp")
             fs.write(tmp) { writeUtf8(payload) }
             runCatching { fs.atomicMove(tmp, file) }.onFailure {
@@ -219,6 +255,7 @@ class TeamLogoStore(
 
     companion object {
         const val REFRESH_INTERVAL_MILLIS = 12 * 60 * 60 * 1000L
+        private const val SCHEMA_VERSION = 1
         private const val HUPU_SCHEDULE_URL =
             "https://match-api.hupu.com/1/8.2.10/matchallapi/bff/standard/getScheduleListByTagForH5" +
                 "?businessType=common&businessId=val&datasource=navigation"

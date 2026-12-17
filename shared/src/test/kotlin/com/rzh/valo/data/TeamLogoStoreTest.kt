@@ -109,4 +109,24 @@ class TeamLogoStoreTest {
         assertNotNull(reloaded.logoFor("100T"))
         assertNotEquals(reloaded.logoFor("EDG"), store.logoFor("EDG"))
     }
+
+    @Test
+    fun persistWritesDynamicEntriesOnlyWithoutSeedPollution() {
+        val dir = Files.createTempDirectory("valo-team-logos-dynamic").toString()
+        val store = TeamLogoStore(dir, now = { 2_000L })
+        val seedEdg = assertNotNull(TeamLogoCatalog.aliases["edg"])
+        store.applyFetched(
+            mapOf(
+                "newteam" to "https://i1.hoopchina.com.cn/new.png",
+                "edg" to seedEdg,
+            ),
+            stamp = 2_000L,
+        )
+        val raw = Files.readString(java.nio.file.Path.of(dir, "team_logos.json"))
+        val logos = Json.parseToJsonElement(raw).jsonObject.getValue("logos").jsonObject
+        assertEquals(setOf("newteam"), logos.keys)
+        assertEquals("https://i1.hoopchina.com.cn/new.png", logos.getValue("newteam").jsonPrimitive.content)
+        // 种子表仍可正常命中
+        assertEquals(seedEdg, TeamLogoStore(dir, now = { 2_000L }).logoFor("EDG"))
+    }
 }

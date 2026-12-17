@@ -4,14 +4,17 @@ import Foundation
 /// `memberName → memberLogo`（只增不减），解码号角响应时把队伍图标覆盖为虎扑徽标。
 final class TeamLogoStore: @unchecked Sendable {
     static let refreshIntervalMillis: Int64 = 12 * 3_600_000
+    private static let schemaVersion = 1
 
     private struct Stored: Codable {
         var logos: [String: String]
         var lastFetchAt: Int64
+        var schemaVersion: Int?
     }
 
     private let lock = NSLock()
     private var isRefreshing = false
+    private var dynamicLogos: [String: String] = [:]
     private var logos: [String: String] = TeamLogoCatalog.aliases
     private var lastFetchAt: Int64 = 0
     private var onChange: (@Sendable () -> Void)?
@@ -83,9 +86,9 @@ final class TeamLogoStore: @unchecked Sendable {
         defer { endRefresh() }
         guard let fetched = await fetchLogos(), !fetched.isEmpty else { return }
         let stamp = nowMillis()
-        let merged = mergeFetched(fetched, at: stamp)
+        let dynamic = applyFetched(fetched, at: stamp)
         notifyChange()
-        persist(merged, lastFetchAt: stamp)
+        persist(dynamic, lastFetchAt: stamp)
     }
 
     private func beginRefresh(force: Bool) -> Bool {
@@ -103,27 +106,48 @@ final class TeamLogoStore: @unchecked Sendable {
         lock.unlock()
     }
 
-    private func mergeFetched(_ fetched: [String: String], at stamp: Int64) -> [String: String] {
+    @discardableResult
+    func applyFetched(_ fetched: [String: String], at stamp: Int64) -> [String: String] {
         lock.lock()
         defer { lock.unlock() }
-        var merged = logos
-        for (key, value) in fetched { merged[key] = value }
-        logos = merged
+        var nextDynamic = dynamicLogos
+        for (key, value) in fetched {
+            if TeamLogoCatalog.aliases[key] == value {
+                nextDynamic.removeValue(forKey: key)
+            } else {
+                nextDynamic[key] = value
+            }
+        }
+        dynamicLogos = nextDynamic
+        logos = Self.mergeWithSeed(nextDynamic)
         lastFetchAt = stamp
+        return nextDynamic
+    }
+
+    private static func mergeWithSeed(_ dynamic: [String: String]) -> [String: String] {
+        if dynamic.isEmpty { return TeamLogoCatalog.aliases }
+        var merged = TeamLogoCatalog.aliases
+        for (key, value) in dynamic { merged[key] = value }
         return merged
     }
 
     private func loadFromDisk() {
         guard let data = try? Data(contentsOf: fileURL),
               let stored = try? JSONDecoder().decode(Stored.self, from: data) else { return }
-        var merged = TeamLogoCatalog.aliases
-        for (key, value) in stored.logos { merged[key] = value }
-        logos = merged
+        let loadedDynamic: [String: String]
+        if (stored.schemaVersion ?? 0) >= Self.schemaVersion {
+            loadedDynamic = stored.logos
+        } else {
+            // 兼容旧版：旧文件曾把种子表一并落盘，升级时剔除与种子一致的条目
+            loadedDynamic = stored.logos.filter { TeamLogoCatalog.aliases[$0.key] != $0.value }
+        }
+        dynamicLogos = loadedDynamic
+        logos = Self.mergeWithSeed(loadedDynamic)
         lastFetchAt = stored.lastFetchAt
     }
 
-    private func persist(_ logos: [String: String], lastFetchAt: Int64) {
-        let payload = Stored(logos: logos, lastFetchAt: lastFetchAt)
+    private func persist(_ dynamic: [String: String], lastFetchAt: Int64) {
+        let payload = Stored(logos: dynamic, lastFetchAt: lastFetchAt, schemaVersion: Self.schemaVersion)
         guard let data = try? JSONEncoder().encode(payload) else { return }
         do {
             try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
