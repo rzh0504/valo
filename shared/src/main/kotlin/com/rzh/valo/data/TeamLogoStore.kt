@@ -8,6 +8,8 @@ import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
+import java.text.Normalizer
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -205,17 +207,21 @@ fun resolveTeamLogo(logos: Map<String, String>, names: List<String?>): String? {
     return null
 }
 
-/** 队名规范化：忽略大小写与空白/标点，仅保留字母、数字与汉字 */
+private val PLACEHOLDER_TEAM_NAMES = setOf("待定", "tbd")
+
+/** 队名规范化：折叠重音、忽略大小写与空白/标点，仅保留字母、数字与汉字 */
 internal fun normalizeTeamName(name: String?): String? {
     if (name.isNullOrBlank()) return null
-    val builder = StringBuilder(name.length)
-    for (c in name.lowercase()) {
+    val decomposed = Normalizer.normalize(name, Normalizer.Form.NFD)
+    val builder = StringBuilder(decomposed.length)
+    for (c in decomposed.lowercase(Locale.ROOT)) {
+        if (Character.getType(c) == Character.NON_SPACING_MARK.toInt()) continue
         if (c.isLetterOrDigit()) builder.append(c)
     }
     return builder.toString().takeIf { it.isNotEmpty() }
 }
 
-/** 从虎扑赛程响应提取 `memberName → memberLogo`（跳过待定与空值） */
+/** 从虎扑赛程响应提取 `memberName → memberLogo`（跳过待定/TBD 与空值） */
 internal fun parseHupuTeamLogos(jsonText: String): Map<String, String> {
     val root = runCatching { Json.parseToJsonElement(jsonText) }.getOrNull() as? JsonObject ?: return emptyMap()
     val days = ((root["result"] as? JsonObject)?.get("dayGameData") as? JsonArray) ?: return emptyMap()
@@ -231,7 +237,7 @@ internal fun parseHupuTeamLogos(jsonText: String): Map<String, String> {
                 val logo = stringField(obj, "memberLogo") ?: continue
                 if (!logo.startsWith("http://") && !logo.startsWith("https://")) continue
                 val key = normalizeTeamName(name) ?: continue
-                if (key == "待定") continue
+                if (key in PLACEHOLDER_TEAM_NAMES) continue
                 result[key] = logo
             }
         }

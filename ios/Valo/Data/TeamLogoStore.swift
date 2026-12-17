@@ -194,11 +194,17 @@ final class TeamLogoStore: @unchecked Sendable {
 
     // MARK: - 解析
 
+    private static let placeholderTeamNames: Set<String> = ["待定", "tbd"]
+
     static func normalizeTeamName(_ name: String?) -> String? {
         guard let name, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        let decomposed = name.decomposedStringWithCanonicalMapping.lowercased()
         var view = String.UnicodeScalarView()
-        for scalar in name.lowercased().unicodeScalars where CharacterSet.alphanumerics.contains(scalar) {
-            view.append(scalar)
+        for scalar in decomposed.unicodeScalars {
+            if CharacterSet.nonBaseCharacters.contains(scalar) { continue }
+            if CharacterSet.alphanumerics.contains(scalar) {
+                view.append(scalar)
+            }
         }
         let key = String(view)
         return key.isEmpty ? nil : key
@@ -218,7 +224,8 @@ final class TeamLogoStore: @unchecked Sendable {
                     guard let name = stringValue(info, "memberName"),
                           let logo = stringValue(info, "memberLogo"),
                           logo.hasPrefix("http://") || logo.hasPrefix("https://"),
-                          let key = normalizeTeamName(name), key != "待定" else { continue }
+                          let key = normalizeTeamName(name),
+                          !Self.placeholderTeamNames.contains(key) else { continue }
                     map[key] = logo
                 }
             }

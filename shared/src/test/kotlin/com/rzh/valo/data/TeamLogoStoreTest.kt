@@ -22,6 +22,8 @@ class TeamLogoStoreTest {
         assertEquals("100thieves", normalizeTeamName("100 Thieves"))
         assertEquals("gengesports", normalizeTeamName("Gen.G Esports"))
         assertEquals("广州花都blg", normalizeTeamName(" 广州花都BLG "))
+        assertEquals("leviatan", normalizeTeamName("Leviatán"))
+        assertEquals("leviatan", normalizeTeamName("Leviata\u0301n"))
         assertNull(normalizeTeamName("   "))
         assertNull(normalizeTeamName(null))
     }
@@ -35,6 +37,8 @@ class TeamLogoStoreTest {
         assertEquals(edg, store.logoFor("EDWard Gaming"))
         assertEquals(store.logoFor("NV"), store.logoFor("ENVY"))
         assertEquals(store.logoFor("100T"), store.logoFor("100 Thieves"))
+        assertEquals(store.logoFor("LEV"), store.logoFor("Leviatán"))
+        assertEquals(store.logoFor("LEV"), store.logoFor("Leviatan"))
         assertNull(store.logoFor("不存在的队伍"))
     }
 
@@ -44,6 +48,7 @@ class TeamLogoStoreTest {
             {"result":{"dayGameData":[{"matchData":[{"againstInfo":{"memberInfos":[
               {"memberName":"EDG","memberLogo":"https://i1.hoopchina.com.cn/edg.png"},
               {"memberName":"待定","memberLogo":"https://i1.hoopchina.com.cn/tbd.png"},
+              {"memberName":"TBD","memberLogo":"https://i1.hoopchina.com.cn/tbd2.png"},
               {"memberName":"NOVA","memberLogo":null},
               {"memberName":null,"memberLogo":"https://i1.hoopchina.com.cn/none.png"},
               {"memberName":"KBG","memberLogo":"/relative.png"}

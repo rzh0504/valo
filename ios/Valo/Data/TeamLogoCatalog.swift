@@ -36,7 +36,7 @@ enum TeamLogoCatalog {
         "jxg": "https://i5.hoopchina.com.cn/commonmatch/common/memberInfo/logo/dccd2b6d132b565aa9a735e124b28079.png",
         "kbg": "https://i1.hoopchina.com.cn/commonmatch/common/memberInfo/logo/7bce055fffbfbeb27becf4e9e5c29a13.png",
         "lev": "https://i3.hoopchina.com.cn/commonmatch/common/memberInfo/logo/4fd7271685f6e7eb0727fb0294aa3c1b.png",
-        "leviatán": "https://i3.hoopchina.com.cn/commonmatch/common/memberInfo/logo/4fd7271685f6e7eb0727fb0294aa3c1b.png",
+        "leviatan": "https://i3.hoopchina.com.cn/commonmatch/common/memberInfo/logo/4fd7271685f6e7eb0727fb0294aa3c1b.png",
         "loud": "https://i1.hoopchina.com.cn/commonmatch/common/memberInfo/logo/246d55d81142dc0fd5c13e8280012b04.png",
         "mxg": "https://i10.hoopchina.com.cn/commonmatch/common/memberInfo/logo/7cceaa8400d7fe4e119894e88d1edb2a.png",
         "njb": "https://i10.hoopchina.com.cn/commonmatch/common/memberInfo/logo/c2f2b08941bf4bdaf7e505783455b628.png",
