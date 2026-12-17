@@ -1,25 +1,54 @@
 import SwiftUI
 
-/// 队伍/英雄/地图图标：原样展示不裁切、不加底框；无图时留同尺寸空位保持布局
+/// 队伍/英雄/地图图标：原样展示不裁切、不加底框；传入 teamNames 时优先使用虎扑队徽，加载失败自动回退号角原图
 struct TeamLogo: View {
+    @Environment(AppContainer.self) private var container: AppContainer?
     let path: String?
     let size: CGFloat
     var cornerRadius: CGFloat = 8
     var isCircle: Bool = false
+    var teamNames: [String?] = []
+
+    @State private var failedPrimaryURL: URL?
+
+    private var fallbackURL: URL? {
+        HaojiaoApi.imageUrl(path)
+    }
+
+    private var primaryURL: URL? {
+        guard !teamNames.isEmpty, let container else { return nil }
+        _ = container.teamLogoRevision
+        guard let raw = container.teamLogos.logo(names: teamNames) else { return nil }
+        return URL(string: raw)
+    }
 
     var body: some View {
+        let primary = primaryURL
+        let fallback = fallbackURL
+        let activeURL = (primary != nil && failedPrimaryURL != primary) ? primary : fallback
         Group {
-            if let url = HaojiaoApi.imageUrl(path) {
+            if let url = activeURL {
                 AsyncImage(url: url, transaction: Transaction(animation: .easeIn(duration: 0.15))) { phase in
                     switch phase {
                     case .success(let image):
                         image
                             .resizable()
                             .scaledToFit()
+                    case .failure:
+                        Color.clear
+                            .onAppear {
+                                if let primary,
+                                   url == primary,
+                                   let fallback,
+                                   fallback != primary {
+                                    failedPrimaryURL = primary
+                                }
+                            }
                     default:
                         Color.clear
                     }
                 }
+                .id(url)
             } else {
                 Color.clear
             }
@@ -160,9 +189,17 @@ struct MatchCard: View {
                     .foregroundStyle(winner ? Color.accentColor : Color.primary)
                     .lineLimit(1)
                     .multilineTextAlignment(.trailing)
-                TeamLogo(path: participant?.icon, size: 30)
+                TeamLogo(
+                    path: participant?.icon,
+                    size: 30,
+                    teamNames: [participant?.nameShort, participant?.nameMain]
+                )
             } else {
-                TeamLogo(path: participant?.icon, size: 30)
+                TeamLogo(
+                    path: participant?.icon,
+                    size: 30,
+                    teamNames: [participant?.nameShort, participant?.nameMain]
+                )
                 Text(participant?.displayName ?? "待定")
                     .font(.body)
                     .fontWeight(winner ? .bold : .regular)

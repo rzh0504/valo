@@ -10,6 +10,9 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -53,8 +56,14 @@ class TeamLogoStore(
         }
     }
 
-    @Volatile
-    private var logos: Map<String, String> = TeamLogoCatalog.aliases
+    private val _logos = MutableStateFlow(TeamLogoCatalog.aliases)
+    val logosFlow: StateFlow<Map<String, String>> = _logos.asStateFlow()
+
+    private var logos: Map<String, String>
+        get() = _logos.value
+        set(value) {
+            _logos.value = value
+        }
 
     @Volatile
     private var lastFetchAt: Long = 0L
@@ -64,14 +73,7 @@ class TeamLogoStore(
     }
 
     /** 按队名（任一命中即可）返回虎扑徽标 URL；未收录返回 null */
-    fun logoFor(vararg names: String?): String? {
-        val map = logos
-        for (name in names) {
-            val key = normalizeTeamName(name) ?: continue
-            map[key]?.let { return it }
-        }
-        return null
-    }
+    fun logoFor(vararg names: String?): String? = resolveTeamLogo(logos, names.asList())
 
     /**
      * 把号角 JSON 里队伍对象（含 name_short/team_name 等）的 icon/team_icon 替换为虎扑徽标；
@@ -225,6 +227,15 @@ class TeamLogoStore(
         private const val HUPU_REFERER =
             "https://offline-download.hupu.com/online/prod/310016/detail.html"
     }
+}
+
+/** 从映射表中按候选队名依次查找虎扑徽标 URL；未收录返回 null */
+fun resolveTeamLogo(logos: Map<String, String>, names: List<String?>): String? {
+    for (name in names) {
+        val key = normalizeTeamName(name) ?: continue
+        logos[key]?.let { return it }
+    }
+    return null
 }
 
 /** 队名规范化：忽略大小写与空白/标点，仅保留字母、数字与汉字 */

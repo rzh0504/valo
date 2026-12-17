@@ -13,8 +13,8 @@ class AppContainer(filesDir: String) {
     val settingsStore: SettingsStore = SettingsStore.create(filesDir)
     val teamLogos: TeamLogoStore = TeamLogoStore(filesDir)
     val repository: MatchRepository = MatchRepository(
-        api = HaojiaoApi(teamLogos::rewriteJson),
-        store = SnapshotStore(filesDir, teamLogos::rewriteJson),
+        api = HaojiaoApi(),
+        store = SnapshotStore(filesDir),
         teamLogos = teamLogos,
     )
 

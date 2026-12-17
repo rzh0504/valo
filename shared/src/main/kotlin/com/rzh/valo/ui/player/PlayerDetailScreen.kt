@@ -230,7 +230,7 @@ private fun TeamRow(team: TeamRef, onOpenTeam: (String, String, String, String) 
                 onOpenTeam(team.id, team.name.orEmpty(), team.short.orEmpty(), team.icon.orEmpty())
             },
     ) {
-        TeamLogo(team.icon, size = 32)
+        TeamLogo(team.icon, size = 32, teamNames = listOf(team.short, team.name))
         Spacer(Modifier.width(10.dp))
         Text(
             team.name.orEmpty(),
@@ -279,7 +279,7 @@ private fun CareerRow(career: PlayerCareer, onOpenTeam: (String, String, String,
                 }
             ),
     ) {
-        TeamLogo(team?.icon, size = 30)
+        TeamLogo(team?.icon, size = 30, teamNames = listOf(team?.short, team?.name))
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(

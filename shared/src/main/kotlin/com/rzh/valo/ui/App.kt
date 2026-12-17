@@ -35,6 +35,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -145,6 +146,9 @@ val LocalVersionName = staticCompositionLocalOf { "" }
 /** 设置变更后刷新桌面小组件的平台回调 */
 val LocalWidgetRefresher = staticCompositionLocalOf<(suspend () -> Unit)?> { null }
 
+/** 规范化队名 → 虎扑徽标 URL 映射，供 TeamLogo 优先展示并在失败时回退号角原图 */
+val LocalTeamLogoMap = compositionLocalOf<Map<String, String>> { emptyMap() }
+
 /** 应用根组件：Glasmio 主题 + Navigation3 导航 */
 @Composable
 fun App(
@@ -156,6 +160,7 @@ fun App(
     val themeMode by container.settingsStore.themeMode.collectAsStateWithLifecycle(ThemeMode.SYSTEM)
     val liquidGlassEnabled by container.settingsStore.liquidGlassEnabled.collectAsStateWithLifecycle(true)
     val reduceTransparency by container.settingsStore.reduceTransparency.collectAsStateWithLifecycle(false)
+    val teamLogoMap by container.teamLogos.logosFlow.collectAsStateWithLifecycle()
     ValoTheme(
         themeMode = themeMode,
         liquidGlassEnabled = liquidGlassEnabled,
@@ -165,6 +170,7 @@ fun App(
             LocalAppContainer provides container,
             LocalVersionName provides versionName,
             LocalWidgetRefresher provides onWidgetDataChanged,
+            LocalTeamLogoMap provides teamLogoMap,
         ) {
             GlasmioIconProvider(resolver = ValoSymbolResolver) {
                 AppRoot(deepLink)

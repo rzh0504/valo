@@ -416,7 +416,11 @@ private fun TeamSlot(team: RoundTeam?) {
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.width(64.dp),
     ) {
-        TeamLogo(team?.icon, size = 20)
+        TeamLogo(
+            team?.icon,
+            size = 20,
+            teamNames = listOf(team?.short, team?.name),
+        )
         Spacer(Modifier.width(6.dp))
         Text(
             team?.short ?: team?.name.orEmpty(),

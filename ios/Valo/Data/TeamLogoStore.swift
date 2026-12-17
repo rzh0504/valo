@@ -14,6 +14,7 @@ final class TeamLogoStore: @unchecked Sendable {
     private var isRefreshing = false
     private var logos: [String: String] = TeamLogoCatalog.aliases
     private var lastFetchAt: Int64 = 0
+    private var onChange: (@Sendable () -> Void)?
     private let fileURL: URL
     private let session: URLSession
 
@@ -30,6 +31,20 @@ final class TeamLogoStore: @unchecked Sendable {
             self.session = URLSession(configuration: config)
         }
         loadFromDisk()
+    }
+
+    /// 注册映射更新回调（用于通知 UI 重新解析新收录的队徽）
+    func setOnChange(_ handler: (@Sendable () -> Void)?) {
+        lock.lock()
+        onChange = handler
+        lock.unlock()
+    }
+
+    private func notifyChange() {
+        lock.lock()
+        let handler = onChange
+        lock.unlock()
+        handler?()
     }
 
     /// 按队名（任一命中即可）返回虎扑徽标 URL；未收录返回 nil
@@ -69,6 +84,7 @@ final class TeamLogoStore: @unchecked Sendable {
         guard let fetched = await fetchLogos(), !fetched.isEmpty else { return }
         let stamp = nowMillis()
         let merged = mergeFetched(fetched, at: stamp)
+        notifyChange()
         persist(merged, lastFetchAt: stamp)
     }
 

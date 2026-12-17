@@ -10,18 +10,25 @@ final class AppContainer {
     let repository: MatchRepository
     let updateChecker: UpdateChecker
     let appVersion: String
+    /// 虎扑队徽映射更新计数，供 TeamLogo 在后台刷新后自动重取
+    var teamLogoRevision: Int = 0
 
     init() {
         self.settingsStore = SettingsStore()
         let teamLogos = TeamLogoStore()
         self.teamLogos = teamLogos
         self.repository = MatchRepository(
-            api: HaojiaoApi(transformPayload: { teamLogos.rewritePayload($0) }),
-            store: SnapshotStore(transformPayload: { teamLogos.rewritePayload($0) }),
+            api: HaojiaoApi(),
+            store: SnapshotStore(),
             teamLogos: teamLogos
         )
         self.updateChecker = UpdateChecker()
         self.appVersion = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.0.14"
+        teamLogos.setOnChange { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.teamLogoRevision += 1
+            }
+        }
     }
 
     /// 冷启动预热：并行加载今日快照、过滤元数据与今日赛程（TtlCache 单飞复用）

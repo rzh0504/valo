@@ -125,7 +125,11 @@ internal fun TeamStatsCard(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
             ) {
-                TeamLogo(team?.icon, size = 22)
+                TeamLogo(
+                    team?.icon,
+                    size = 22,
+                    teamNames = listOf(team?.short, team?.name),
+                )
                 Spacer(Modifier.width(8.dp))
                 Text(
                     team?.short ?: team?.name ?: "队伍",

@@ -262,7 +262,11 @@ private fun IntegralTable(rows: List<IntegralRow>) {
                         modifier = Modifier.width(20.dp),
                     )
                     Spacer(Modifier.width(8.dp))
-                    TeamLogo(row.team?.icon, size = 22)
+                    TeamLogo(
+                        row.team?.icon,
+                        size = 22,
+                        teamNames = listOf(row.team?.nameShort, row.team?.nameMain),
+                    )
                     Spacer(Modifier.width(8.dp))
                     Text(
                         row.team?.displayName ?: "待定",

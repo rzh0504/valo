@@ -47,7 +47,12 @@ struct ForesightSectionView: View {
                     Text(main.displayName)
                         .font(.footnote.weight(.semibold))
                         .lineLimit(1)
-                    TeamLogo(path: main.icon, size: 22, cornerRadius: 6)
+                    TeamLogo(
+                        path: main.icon,
+                        size: 22,
+                        cornerRadius: 6,
+                        teamNames: [main.nameShort, main.nameMain]
+                    )
                 }
                 .frame(maxWidth: .infinity)
 
@@ -57,7 +62,12 @@ struct ForesightSectionView: View {
                     .monospacedDigit()
 
                 HStack(spacing: 6) {
-                    TeamLogo(path: guest.icon, size: 22, cornerRadius: 6)
+                    TeamLogo(
+                        path: guest.icon,
+                        size: 22,
+                        cornerRadius: 6,
+                        teamNames: [guest.nameShort, guest.nameMain]
+                    )
                     Text(guest.displayName)
                         .font(.footnote.weight(.semibold))
                         .lineLimit(1)
@@ -91,7 +101,12 @@ struct ForesightSectionView: View {
 
                 HStack(spacing: 0) {
                     HStack(spacing: 8) {
-                        TeamLogo(path: opponent?.icon, size: 22, cornerRadius: 6)
+                        TeamLogo(
+                            path: opponent?.icon,
+                            size: 22,
+                            cornerRadius: 6,
+                            teamNames: [opponent?.nameShort, opponent?.nameMain]
+                        )
                         VStack(alignment: .leading, spacing: 1) {
                             Text(opponent?.displayName ?? "待定")
                                 .font(.body)

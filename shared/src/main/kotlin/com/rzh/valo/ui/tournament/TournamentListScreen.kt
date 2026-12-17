@@ -444,7 +444,11 @@ private fun TournamentCard(
                             tint = GlasmioTheme.colors.accent,
                         )
                         Spacer(Modifier.width(4.dp))
-                        TeamLogo(item.champion.icon, size = 18)
+                        TeamLogo(
+                            item.champion.icon,
+                            size = 18,
+                            teamNames = listOf(item.champion.nameShort, item.champion.name),
+                        )
                         Spacer(Modifier.width(4.dp))
                         Text(
                             item.champion.displayName,

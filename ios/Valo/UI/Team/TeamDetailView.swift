@@ -82,7 +82,12 @@ struct TeamDetailView: View {
         ValoCard {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 14) {
-                    TeamLogo(path: vm.displayIcon, size: 56, cornerRadius: 12)
+                    TeamLogo(
+                        path: vm.displayIcon,
+                        size: 56,
+                        cornerRadius: 12,
+                        teamNames: [vm.base?.nameShort, vm.base?.nameMain, vm.fallbackShort, vm.fallbackName]
+                    )
                     VStack(alignment: .leading, spacing: 4) {
                         Text(vm.displayTitle)
                             .font(.title3.weight(.bold))
@@ -233,7 +238,12 @@ struct TeamDetailView: View {
                             NavigationLink(value: Route.match(row.matchId)) {
                                 HStack(spacing: 0) {
                                     HStack(spacing: 8) {
-                                        TeamLogo(path: row.opponent?.icon, size: 22, cornerRadius: 5)
+                                        TeamLogo(
+                                            path: row.opponent?.icon,
+                                            size: 22,
+                                            cornerRadius: 5,
+                                            teamNames: [row.opponent?.nameShort, row.opponent?.nameMain]
+                                        )
                                         VStack(alignment: .leading, spacing: 1) {
                                             Text(row.opponent?.displayName ?? "待定")
                                                 .font(.subheadline)

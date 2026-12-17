@@ -101,7 +101,12 @@ struct TeamStatsCardView: View {
         ValoCard {
             VStack(spacing: 0) {
                 HStack(spacing: 8) {
-                    TeamLogo(path: team?.icon, size: 22, cornerRadius: 6)
+                    TeamLogo(
+                        path: team?.icon,
+                        size: 22,
+                        cornerRadius: 6,
+                        teamNames: [team?.short, team?.name]
+                    )
                     Text(team?.short ?? team?.name ?? "队伍")
                         .font(.body.weight(.bold))
                         .foregroundStyle(.primary)
