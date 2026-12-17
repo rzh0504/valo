@@ -187,12 +187,7 @@ private struct IntegralTableView: View {
                             .monospacedDigit()
                             .frame(width: 22)
 
-                        TeamLogo(
-                            path: row.team?.icon,
-                            size: 22,
-                            cornerRadius: 5,
-                            teamNames: [row.team?.nameShort, row.team?.nameMain]
-                        )
+                        TeamLogo(path: row.team?.icon, size: 22, cornerRadius: 5)
                             .padding(.horizontal, 4)
 
                         Text(row.team?.displayName ?? "待定")

@@ -53,7 +53,6 @@ import com.rzh.valo.data.HaojiaoApi
 import com.rzh.valo.data.MatchItem
 import com.rzh.valo.data.MatchStatus
 import com.rzh.valo.data.ScheduleFilterSettings
-import com.rzh.valo.data.TeamLogoStore
 import com.rzh.valo.data.ThemeMode
 import com.rzh.valo.data.TournamentFilterMeta
 import com.rzh.valo.data.formatWidgetTime
@@ -115,7 +114,6 @@ object ScheduleWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val container = (context.applicationContext as ValoApplication).container
         val data = withContext(Dispatchers.IO) {
-            container.teamLogos.ensureLoaded()
             val filterSettings = container.settingsStore.scheduleFilterSettings.first()
             WidgetData(
                 items = container.repository.loadSnapshot()?.items.orEmpty(),
@@ -133,13 +131,13 @@ object ScheduleWidget : GlanceAppWidget() {
             )
         }
         val palette = widgetPalette(data.themeMode)
-        // 队标并发加载，优先虎扑徽标并在失败时回退号角原图（Coil 磁盘缓存命中时不发网络）
+        // 队标并发加载，Coil 磁盘缓存命中时不发网络
         val rows = coroutineScope {
             widgetRows(data.items, data.filterMeta, data.filterSettings).map { row ->
                 async {
                     row.copy(
-                        mainLogo = loadLogo(context, container.teamLogos, row.mainLogoPath, row.mainTeamNames),
-                        guestLogo = loadLogo(context, container.teamLogos, row.guestLogoPath, row.guestTeamNames),
+                        mainLogo = loadLogo(context, row.mainLogoPath),
+                        guestLogo = loadLogo(context, row.guestLogoPath),
                     )
                 }
             }.awaitAll()
@@ -296,8 +294,6 @@ object ScheduleWidget : GlanceAppWidget() {
         val score: String,
         val mainLogoPath: String?,
         val guestLogoPath: String?,
-        val mainTeamNames: List<String?> = emptyList(),
-        val guestTeamNames: List<String?> = emptyList(),
         val mainLogo: Bitmap? = null,
         val guestLogo: Bitmap? = null,
     )
@@ -332,8 +328,6 @@ object ScheduleWidget : GlanceAppWidget() {
                 guestTeam = guest,
                 mainLogoPath = mainParticipant?.icon,
                 guestLogoPath = guestParticipant?.icon,
-                mainTeamNames = listOf(mainParticipant?.nameShort, mainParticipant?.nameMain),
-                guestTeamNames = listOf(guestParticipant?.nameShort, guestParticipant?.nameMain),
                 score = if (item.status == MatchStatus.SCHEDULED) {
                     "  VS  "
                 } else {
@@ -343,22 +337,8 @@ object ScheduleWidget : GlanceAppWidget() {
         }
     }
 
-    private suspend fun loadLogo(
-        context: Context,
-        teamLogos: TeamLogoStore,
-        path: String?,
-        names: List<String?>,
-    ): Bitmap? {
-        val fallbackUrl = HaojiaoApi.imageUrl(path)
-        val primaryUrl = teamLogos.logoFor(*names.toTypedArray())
-        if (primaryUrl != null) {
-            executeLogo(context, primaryUrl)?.let { return it }
-            if (fallbackUrl == primaryUrl) return null
-        }
-        return fallbackUrl?.let { executeLogo(context, it) }
-    }
-
-    private suspend fun executeLogo(context: Context, url: String): Bitmap? {
+    private suspend fun loadLogo(context: Context, path: String?): Bitmap? {
+        val url = HaojiaoApi.imageUrl(path) ?: return null
         val request = ImageRequest.Builder(context)
             .data(url)
             .size(96)

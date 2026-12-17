@@ -159,12 +159,7 @@ struct PlayerDetailView: View {
             ) {
                 ValoCard {
                     HStack(spacing: 12) {
-                        TeamLogo(
-                            path: team.icon,
-                            size: 36,
-                            cornerRadius: 8,
-                            teamNames: [team.short, team.name]
-                        )
+                        TeamLogo(path: team.icon, size: 36, cornerRadius: 8)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(team.name ?? team.short ?? "战队")
                                 .font(.body.weight(.semibold))
@@ -311,12 +306,7 @@ struct PlayerDetailView: View {
                             .filter { !$0.isEmpty }
                             .joined(separator: " – ")
                         let row = HStack(spacing: 10) {
-                            TeamLogo(
-                                path: team?.icon,
-                                size: 30,
-                                cornerRadius: 7,
-                                teamNames: [team?.short, team?.name]
-                            )
+                            TeamLogo(path: team?.icon, size: 30, cornerRadius: 7)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(team?.name ?? team?.short ?? "未知战队")
                                     .font(.subheadline.weight(.medium))

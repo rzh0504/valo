@@ -11,12 +11,7 @@ import kotlinx.coroutines.launch
  */
 class AppContainer(filesDir: String) {
     val settingsStore: SettingsStore = SettingsStore.create(filesDir)
-    val teamLogos: TeamLogoStore = TeamLogoStore(filesDir)
-    val repository: MatchRepository = MatchRepository(
-        api = HaojiaoApi(),
-        store = SnapshotStore(filesDir),
-        teamLogos = teamLogos,
-    )
+    val repository: MatchRepository = MatchRepository(HaojiaoApi(), SnapshotStore(filesDir))
 
     private val warmUpScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -30,9 +25,6 @@ class AppContainer(filesDir: String) {
         val day = today.toString()
         val start = today.startOfDayMillis()
         val end = today.plusDays(1).startOfDayMillis()
-        warmUpScope.launch {
-            runCatchingCancellable { teamLogos.ensureLoaded() }
-        }
         warmUpScope.launch {
             runCatchingCancellable { repository.loadHomeWarm(day, start, end) }
         }

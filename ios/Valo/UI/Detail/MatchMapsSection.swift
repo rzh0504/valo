@@ -185,12 +185,7 @@ private struct RoundGridView: View {
     private func roundTeamRow(team: RoundTeam?, total: Int, teamId: Int) -> some View {
         HStack(spacing: 2) {
             HStack(spacing: 6) {
-                TeamLogo(
-                    path: team?.icon,
-                    size: 20,
-                    cornerRadius: 5,
-                    teamNames: [team?.short, team?.name]
-                )
+                TeamLogo(path: team?.icon, size: 20, cornerRadius: 5)
                 Text(team?.short ?? team?.name ?? "")
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(.secondary)

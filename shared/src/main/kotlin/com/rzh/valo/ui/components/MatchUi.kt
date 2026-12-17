@@ -25,9 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -47,8 +45,6 @@ import com.rzh.valo.data.MatchItem
 import com.rzh.valo.data.MatchStatus
 import com.rzh.valo.data.Participant
 import com.rzh.valo.data.formatTime
-import com.rzh.valo.data.resolveTeamLogo
-import com.rzh.valo.ui.LocalTeamLogoMap
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.systemGray4
 import io.github.neoruaa.glasmio.core.systemGray5
@@ -80,30 +76,16 @@ fun Modifier.bouncyPress(interactionSource: MutableInteractionSource): Modifier 
     }
 }
 
-/** 队伍/英雄图标：原样展示不裁切、不加底框；传入 [teamNames] 时优先使用虎扑队徽，加载失败自动回退号角原图 */
+/** 队伍/英雄图标：原样展示不裁切、不加底框；无图时留同尺寸空位保持布局 */
 @Composable
-fun TeamLogo(
-    path: String?,
-    size: Int,
-    modifier: Modifier = Modifier,
-    shape: Shape? = null,
-    teamNames: List<String?> = emptyList(),
-) {
-    val fallbackUrl = HaojiaoApi.imageUrl(path)
-    val primaryUrl = if (teamNames.isNotEmpty()) resolveTeamLogo(LocalTeamLogoMap.current, teamNames) else null
-    var primaryFailed by remember(primaryUrl) { mutableStateOf(false) }
-    val activeUrl = if (primaryUrl != null && !primaryFailed) primaryUrl else fallbackUrl
+fun TeamLogo(path: String?, size: Int, modifier: Modifier = Modifier, shape: Shape? = null) {
+    val url = HaojiaoApi.imageUrl(path)
     val resolvedShape = shape ?: squircleShape(8.dp)
-    if (activeUrl != null) {
+    if (url != null) {
         AsyncImage(
-            model = activeUrl,
+            model = url,
             contentDescription = null,
             contentScale = ContentScale.Fit,
-            onError = {
-                if (primaryUrl != null && !primaryFailed && fallbackUrl != null && fallbackUrl != primaryUrl) {
-                    primaryFailed = true
-                }
-            },
             modifier = modifier
                 .size(size.dp)
                 .clip(resolvedShape),
@@ -330,11 +312,7 @@ private fun TeamSide(participant: Participant?, winner: Boolean, alignEnd: Boole
             )
             Spacer(Modifier.width(8.dp))
         }
-        TeamLogo(
-            participant?.icon,
-            size = 30,
-            teamNames = listOf(participant?.nameShort, participant?.nameMain),
-        )
+        TeamLogo(participant?.icon, size = 30)
         if (!alignEnd) {
             Spacer(Modifier.width(8.dp))
             Text(

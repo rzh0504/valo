@@ -89,11 +89,7 @@ internal fun ForesightSection(foresight: ForesightUiState, main: Participant, gu
                                     textAlign = TextAlign.End,
                                 )
                                 Spacer(Modifier.width(6.dp))
-                                TeamLogo(
-                                    main.icon,
-                                    size = 22,
-                                    teamNames = listOf(main.nameShort, main.nameMain),
-                                )
+                                TeamLogo(main.icon, size = 22)
                             }
                             Spacer(Modifier.width(12.dp))
                             Text(
@@ -107,11 +103,7 @@ internal fun ForesightSection(foresight: ForesightUiState, main: Participant, gu
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.weight(1f),
                             ) {
-                                TeamLogo(
-                                    guest.icon,
-                                    size = 22,
-                                    teamNames = listOf(guest.nameShort, guest.nameMain),
-                                )
+                                TeamLogo(guest.icon, size = 22)
                                 Spacer(Modifier.width(6.dp))
                                 Text(
                                     guest.displayName,
@@ -229,11 +221,7 @@ private fun TeamRecentRow(index: Int, team: Participant, match: MatchItem) {
             .background(tableZebraColor(index))
             .padding(start = 12.dp),
     ) {
-        TeamLogo(
-            opponent?.icon,
-            size = 22,
-            teamNames = listOf(opponent?.nameShort, opponent?.nameMain),
-        )
+        TeamLogo(opponent?.icon, size = 22)
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
             Text(

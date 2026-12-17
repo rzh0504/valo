@@ -347,12 +347,7 @@ private fun TeamBlock(
             )
             .padding(vertical = 4.dp, horizontal = 4.dp),
     ) {
-        TeamLogo(
-            participant?.icon,
-            size = 60,
-            shape = CircleShape,
-            teamNames = listOf(participant?.nameShort, participant?.nameMain),
-        )
+        TeamLogo(participant?.icon, size = 60, shape = CircleShape)
         Spacer(Modifier.height(8.dp))
         Text(
             participant?.nameMain ?: "待定",

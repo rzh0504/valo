@@ -209,11 +209,7 @@ private fun RecentMatchesSection(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.weight(1f),
                     ) {
-                        TeamLogo(
-                            match.opponent?.icon,
-                            size = 20,
-                            teamNames = listOf(match.opponent?.nameShort, match.opponent?.nameMain),
-                        )
+                        TeamLogo(match.opponent?.icon, size = 20)
                         Spacer(Modifier.width(8.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
@@ -283,12 +279,7 @@ private fun TeamHeaderCard(base: TeamBase?, route: Route.TeamInfo) {
             Modifier.fillMaxWidth().padding(vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            TeamLogo(
-                base?.icon ?: route.icon.takeIf { it.isNotBlank() },
-                size = 72,
-                shape = CircleShape,
-                teamNames = listOf(base?.nameShort, base?.nameMain, route.short, route.name),
-            )
+            TeamLogo(base?.icon ?: route.icon.takeIf { it.isNotBlank() }, size = 72, shape = CircleShape)
             val meta = listOfNotNull(
                 base?.zoneName,
                 base?.city,

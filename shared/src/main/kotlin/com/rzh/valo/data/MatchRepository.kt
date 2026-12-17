@@ -2,11 +2,8 @@ package com.rzh.valo.data
 
 import com.rzh.valo.util.runCatchingCancellable
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -119,10 +116,7 @@ private class LongCache<K : Any, V : Any>(
 class MatchRepository(
     private val api: HaojiaoApi,
     private val store: SnapshotStore,
-    private val teamLogos: TeamLogoStore? = null,
 ) {
-
-    private val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val windowCache = TtlCache<Pair<Long, Long>, List<MatchItem>>(WINDOW_TTL)
     private val detailCache = TtlCache<String, MatchItem>(DETAIL_TTL)
@@ -191,10 +185,6 @@ class MatchRepository(
      */
     suspend fun schedule(startTime: Long, endTime: Long, force: Boolean = false): List<MatchItem> =
         withContext(Dispatchers.IO) {
-            // 后台异步刷新虎扑队徽映射（节流且不阻塞主赛程请求）
-            teamLogos?.let { logos ->
-                backgroundScope.launch { runCatchingCancellable { logos.refresh() } }
-            }
             windowCache.get(startTime to endTime, force) { fetchPages(startTime, endTime) }
         }
 
