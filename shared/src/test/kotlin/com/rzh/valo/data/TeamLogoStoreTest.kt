@@ -8,8 +8,6 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -57,40 +55,11 @@ class TeamLogoStoreTest {
     }
 
     @Test
-    fun rewritesTeamIconsOnly() {
+    fun resolvesFirstMatchingTeamName() {
         val store = newStore()
         val edg = assertNotNull(store.logoFor("EDG"))
-        val input = """
-            {"code":200,"data":{
-              "main_camp":[{"participant_id":"t1","name_main":"EDWard Gaming","name_short":"EDG","icon":"/cms/edg.png"}],
-              "guest_camp":[{"participant_id":"t2","name_main":"Unknown","name_short":"UNKNOWN","icon":"/cms/x.png"}],
-              "legacy_camp":[{"participant_id":"t3","name_main":"EDWard Gaming","name_short":"EDG"}],
-              "team_info":{"team_id":"t1","team_name":"EDG","team_name_short":"EDG","team_icon":null},
-              "previous_team_info":[{"team_id":"t1","team_name":"EDG","team_name_short":"EDG"}],
-              "group_info":{"name_main":"EDG","name_sub":"EDG","icon":"/cms/group.png"}
-            }}
-        """.trimIndent()
-        val data = Json.parseToJsonElement(store.rewriteJson(input)).jsonObject.getValue("data").jsonObject
-
-        fun camp(name: String) = (data.getValue(name) as JsonArray)[0].jsonObject
-        assertEquals(edg, camp("main_camp").getValue("icon").jsonPrimitive.content)
-        assertEquals("/cms/x.png", camp("guest_camp").getValue("icon").jsonPrimitive.content)
-        assertEquals(edg, camp("legacy_camp").getValue("icon").jsonPrimitive.content)
-        assertEquals(edg, data.getValue("team_info").jsonObject.getValue("team_icon").jsonPrimitive.content)
-        assertEquals(
-            edg,
-            (data.getValue("previous_team_info") as JsonArray)[0].jsonObject.getValue("team_icon").jsonPrimitive.content,
-        )
-        assertEquals("/cms/group.png", data.getValue("group_info").jsonObject.getValue("icon").jsonPrimitive.content)
-    }
-
-    @Test
-    fun rewriteLeavesUnchangedJsonAsIs() {
-        val store = newStore()
-        val input = """{"name":"地图","icon":"/cms/map.png"}"""
-        val rewritten = store.rewriteJson(input)
-        assertEquals(input, rewritten)
-        assertEquals(input, store.rewriteJson(rewritten))
+        assertEquals(edg, resolveTeamLogo(store.logosFlow.value, listOf(null, "未知队", "EDWard Gaming")))
+        assertNull(resolveTeamLogo(store.logosFlow.value, listOf(null, "   ", "不存在的队伍")))
     }
 
     @Test

@@ -20,11 +20,8 @@ final class HaojiaoApi: Sendable {
     private static let nonceChars = Array("abcdefghijklmnopqrstuvwxyz0123456789")
 
     private let session: URLSession
-    /// 解码前的响应数据改写（把号角队徽替换为虎扑队徽；默认不处理）
-    private let transformPayload: @Sendable (Data) -> Data
 
-    init(session: URLSession? = nil, transformPayload: @escaping @Sendable (Data) -> Data = { $0 }) {
-        self.transformPayload = transformPayload
+    init(session: URLSession? = nil) {
         if let session {
             self.session = session
         } else {
@@ -307,7 +304,7 @@ final class HaojiaoApi: Sendable {
             payloadData = data
         }
 
-        let envelope = try JSONDecoder().decode(ApiEnvelope<T>.self, from: transformPayload(payloadData))
+        let envelope = try JSONDecoder().decode(ApiEnvelope<T>.self, from: payloadData)
         guard envelope.code == 200 else {
             throw ApiError(message: "业务码 \(envelope.code)")
         }

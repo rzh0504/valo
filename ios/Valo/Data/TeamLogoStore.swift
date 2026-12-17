@@ -1,7 +1,7 @@
 import Foundation
 
 /// 队伍徽标映射：内置虎扑队徽种子，并在刷新赛程时从虎扑无畏契约赛程接口增量累积
-/// `memberName → memberLogo`（只增不减），解码号角响应时把队伍图标覆盖为虎扑徽标。
+/// `memberName → memberLogo`（只增不减），供 UI 优先展示虎扑徽标并在失败时回退号角原图。
 final class TeamLogoStore: @unchecked Sendable {
     static let refreshIntervalMillis: Int64 = 12 * 3_600_000
     private static let schemaVersion = 1
@@ -60,24 +60,6 @@ final class TeamLogoStore: @unchecked Sendable {
             if let hit = map[key] { return hit }
         }
         return nil
-    }
-
-    /// 把号角 JSON 里队伍对象的 icon/team_icon 替换为虎扑徽标；无改动时原样返回
-    func rewritePayload(_ data: Data) -> Data {
-        lock.lock()
-        let map = logos
-        lock.unlock()
-        if map.isEmpty { return data }
-        guard let root = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]) else {
-            return data
-        }
-        var changed = false
-        let rewritten = Self.rewriteElement(root, map: map, changed: &changed)
-        guard changed,
-              let output = try? JSONSerialization.data(withJSONObject: rewritten, options: [.withoutEscapingSlashes]) else {
-            return data
-        }
-        return output
     }
 
     /// 拉取虎扑赛程并合并队徽映射；带节流与单飞，失败静默保留旧数据
@@ -170,7 +152,7 @@ final class TeamLogoStore: @unchecked Sendable {
         return Self.parseLogos(from: data)
     }
 
-    // MARK: - 解析与重写
+    // MARK: - 解析
 
     static func normalizeTeamName(_ name: String?) -> String? {
         guard let name, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
@@ -202,57 +184,6 @@ final class TeamLogoStore: @unchecked Sendable {
             }
         }
         return map
-    }
-
-    private static func rewriteElement(_ element: Any, map: [String: String], changed: inout Bool) -> Any {
-        if let dict = element as? [String: Any] {
-            var updated: [String: Any] = [:]
-            updated.reserveCapacity(dict.count + 1)
-            for (key, value) in dict {
-                updated[key] = rewriteElement(value, map: map, changed: &changed)
-            }
-            if let edit = teamIconEdit(updated, map: map) {
-                updated[edit.key] = edit.logo
-                changed = true
-            }
-            return updated
-        }
-        if let array = element as? [Any] {
-            return array.map { rewriteElement($0, map: map, changed: &changed) }
-        }
-        return element
-    }
-
-    private static func teamIconEdit(_ obj: [String: Any], map: [String: String]) -> (key: String, logo: String)? {
-        let nameShort = stringValue(obj, "name_short")
-        let teamShort = stringValue(obj, "team_name_short")
-        let teamName = stringValue(obj, "team_name")
-        let nameMain = stringValue(obj, "name_main")
-        let identifier = stringValue(obj, "participant_id") ?? stringValue(obj, "unique_id")
-        guard nameShort != nil || teamShort != nil || teamName != nil || (identifier != nil && nameMain != nil) else {
-            return nil
-        }
-        let candidates: [String?] = [nameShort, teamShort, teamName, nameMain, stringValue(obj, "name")]
-        var logo: String?
-        for candidate in candidates {
-            if let key = normalizeTeamName(candidate), let hit = map[key] {
-                logo = hit
-                break
-            }
-        }
-        guard let logo else { return nil }
-        let iconKey: String
-        if obj.keys.contains("team_icon") {
-            iconKey = "team_icon"
-        } else if obj.keys.contains("icon") {
-            iconKey = "icon"
-        } else if teamName != nil || teamShort != nil {
-            iconKey = "team_icon"
-        } else {
-            iconKey = "icon"
-        }
-        if let current = obj[iconKey] as? String, current == logo { return nil }
-        return (iconKey, logo)
     }
 
     private static func stringValue(_ obj: [String: Any], _ key: String) -> String? {

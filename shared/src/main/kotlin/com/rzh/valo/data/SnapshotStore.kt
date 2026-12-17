@@ -24,11 +24,7 @@ class CachedJson(val json: String, val savedAt: Long)
 /**
  * 磁盘快照：最近一次赛程数据落盘，供桌面小组件离线渲染、应用冷启动兜底。
  */
-class SnapshotStore(
-    baseDir: String,
-    /** 读取缓存 JSON 前的改写（把旧缓存/快照里的号角队徽替换为虎扑队徽） */
-    private val transformJson: (String) -> String = { it },
-) {
+class SnapshotStore(baseDir: String) {
 
     @Serializable
     data class HomeSnapshot(
@@ -129,7 +125,7 @@ class SnapshotStore(
             if (entry == null || nowMillis() - entry.savedAt > maxAgeMillis) {
                 null
             } else {
-                CachedJson(transformJson(entry.json), entry.savedAt)
+                CachedJson(entry.json, entry.savedAt)
             }
         }
     }
@@ -167,7 +163,7 @@ class SnapshotStore(
         if (!fs.exists(path)) return null
         fs.read(path) { readUtf8() }
     }
-        .mapCatching { json.decodeFromString<T>(transformJson(it)) }
+        .mapCatching { json.decodeFromString<T>(it) }
         .onFailure { logWarn("valo", "快照读取失败", it) }
         .getOrNull()
 

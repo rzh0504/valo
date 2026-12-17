@@ -19,7 +19,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import okio.FileSystem
@@ -34,7 +33,7 @@ private data class StoredTeamLogos(
 
 /**
  * 队伍徽标映射：内置虎扑队徽种子，并在刷新赛程时从虎扑无畏契约赛程接口增量累积
- * `memberName → memberLogo`（只增不减），供号角 JSON 解析时把所有队伍图标覆盖为虎扑徽标。
+ * `memberName → memberLogo`（只增不减），供 UI / 小组件优先展示虎扑徽标并在失败时回退号角原图。
  */
 class TeamLogoStore(
     baseDir: String,
@@ -78,17 +77,6 @@ class TeamLogoStore(
 
     /** 按队名（任一命中即可）返回虎扑徽标 URL；未收录返回 null */
     fun logoFor(vararg names: String?): String? = resolveTeamLogo(logos, names.asList())
-
-    /**
-     * 把号角 JSON 里队伍对象（含 name_short/team_name 等）的 icon/team_icon 替换为虎扑徽标；
-     * 未命中或本来一致时原样返回输入，避免无谓的重新序列化。
-     */
-    fun rewriteJson(jsonText: String): String {
-        if (logos.isEmpty()) return jsonText
-        val root = runCatching { Json.parseToJsonElement(jsonText) }.getOrNull() ?: return jsonText
-        val rewritten = rewriteElement(root)
-        return if (rewritten === root) jsonText else rewritten.toString()
-    }
 
     /** 拉取虎扑赛程并合并队徽映射；带节流与单飞，失败静默保留旧数据 */
     suspend fun refresh(force: Boolean = false) {
@@ -177,80 +165,6 @@ class TeamLogoStore(
                 fs.delete(tmp)
             }
         }.onFailure { logWarn("valo", "队徽映射写入失败", it) }
-    }
-
-    private fun rewriteElement(element: JsonElement): JsonElement = when (element) {
-        is JsonObject -> rewriteObject(element)
-        is JsonArray -> {
-            var changed = false
-            val items = ArrayList<JsonElement>(element.size)
-            for (item in element) {
-                val rewritten = rewriteElement(item)
-                if (rewritten !== item) changed = true
-                items.add(rewritten)
-            }
-            if (changed) JsonArray(items) else element
-        }
-        else -> element
-    }
-
-    private fun rewriteObject(obj: JsonObject): JsonObject {
-        val iconKey = iconKeyFor(obj)
-        var targetKey: String? = null
-        var targetLogo: String? = null
-        if (iconKey != null) {
-            val logo = logoFor(*teamNamesOf(obj).toTypedArray())
-            if (logo != null && stringValue(obj, iconKey) != logo) {
-                targetKey = iconKey
-                targetLogo = logo
-            }
-        }
-        var changed = targetKey != null
-        val copy = LinkedHashMap<String, JsonElement>(obj.size + 1)
-        for ((key, value) in obj) {
-            copy[key] = if (key == targetKey) {
-                JsonPrimitive(targetLogo!!)
-            } else {
-                val rewritten = rewriteElement(value)
-                if (rewritten !== value) changed = true
-                rewritten
-            }
-        }
-        if (targetKey != null && !obj.containsKey(targetKey)) {
-            copy[targetKey] = JsonPrimitive(targetLogo!!)
-        }
-        return if (changed) JsonObject(copy) else obj
-    }
-
-    private fun iconKeyFor(obj: JsonObject): String? {
-        val nameShort = stringValue(obj, "name_short")
-        val teamShort = stringValue(obj, "team_name_short")
-        val teamName = stringValue(obj, "team_name")
-        val nameMain = stringValue(obj, "name_main")
-        val identifier = stringValue(obj, "participant_id") ?: stringValue(obj, "unique_id")
-        val teamLike = nameShort != null || teamShort != null || teamName != null ||
-            (identifier != null && nameMain != null)
-        if (!teamLike) return null
-        return when {
-            obj.containsKey("team_icon") -> "team_icon"
-            obj.containsKey("icon") -> "icon"
-            teamName != null || teamShort != null -> "team_icon"
-            else -> "icon"
-        }
-    }
-
-    private fun teamNamesOf(obj: JsonObject): List<String> = listOfNotNull(
-        stringValue(obj, "name_short"),
-        stringValue(obj, "team_name_short"),
-        stringValue(obj, "team_name"),
-        stringValue(obj, "name_main"),
-        stringValue(obj, "name"),
-    )
-
-    private fun stringValue(obj: JsonObject, key: String): String? {
-        val primitive = obj[key] as? JsonPrimitive ?: return null
-        if (!primitive.isString) return null
-        return primitive.content.takeIf { it.isNotBlank() }
     }
 
     companion object {
