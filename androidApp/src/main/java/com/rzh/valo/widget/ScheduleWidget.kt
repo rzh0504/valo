@@ -115,6 +115,7 @@ object ScheduleWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val container = (context.applicationContext as ValoApplication).container
         val data = withContext(Dispatchers.IO) {
+            container.teamLogos.ensureLoaded()
             val filterSettings = container.settingsStore.scheduleFilterSettings.first()
             WidgetData(
                 items = container.repository.loadSnapshot()?.items.orEmpty(),

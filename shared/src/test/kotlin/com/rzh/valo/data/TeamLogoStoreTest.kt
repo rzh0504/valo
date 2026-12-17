@@ -7,6 +7,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -73,6 +74,9 @@ class TeamLogoStoreTest {
         """.trimIndent()
         Files.writeString(java.nio.file.Path.of(dir, "team_logos.json"), stored)
         val reloaded = TeamLogoStore(dir, now = { clock })
+        // 构造阶段不阻塞主线程读盘，ensureLoaded 后才载入磁盘增量映射
+        assertNull(reloaded.logoFor("NewTeam"))
+        runBlocking { reloaded.ensureLoaded() }
         assertEquals("https://i1.hoopchina.com.cn/new.png", reloaded.logoFor("NewTeam"))
         assertEquals("https://i1.hoopchina.com.cn/edg2.png", reloaded.logoFor("EDG"))
         assertNotNull(reloaded.logoFor("100T"))
@@ -96,6 +100,9 @@ class TeamLogoStoreTest {
         assertEquals(setOf("newteam"), logos.keys)
         assertEquals("https://i1.hoopchina.com.cn/new.png", logos.getValue("newteam").jsonPrimitive.content)
         // 种子表仍可正常命中
-        assertEquals(seedEdg, TeamLogoStore(dir, now = { 2_000L }).logoFor("EDG"))
+        val reloaded = TeamLogoStore(dir, now = { 2_000L })
+        runBlocking { reloaded.ensureLoaded() }
+        assertEquals(seedEdg, reloaded.logoFor("EDG"))
+        assertEquals("https://i1.hoopchina.com.cn/new.png", reloaded.logoFor("NewTeam"))
     }
 }

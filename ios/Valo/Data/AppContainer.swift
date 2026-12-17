@@ -38,11 +38,13 @@ final class AppContainer {
         let start = today.startOfDayMillis()
         let end = today.plusDays(1).startOfDayMillis()
         let repo = repository
+        let logos = teamLogos
         Task.detached(priority: .userInitiated) {
+            async let loadLogos: Void = logos.loadIfNeeded()
             async let warm = repo.loadHomeWarm(day: day, startTime: start, endTime: end)
             async let meta = repo.cachedFilterMeta()
             async let sched = try? repo.schedule(startTime: start, endTime: end, force: false)
-            _ = await (warm, meta, sched)
+            _ = await (loadLogos, warm, meta, sched)
         }
     }
 }

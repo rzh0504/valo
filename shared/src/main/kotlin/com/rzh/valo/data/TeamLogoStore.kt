@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -46,6 +47,7 @@ class TeamLogoStore(
     private val fs = FileSystem.SYSTEM
     private val file = "$baseDir/team_logos.json".toPath()
     private val mutex = Mutex()
+    private val loadMutex = Mutex()
     private val client: HttpClient by lazy {
         HttpClient {
             expectSuccess = false
@@ -71,8 +73,17 @@ class TeamLogoStore(
     @Volatile
     private var lastFetchAt: Long = 0L
 
-    init {
-        loadFromDisk()
+    @Volatile
+    private var diskLoaded: Boolean = false
+
+    /** 后台加载磁盘已累积的动态映射（幂等，只读一次，避免冷启动阻塞主线程） */
+    suspend fun ensureLoaded() {
+        if (diskLoaded) return
+        loadMutex.withLock {
+            if (diskLoaded) return
+            withContext(Dispatchers.IO) { loadFromDisk() }
+            diskLoaded = true
+        }
     }
 
     /** 按队名（任一命中即可）返回虎扑徽标 URL；未收录返回 null */
@@ -80,6 +91,7 @@ class TeamLogoStore(
 
     /** 拉取虎扑赛程并合并队徽映射；带节流与单飞，失败静默保留旧数据 */
     suspend fun refresh(force: Boolean = false) {
+        ensureLoaded()
         if (!force && now() - lastFetchAt < REFRESH_INTERVAL_MILLIS) return
         if (!mutex.tryLock()) return
         try {
@@ -131,9 +143,13 @@ class TeamLogoStore(
                 // 兼容旧版：旧文件曾把种子表一并落盘，升级时剔除与种子一致的条目
                 stored.logos.filter { (key, url) -> TeamLogoCatalog.aliases[key] != url }
             }
-            dynamicLogos = loadedDynamic
-            logos = mergeWithSeed(loadedDynamic)
-            lastFetchAt = stored.lastFetchAt
+            val mergedDynamic = buildMap(loadedDynamic.size + dynamicLogos.size) {
+                putAll(loadedDynamic)
+                putAll(dynamicLogos)
+            }
+            dynamicLogos = mergedDynamic
+            logos = mergeWithSeed(mergedDynamic)
+            lastFetchAt = maxOf(lastFetchAt, stored.lastFetchAt)
         }.onFailure { logWarn("valo", "队徽映射读取失败", it) }
     }
 

@@ -14,6 +14,8 @@ final class TeamLogoStore: @unchecked Sendable {
 
     private let lock = NSLock()
     private var isRefreshing = false
+    private var diskLoaded = false
+    private var loadTask: Task<Void, Never>?
     private var dynamicLogos: [String: String] = [:]
     private var logos: [String: String] = TeamLogoCatalog.aliases
     private var lastFetchAt: Int64 = 0
@@ -33,7 +35,24 @@ final class TeamLogoStore: @unchecked Sendable {
             config.timeoutIntervalForResource = 15
             self.session = URLSession(configuration: config)
         }
-        loadFromDisk()
+    }
+
+    /// 后台加载磁盘已累积的动态映射（幂等，只读一次，避免冷启动阻塞主线程）
+    func loadIfNeeded() async {
+        guard let task = obtainLoadTask() else { return }
+        await task.value
+    }
+
+    private func obtainLoadTask() -> Task<Void, Never>? {
+        lock.lock()
+        defer { lock.unlock() }
+        if diskLoaded { return nil }
+        if let existing = loadTask { return existing }
+        let task = Task.detached(priority: .utility) { [weak self] in
+            self?.performDiskLoad()
+        }
+        loadTask = task
+        return task
     }
 
     /// 注册映射更新回调（用于通知 UI 重新解析新收录的队徽）
@@ -64,6 +83,7 @@ final class TeamLogoStore: @unchecked Sendable {
 
     /// 拉取虎扑赛程并合并队徽映射；带节流与单飞，失败静默保留旧数据
     func refresh(force: Bool = false) async {
+        await loadIfNeeded()
         guard beginRefresh(force: force) else { return }
         defer { endRefresh() }
         guard let fetched = await fetchLogos(), !fetched.isEmpty else { return }
@@ -113,19 +133,39 @@ final class TeamLogoStore: @unchecked Sendable {
         return merged
     }
 
-    private func loadFromDisk() {
-        guard let data = try? Data(contentsOf: fileURL),
-              let stored = try? JSONDecoder().decode(Stored.self, from: data) else { return }
-        let loadedDynamic: [String: String]
-        if (stored.schemaVersion ?? 0) >= Self.schemaVersion {
-            loadedDynamic = stored.logos
-        } else {
-            // 兼容旧版：旧文件曾把种子表一并落盘，升级时剔除与种子一致的条目
-            loadedDynamic = stored.logos.filter { TeamLogoCatalog.aliases[$0.key] != $0.value }
+    private func performDiskLoad() {
+        var loadedDynamic: [String: String] = [:]
+        var loadedFetchAt: Int64 = 0
+        if let data = try? Data(contentsOf: fileURL),
+           let stored = try? JSONDecoder().decode(Stored.self, from: data) {
+            if (stored.schemaVersion ?? 0) >= Self.schemaVersion {
+                loadedDynamic = stored.logos
+            } else {
+                // 兼容旧版：旧文件曾把种子表一并落盘，升级时剔除与种子一致的条目
+                loadedDynamic = stored.logos.filter { TeamLogoCatalog.aliases[$0.key] != $0.value }
+            }
+            loadedFetchAt = stored.lastFetchAt
         }
-        dynamicLogos = loadedDynamic
-        logos = Self.mergeWithSeed(loadedDynamic)
-        lastFetchAt = stored.lastFetchAt
+        let changed = finishDiskLoad(loadedDynamic, fetchedAt: loadedFetchAt)
+        if changed {
+            notifyChange()
+        }
+    }
+
+    private func finishDiskLoad(_ loadedDynamic: [String: String], fetchedAt: Int64) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        diskLoaded = true
+        loadTask = nil
+        if fetchedAt > lastFetchAt {
+            lastFetchAt = fetchedAt
+        }
+        guard !loadedDynamic.isEmpty else { return false }
+        var mergedDynamic = loadedDynamic
+        for (key, value) in dynamicLogos { mergedDynamic[key] = value }
+        dynamicLogos = mergedDynamic
+        logos = Self.mergeWithSeed(mergedDynamic)
+        return true
     }
 
     private func persist(_ dynamic: [String: String], lastFetchAt: Int64) {

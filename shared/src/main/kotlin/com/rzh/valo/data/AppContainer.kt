@@ -31,6 +31,9 @@ class AppContainer(filesDir: String) {
         val start = today.startOfDayMillis()
         val end = today.plusDays(1).startOfDayMillis()
         warmUpScope.launch {
+            runCatchingCancellable { teamLogos.ensureLoaded() }
+        }
+        warmUpScope.launch {
             runCatchingCancellable { repository.loadHomeWarm(day, start, end) }
         }
         warmUpScope.launch {
