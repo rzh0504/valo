@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -62,6 +63,9 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Velocity
@@ -89,6 +93,8 @@ import com.rzh.valo.ui.team.TeamScheduleScreen
 import com.rzh.valo.ui.theme.ValoTheme
 import com.rzh.valo.ui.tournament.TournamentListScreen
 import com.rzh.valo.ui.tournament.TournamentScreen
+import io.github.neoruaa.glasmio.core.GlasmioTheme
+import io.github.neoruaa.glasmio.core.IosTypography
 import io.github.neoruaa.glasmio.core.LocalGlassColors
 import io.github.neoruaa.glasmio.glass.GlassEmphasis
 import io.github.neoruaa.glasmio.glass.GlasmioBackdropHost
@@ -742,10 +748,44 @@ private fun ValoEntryContent(
                             )
                         }
                     }
-                    GlasmioPageTitle(key)
+                    if (key.level > 0 && headerEntry(key).actions.isNullOrEmpty()) {
+                        ValoCenteredDetailTitle(key.route.pageTitle())
+                    } else {
+                        GlasmioPageTitle(key)
+                    }
                 }
             }
         }
+    }
+}
+
+/**
+ * 仅有左侧返回按钮、无右侧操作的详情页顶栏标题：
+ * GlasmioPageTitle 在标题较长且左右按钮不对称时会退回 padding(start=leading, end=0) 导致视觉右偏；
+ * 这里对称留白（左右各 72dp）保证短/长标题始终相对屏幕严格居中，超长时省略截断。
+ */
+@Composable
+private fun ValoCenteredDetailTitle(title: String, modifier: Modifier = Modifier) {
+    val topBarBottom = LocalValoBodyPadding.current.calculateTopPadding()
+    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val barHeight = (topBarBottom - statusTop).coerceAtLeast(44.dp)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = statusTop)
+            .height(barHeight)
+            .padding(horizontal = 72.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = title,
+            style = IosTypography.headline,
+            fontWeight = FontWeight.SemiBold,
+            color = GlasmioTheme.colors.content,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
