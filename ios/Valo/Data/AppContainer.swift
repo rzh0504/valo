@@ -14,7 +14,7 @@ final class AppContainer {
         self.settingsStore = SettingsStore()
         self.repository = MatchRepository(api: HaojiaoApi(), store: SnapshotStore())
         self.updateChecker = UpdateChecker()
-        self.appVersion = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.0.14"
+        self.appVersion = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.0.1"
     }
 
     /// 冷启动预热：并行加载今日快照、过滤元数据与今日赛程（TtlCache 单飞复用）

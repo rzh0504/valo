@@ -20,9 +20,9 @@ android {
         applicationId = "com.rzh.valo"
         minSdk = 31
         targetSdk = 36
-        versionCode = 16
+        versionCode = 17
         // CI 发版时由 tag 覆盖（-PvaloVersionName=x.y.z），本地构建保持默认
-        versionName = findProperty("valoVersionName")?.toString() ?: "2.0.0"
+        versionName = findProperty("valoVersionName")?.toString() ?: "2.0.1"
     }
 
     signingConfigs {
