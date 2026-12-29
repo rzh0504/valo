@@ -219,42 +219,74 @@ struct MatchCard: View {
     }
 }
 
-/// 骨架比赛卡
+/// 骨架比赛卡：外框实色不动，仅灰块透明度脉冲；行高与 MatchCard 对齐
 struct SkeletonMatchCard: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pulsing = false
 
     var body: some View {
         ValoCard {
             VStack(alignment: .leading, spacing: 10) {
+                // 时间条 + 状态胶囊 + BO 条，胶囊撑起 24pt 行高
                 HStack(spacing: 8) {
-                    skeletonBlock(width: 40, height: 14)
-                    skeletonBlock(width: 52, height: 24)
-                    Spacer()
-                    skeletonBlock(width: 32, height: 14)
+                    skeletonBlock(width: 34, height: 13, cornerRadius: 4)
+                    skeletonBlock(width: 58, height: 24)
+                    Spacer(minLength: 0)
+                    skeletonBlock(width: 24, height: 13, cornerRadius: 4)
                 }
-                .frame(height: 26)
+                .frame(height: 24)
 
                 HStack(spacing: 10) {
-                    skeletonBlock(height: 18, cornerRadius: 4)
-                    skeletonBlock(width: 30, height: 30, cornerRadius: 8)
-                    skeletonBlock(width: 44, height: 24, cornerRadius: 4)
+                    HStack(spacing: 8) {
+                        Spacer(minLength: 0)
+                        skeletonBlock(width: 56, height: 15, cornerRadius: 4)
+                        skeletonBlock(width: 30, height: 30, cornerRadius: 8)
+                    }
+                    .frame(maxWidth: .infinity)
+
+                    skeletonBlock(width: 38, height: 22, cornerRadius: 4)
                         .frame(width: 76)
-                    skeletonBlock(width: 30, height: 30, cornerRadius: 8)
-                    skeletonBlock(height: 18, cornerRadius: 4)
+
+                    HStack(spacing: 8) {
+                        skeletonBlock(width: 30, height: 30, cornerRadius: 8)
+                        skeletonBlock(width: 56, height: 15, cornerRadius: 4)
+                        Spacer(minLength: 0)
+                    }
+                    .frame(maxWidth: .infinity)
                 }
                 .frame(height: 30)
 
-                skeletonBlock(width: 180, height: 14)
-                    .frame(height: 20, alignment: .leading)
+                GeometryReader { proxy in
+                    HStack(spacing: 0) {
+                        skeletonBlock(width: proxy.size.width * 0.55, height: 13, cornerRadius: 4)
+                        Spacer(minLength: 0)
+                    }
+                    .frame(height: 20)
+                }
+                .frame(height: 20)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
         }
-        .opacity(pulsing ? 0.45 : 1.0)
-        .onAppear {
-            withAnimation(.easeInOut(duration: 0.65).repeatForever(autoreverses: true)) {
-                pulsing = true
+        .accessibilityHidden(true)
+        .onAppear { startPulse() }
+        .onChange(of: reduceMotion) { _, reduced in
+            if reduced {
+                pulsing = false
+            } else {
+                startPulse()
             }
+        }
+    }
+
+    private var blockOpacity: Double {
+        pulsing && !reduceMotion ? 0.45 : 1.0
+    }
+
+    private func startPulse() {
+        guard !reduceMotion, !pulsing else { return }
+        withAnimation(.easeInOut(duration: 0.65).repeatForever(autoreverses: true)) {
+            pulsing = true
         }
     }
 
@@ -269,6 +301,7 @@ struct SkeletonMatchCard: View {
         }
         .frame(width: width, height: height)
         .frame(maxWidth: width == nil ? .infinity : nil)
+        .opacity(blockOpacity)
     }
 }
 

@@ -123,18 +123,27 @@ struct ScheduleView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
                 ForEach(0..<2, id: \.self) { group in
-                    Capsule()
-                        .fill(ValoStyle.skeletonFill)
-                        .frame(width: group == 0 ? 112 : 96, height: 16)
-                        .padding(.vertical, 8)
+                    // 行盒 20 + 上下 6 = 32pt，横向 4 对齐 dayHeader 文字起始位
+                    HStack(spacing: 0) {
+                        Capsule()
+                            .fill(ValoStyle.skeletonFill)
+                            .frame(width: group == 0 ? 112 : 96, height: 16)
+                        Spacer(minLength: 0)
+                    }
+                    .frame(height: 20)
+                    .padding(.vertical, 6)
+                    .padding(.horizontal, 4)
                     SkeletonMatchCard()
                     SkeletonMatchCard()
                 }
             }
             .padding(.horizontal, ValoStyle.pageHorizontalPadding)
             .padding(.top, 4)
+            .padding(.bottom, 24)
         }
         .background(ValoStyle.groupedBackground)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("正在加载赛程")
     }
 
     private func scheduleList(_ vm: ScheduleViewModel) -> some View {
