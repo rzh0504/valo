@@ -1,12 +1,7 @@
 package com.rzh.valo.ui.components
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -23,8 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,8 +42,7 @@ import com.rzh.valo.data.buildLogoImageRequest
 import com.rzh.valo.data.formatTime
 import com.rzh.valo.data.logoBucketPx
 import io.github.neoruaa.glasmio.core.GlasmioTheme
-import io.github.neoruaa.glasmio.scaffold.GlasmioContentUnavailableConfiguration
-import io.github.neoruaa.glasmio.scaffold.GlasmioContentUnavailableView
+import androidx.compose.runtime.getValue
 
 /** 未开赛的相对开赛时间；已到点/已开赛返回 null */
 fun relativeStartLabel(startTime: Long, now: Long = com.rzh.valo.data.nowMillis()): String? {
@@ -146,81 +138,8 @@ fun LiveDot(color: Color = GlasmioTheme.colors.accent) {
     )
 }
 
-/** 骨架屏透明度脉冲；交给 graphicsLayer 读取，避免每帧重组 */
-@Composable
-fun rememberSkeletonPulse(): State<Float> {
-    val transition = rememberInfiniteTransition(label = "skeleton")
-    return transition.animateFloat(
-        initialValue = 1f,
-        targetValue = 0.45f,
-        animationSpec = infiniteRepeatable(tween(650), RepeatMode.Reverse),
-        label = "skeletonPulse",
-    )
-}
-
-/** 骨架灰块（比冷雾灰卡片深一档，保证脉动占位清晰可见） */
-@Composable
-fun SkeletonBlock(modifier: Modifier = Modifier, pulse: State<Float>, shape: Shape = Capsule()) {
-    Box(
-        modifier
-            .clip(shape)
-            .background(valoSkeletonColor())
-            .graphicsLayer { alpha = pulse.value },
-    )
-}
-
 /** 比赛卡统一连续圆角：骨架卡与实卡共用，避免加载前后圆角不一致 */
-private val MatchCardShape = squircleShape(20.dp)
-
-/** 骨架比赛卡：圆角、内边距与三行高度同 [MatchCard]，内部灰块做简化 */
-@Composable
-fun SkeletonMatchCard(pulse: State<Float>, modifier: Modifier = Modifier) {
-    Column(
-        modifier
-            .fillMaxWidth()
-            .clip(MatchCardShape)
-            .background(valoCardColor())
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.height(26.dp),
-        ) {
-            SkeletonBlock(Modifier.size(96.dp, 16.dp), pulse)
-            Spacer(Modifier.weight(1f))
-            SkeletonBlock(Modifier.size(28.dp, 14.dp), pulse)
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.height(30.dp),
-        ) {
-            SkeletonBlock(Modifier.weight(1f).height(16.dp), pulse, squircleShape(4.dp))
-            Spacer(Modifier.width(8.dp))
-            SkeletonBlock(Modifier.size(30.dp), pulse, squircleShape(8.dp))
-            Spacer(Modifier.width(10.dp))
-            Box(Modifier.width(76.dp), contentAlignment = Alignment.Center) {
-                SkeletonBlock(Modifier.size(40.dp, 24.dp), pulse, squircleShape(4.dp))
-            }
-            Spacer(Modifier.width(10.dp))
-            SkeletonBlock(Modifier.size(30.dp), pulse, squircleShape(8.dp))
-            Spacer(Modifier.width(8.dp))
-            SkeletonBlock(Modifier.weight(1f).height(16.dp), pulse, squircleShape(4.dp))
-        }
-        Spacer(Modifier.height(10.dp))
-        Box(Modifier.height(20.dp), contentAlignment = Alignment.CenterStart) {
-            SkeletonBlock(Modifier.fillMaxWidth(0.55f).height(14.dp), pulse)
-        }
-    }
-}
-
-@Composable
-fun LoadingPane(modifier: Modifier = Modifier, label: String = "正在获取赛程") {
-    GlasmioContentUnavailableView(
-        GlasmioContentUnavailableConfiguration.loading(label),
-        modifier,
-    )
-}
+internal val MatchCardShape = squircleShape(20.dp)
 
 @Composable
 fun MatchCard(

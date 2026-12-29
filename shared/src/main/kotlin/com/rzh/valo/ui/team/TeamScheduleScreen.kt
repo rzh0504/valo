@@ -24,10 +24,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -46,7 +44,6 @@ import com.rzh.valo.ui.LocalAppContainer
 import com.rzh.valo.ui.Route
 import com.rzh.valo.ui.ValoLazyDetailPage
 import com.rzh.valo.ui.components.DateRangePickerDialog
-import com.rzh.valo.ui.components.LoadingPane
 import com.rzh.valo.ui.components.MatchCard
 import com.rzh.valo.ui.components.OnResumeEffect
 import com.rzh.valo.ui.schedule.ScheduleFilter
@@ -69,6 +66,16 @@ import io.github.neoruaa.glasmio.ui.GlasmioSearchBar
 import io.github.neoruaa.glasmio.ui.GlasmioSheetToolbarButton
 import io.github.neoruaa.glasmio.ui.GlasmioSheetTopToolbar
 import io.github.neoruaa.glasmio.ui.LocalGlasmioSheetContentPadding
+import androidx.compose.runtime.State
+import com.kyant.shapes.Capsule
+import com.rzh.valo.ui.components.SkeletonBlock
+import com.rzh.valo.ui.components.SkeletonDayHeader
+import com.rzh.valo.ui.components.SkeletonMatchCard
+import com.rzh.valo.ui.components.rememberSkeletonPulse
+import com.rzh.valo.ui.components.skeletonRegionSemantics
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 @Composable
 fun TeamScheduleScreen(
@@ -121,10 +128,7 @@ fun TeamScheduleScreen(
 
     ValoLazyDetailPage(bottomPadding = bottomPadding, listState = listState) { padding, _ ->
         when {
-            state.loading || (state.loadingMore && state.groups.isEmpty() && state.tabs.isEmpty()) -> Box(
-                Modifier.fillMaxSize().padding(padding),
-                contentAlignment = Alignment.Center,
-            ) { LoadingPane(label = "正在获取战队赛程") }
+            state.loading || (state.loadingMore && state.groups.isEmpty() && state.tabs.isEmpty()) -> TeamScheduleSkeleton(padding)
 
             state.error != null && state.groups.isEmpty() -> ErrorPane(
                 modifier = Modifier.fillMaxSize().padding(padding),
@@ -165,6 +169,52 @@ fun TeamScheduleScreen(
     }
 }
 
+/** 战队赛程首屏骨架：独立列表状态，复用比赛骨架卡与日期头 */
+@Composable
+internal fun TeamScheduleSkeleton(
+    padding: PaddingValues,
+    pulse: State<Float> = rememberSkeletonPulse(),
+    modifier: Modifier = Modifier,
+) {
+    LazyColumn(
+        state = rememberLazyListState(),
+        modifier = modifier
+            .fillMaxSize()
+            .glasmioHorizontalEdgeToEdge()
+            .consumeWindowInsets(padding)
+            .skeletonRegionSemantics("正在加载战队赛程"),
+        contentPadding = glasmioHorizontalContentPadding(padding),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item(key = "tabs") {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+            ) {
+                SkeletonBlock(Modifier.size(58.dp, 28.dp), pulse, Capsule())
+                SkeletonBlock(Modifier.size(96.dp, 28.dp), pulse, Capsule())
+                SkeletonBlock(Modifier.size(84.dp, 28.dp), pulse, Capsule())
+            }
+        }
+        item(key = "day_0") { SkeletonDayHeader(pulse, 124.dp, verticalPadding = 0.dp) }
+        items(count = 2, key = { "a_$it" }) { SkeletonMatchCard(pulse) }
+        item(key = "day_1") { SkeletonDayHeader(pulse, 116.dp, verticalPadding = 0.dp) }
+        items(count = 2, key = { "b_$it" }) { SkeletonMatchCard(pulse) }
+    }
+}
+
+/** 切赛事 Tab / 日期区间且列表为空时的骨架：上方真实 TournamentTabs 保留 */
+@Composable
+private fun TeamScheduleInlineSkeleton(pulse: State<Float> = rememberSkeletonPulse()) {
+    Column(
+        modifier = Modifier.fillMaxWidth().skeletonRegionSemantics("正在加载比赛"),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        SkeletonDayHeader(pulse, 124.dp, verticalPadding = 0.dp)
+        repeat(2) { SkeletonMatchCard(pulse) }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TeamList(
@@ -189,12 +239,7 @@ private fun TeamList(
 
         if (state.groups.isEmpty()) {
             if (state.loadingMore) {
-                item(key = "loading_more") {
-                    Box(
-                        Modifier.fillMaxWidth().padding(vertical = 48.dp),
-                        contentAlignment = Alignment.Center,
-                    ) { GlasmioProgressIndicator() }
-                }
+                item(key = "loading_more") { TeamScheduleInlineSkeleton() }
             } else {
                 item(key = "empty") { EmptyPane(state, viewModel) }
             }

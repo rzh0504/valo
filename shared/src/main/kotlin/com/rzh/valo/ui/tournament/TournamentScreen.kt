@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -32,7 +31,6 @@ import com.rzh.valo.data.IntegralRow
 import com.rzh.valo.data.formatCnDateWithWeekday
 import com.rzh.valo.ui.LocalAppContainer
 import com.rzh.valo.ui.ValoLazyDetailPage
-import com.rzh.valo.ui.components.LoadingPane
 import com.rzh.valo.ui.components.MatchCard
 import com.rzh.valo.ui.components.OnResumeEffect
 import com.rzh.valo.ui.components.TeamLogo
@@ -41,7 +39,6 @@ import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.glass.GlassEmphasis
 import io.github.neoruaa.glasmio.scaffold.GlasmioContentUnavailableConfiguration
 import io.github.neoruaa.glasmio.scaffold.GlasmioContentUnavailableView
-import io.github.neoruaa.glasmio.scaffold.GlasmioProgressIndicator
 import io.github.neoruaa.glasmio.scaffold.GlasmioPullToRefreshBox
 import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalContentPadding
 import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalEdgeToEdge
@@ -49,6 +46,18 @@ import io.github.neoruaa.glasmio.scaffold.rememberGlasmioFlingBehavior
 import io.github.neoruaa.glasmio.ui.GlasmioButton
 import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
 import io.github.neoruaa.glasmio.ui.GlasmioCard
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.State
+import com.kyant.shapes.Capsule
+import com.rzh.valo.ui.components.SkeletonBarShape
+import com.rzh.valo.ui.components.SkeletonBlock
+import com.rzh.valo.ui.components.SkeletonDayHeader
+import com.rzh.valo.ui.components.SkeletonMatchCard
+import com.rzh.valo.ui.components.rememberSkeletonPulse
+import com.rzh.valo.ui.components.skeletonRegionSemantics
+import com.rzh.valo.ui.components.squircleShape
+import androidx.compose.runtime.getValue
 
 @Composable
 fun TournamentScreen(
@@ -66,10 +75,7 @@ fun TournamentScreen(
 
     ValoLazyDetailPage(bottomPadding = bottomPadding) { padding, listState ->
         when {
-            state.loading -> Box(
-                Modifier.fillMaxSize().padding(padding),
-                contentAlignment = Alignment.Center,
-            ) { LoadingPane(label = "正在获取赛事信息") }
+            state.loading -> TournamentDetailSkeleton(padding)
 
             state.error != null -> ErrorPane(
                 modifier = Modifier.fillMaxSize().padding(padding),
@@ -84,6 +90,88 @@ fun TournamentScreen(
                 indicatorPadding = PaddingValues(top = padding.calculateTopPadding()),
             ) {
                 TournamentList(state, viewModel, onOpenMatch, padding, listState)
+            }
+        }
+    }
+}
+
+/** 赛事详情首屏骨架：阶段胶囊位 + 保留真实「赛程」标题 + 日期头与比赛卡占位 */
+@Composable
+internal fun TournamentDetailSkeleton(
+    padding: PaddingValues,
+    pulse: State<Float> = rememberSkeletonPulse(),
+    modifier: Modifier = Modifier,
+) {
+    LazyColumn(
+        state = rememberLazyListState(),
+        modifier = modifier
+            .fillMaxSize()
+            .glasmioHorizontalEdgeToEdge()
+            .consumeWindowInsets(padding)
+            .skeletonRegionSemantics("正在加载赛事信息"),
+        contentPadding = glasmioHorizontalContentPadding(padding),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item(key = "stages") {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+            ) {
+                SkeletonBlock(Modifier.size(58.dp, 28.dp), pulse, Capsule())
+                SkeletonBlock(Modifier.size(88.dp, 28.dp), pulse, Capsule())
+                SkeletonBlock(Modifier.size(76.dp, 28.dp), pulse, Capsule())
+            }
+        }
+        item(key = "match_title") { SectionTitle("赛程") }
+        item(key = "day_0") { SkeletonDayHeader(pulse, 124.dp, verticalPadding = 0.dp) }
+        items(count = 2, key = { "a_$it" }) { SkeletonMatchCard(pulse) }
+        item(key = "day_1") { SkeletonDayHeader(pulse, 124.dp, verticalPadding = 0.dp) }
+        items(count = 2, key = { "b_$it" }) { SkeletonMatchCard(pulse) }
+    }
+}
+
+/** 积分榜加载骨架：对齐 IntegralTable 行高（40dp）与列位，右侧只留两根数值条 */
+@Composable
+internal fun IntegralTableSkeleton(
+    pulse: State<Float> = rememberSkeletonPulse(),
+    rows: Int = 5,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.fillMaxWidth().skeletonRegionSemantics("正在加载积分榜")) {
+        SectionTitle("积分榜")
+        Spacer(Modifier.height(12.dp))
+        GlasmioCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 14.dp).height(18.5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Spacer(Modifier.width(50.dp))
+                    SkeletonBlock(Modifier.size(24.dp, 11.dp), pulse, SkeletonBarShape)
+                }
+                Spacer(Modifier.height(8.dp))
+                repeat(rows) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(40.dp)
+                            .padding(horizontal = 14.dp),
+                    ) {
+                        Spacer(Modifier.width(28.dp))
+                        SkeletonBlock(Modifier.size(22.dp), pulse, squircleShape(8.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                            SkeletonBlock(Modifier.size(56.dp, 13.dp), pulse, SkeletonBarShape)
+                        }
+                        Box(Modifier.width(36.dp), contentAlignment = Alignment.Center) {
+                            SkeletonBlock(Modifier.size(14.dp, 12.dp), pulse, SkeletonBarShape)
+                        }
+                        Box(Modifier.width(44.dp), contentAlignment = Alignment.Center) {
+                            SkeletonBlock(Modifier.size(20.dp, 12.dp), pulse, SkeletonBarShape)
+                        }
+                    }
+                }
             }
         }
     }
@@ -113,11 +201,7 @@ private fun TournamentList(
         // 积分榜（仅选中具体阶段且该阶段有积分数据时展示）
         if (state.selectedStageId != null) {
             when {
-                state.integralLoading && state.integralGroups.isEmpty() -> item(key = "integral_loading") {
-                    Box(Modifier.fillMaxWidth().padding(vertical = 20.dp), contentAlignment = Alignment.Center) {
-                        GlasmioProgressIndicator()
-                    }
-                }
+                state.integralLoading && state.integralGroups.isEmpty() -> item(key = "integral_loading") { IntegralTableSkeleton() }
 
                 state.integralGroups.isNotEmpty() -> {
                     item(key = "integral_title") {

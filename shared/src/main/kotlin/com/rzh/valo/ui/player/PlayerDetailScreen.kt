@@ -18,7 +18,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -37,7 +36,6 @@ import com.rzh.valo.data.TeamRef
 import com.rzh.valo.data.formatFixed
 import com.rzh.valo.ui.LocalAppContainer
 import com.rzh.valo.ui.ValoDetailPage
-import com.rzh.valo.ui.components.LoadingPane
 import com.rzh.valo.ui.components.SectionCard
 import com.rzh.valo.ui.components.StatsTableCard
 import com.rzh.valo.ui.components.StatsTableCell
@@ -55,6 +53,16 @@ import io.github.neoruaa.glasmio.ui.GlasmioButton
 import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
 import io.github.neoruaa.glasmio.ui.GlasmioCard
 import io.github.neoruaa.glasmio.ui.GlasmioCardTitle
+import androidx.compose.runtime.State
+import com.rzh.valo.ui.components.SkeletonBarShape
+import com.rzh.valo.ui.components.SkeletonBlock
+import com.rzh.valo.ui.components.SkeletonLineSlot
+import com.rzh.valo.ui.components.SkeletonTableBand
+import com.rzh.valo.ui.components.rememberSkeletonPulse
+import com.rzh.valo.ui.components.skeletonRegionSemantics
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.draw.clip
 
 /** 选手详情：基础资料、职业生涯、所属战队、生涯数据、特工数据与赛事成绩 */
 @Composable
@@ -74,9 +82,10 @@ fun PlayerDetailScreen(
 
     ValoDetailPage(bottomPadding = bottomPadding) { padding, scrollState ->
         when {
-            state.loading -> LoadingPane(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                label = "正在获取选手资料",
+            state.loading -> PlayerDetailSkeleton(
+                padding = padding,
+                fallbackName = fallbackName,
+                fallbackIcon = fallbackIcon,
             )
 
             state.failed -> ErrorPane(
@@ -101,6 +110,150 @@ fun PlayerDetailScreen(
                 )
             }
         }
+    }
+}
+
+/** 首屏骨架：已知头像/昵称直接呈现，其余分区用真实卡片标题与行结构预算 */
+@Composable
+internal fun PlayerDetailSkeleton(
+    padding: PaddingValues,
+    fallbackName: String,
+    fallbackIcon: String,
+    pulse: State<Float> = rememberSkeletonPulse(),
+    modifier: Modifier = Modifier,
+) {
+    val colors = GlasmioTheme.colors
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(padding)
+            .skeletonRegionSemantics("正在加载选手资料"),
+    ) {
+        GlasmioCard(Modifier.fillMaxWidth()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+            ) {
+                if (fallbackIcon.isNotBlank()) {
+                    TeamLogo(fallbackIcon, size = 72, shape = CircleShape)
+                } else {
+                    SkeletonBlock(Modifier.size(72.dp), pulse, CircleShape)
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    if (fallbackName.isNotBlank()) {
+                        Text(
+                            fallbackName,
+                            style = GlasmioTheme.textStyles.title3,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            color = colors.content,
+                        )
+                    } else {
+                        Box(Modifier.height(29.dp), contentAlignment = Alignment.CenterStart) {
+                            SkeletonBlock(Modifier.size(120.dp, 19.dp), pulse, SkeletonBarShape)
+                        }
+                    }
+                    Spacer(Modifier.height(2.dp))
+                    Box(Modifier.height(18.5.dp), contentAlignment = Alignment.CenterStart) {
+                        SkeletonBlock(Modifier.size(140.dp, 12.dp), pulse, SkeletonBarShape)
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Box(Modifier.height(18.5.dp), contentAlignment = Alignment.CenterStart) {
+                        SkeletonBlock(Modifier.size(110.dp, 12.dp), pulse, SkeletonBarShape)
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(IosCardGroupSpacing))
+        GlasmioCardTitle("职业生涯")
+        GlasmioCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp)) {
+                repeat(2) { index ->
+                    if (index > 0) Spacer(Modifier.height(10.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SkeletonBlock(Modifier.size(30.dp), pulse, squircleShape(8.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            SkeletonLineSlot(pulse, 24.dp, 0.45f, 15.dp)
+                            SkeletonLineSlot(pulse, 18.dp, 0.35f, 12.dp)
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(IosCardGroupSpacing))
+        GlasmioCardTitle("生涯数据")
+        GlasmioCard(Modifier.fillMaxWidth()) {
+            Column(
+                Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                repeat(4) { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        repeat(3) { col ->
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(squircleShape(20.dp))
+                                    .background(valoChipColor())
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                            ) {
+                                Box(Modifier.fillMaxWidth().height(18.5.dp), contentAlignment = Alignment.CenterStart) {
+                                    SkeletonBlock(Modifier.fillMaxWidth(0.55f).height(11.dp), pulse, SkeletonBarShape)
+                                }
+                                Spacer(Modifier.height(2.dp))
+                                Box(Modifier.fillMaxWidth().height(24.dp), contentAlignment = Alignment.CenterStart) {
+                                    SkeletonBlock(Modifier.fillMaxWidth(0.7f).height(15.dp), pulse, SkeletonBarShape)
+                                }
+                                Box(Modifier.fillMaxWidth().height(18.5.dp), contentAlignment = Alignment.CenterStart) {
+                                    if (row == 0 && col == 0) {
+                                        SkeletonBlock(Modifier.fillMaxWidth(0.45f).height(11.dp), pulse, SkeletonBarShape)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(IosCardGroupSpacing))
+        GlasmioCardTitle("特工数据")
+        GlasmioCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth()) {
+                SkeletonTableBand(pulse, labelWidth = 28.dp)
+                repeat(4) { index ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(36.dp)
+                            .background(tableZebraColor(index)),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f).padding(start = 12.dp),
+                        ) {
+                            SkeletonBlock(Modifier.size(22.dp), pulse, squircleShape(8.dp))
+                            Spacer(Modifier.width(8.dp))
+                            SkeletonBlock(Modifier.size(40.dp, 13.dp), pulse, SkeletonBarShape)
+                        }
+                        Box(Modifier.width(56.dp), contentAlignment = Alignment.Center) {
+                            SkeletonBlock(Modifier.size(22.dp, 12.dp), pulse, SkeletonBarShape)
+                        }
+                        Box(Modifier.width(56.dp), contentAlignment = Alignment.Center) {
+                            SkeletonBlock(Modifier.size(28.dp, 12.dp), pulse, SkeletonBarShape)
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(24.dp))
     }
 }
 

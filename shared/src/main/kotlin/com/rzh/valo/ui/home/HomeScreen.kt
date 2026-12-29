@@ -1,7 +1,6 @@
 package com.rzh.valo.ui.home
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,11 +19,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -42,7 +40,9 @@ import com.rzh.valo.ui.ValoPageLayout
 import com.rzh.valo.ui.ValoTabPage
 import com.rzh.valo.ui.components.MatchCard
 import com.rzh.valo.ui.components.OnResumeEffect
-import com.rzh.valo.ui.components.LoadingPane
+import com.rzh.valo.ui.components.SkeletonMatchCard
+import com.rzh.valo.ui.components.rememberSkeletonPulse
+import com.rzh.valo.ui.components.skeletonRegionSemantics
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.glass.GlassEmphasis
 import io.github.neoruaa.glasmio.scaffold.GlasmioPullToRefreshBox
@@ -54,6 +54,8 @@ import io.github.neoruaa.glasmio.scaffold.rememberGlasmioFlingBehavior
 import io.github.neoruaa.glasmio.ui.GlasmioButton
 import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
 import kotlinx.coroutines.delay
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 @Composable
 fun HomeScreen(
@@ -127,6 +129,16 @@ private fun HomeContent(
     layout: ValoPageLayout,
     nowMs: Long,
 ) {
+    // 延迟 500ms 才显示骨架：磁盘快照/快请求直接出数据时不闪骨架
+    var showSkeleton by remember { mutableStateOf(false) }
+    LaunchedEffect(state.loading) {
+        showSkeleton = false
+        if (state.loading) {
+            delay(500)
+            showSkeleton = true
+        }
+    }
+
     LazyColumn(
         state = layout.listState,
         flingBehavior = rememberGlasmioFlingBehavior(),
@@ -146,8 +158,8 @@ private fun HomeContent(
         }
 
         if (state.loading) {
-            item(key = "loading") {
-                HomeLoading(Modifier.fillMaxWidth().padding(vertical = 80.dp))
+            if (showSkeleton) {
+                item(key = "loading_skeleton") { HomeSkeletonCards() }
             }
             return@LazyColumn
         }
@@ -243,16 +255,19 @@ private fun HeroHeader(state: HomeUiState, viewModel: HomeViewModel) {
     }
 }
 
-/** 加载指示器延迟展示：冷启动优先画上次的快照，通常几百毫秒内就出数据，避免指示器一闪而过 */
+/** 慢加载骨架组：复用比赛骨架卡预算 4 张，作为一个无障碍加载区域 */
 @Composable
-private fun HomeLoading(modifier: Modifier = Modifier) {
-    var visible by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        delay(500)
-        visible = true
-    }
-    Box(modifier, contentAlignment = Alignment.Center) {
-        if (visible) LoadingPane(label = "正在获取赛程")
+internal fun HomeSkeletonCards(
+    pulse: State<Float> = rememberSkeletonPulse(),
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .skeletonRegionSemantics("正在加载今天比赛"),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        repeat(4) { SkeletonMatchCard(pulse) }
     }
 }
 

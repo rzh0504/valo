@@ -1,7 +1,6 @@
 package com.rzh.valo.ui.schedule
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -23,11 +22,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -46,9 +43,10 @@ import com.rzh.valo.ui.ValoTabPage
 import com.rzh.valo.ui.components.DateRangePickerDialog
 import com.rzh.valo.ui.components.MatchCard
 import com.rzh.valo.ui.components.OnResumeEffect
-import com.rzh.valo.ui.components.SkeletonBlock
+import com.rzh.valo.ui.components.SkeletonDayHeader
 import com.rzh.valo.ui.components.SkeletonMatchCard
 import com.rzh.valo.ui.components.rememberSkeletonPulse
+import com.rzh.valo.ui.components.skeletonRegionSemantics
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.icons.SfIcon
 import io.github.neoruaa.glasmio.icons.SfSymbol
@@ -65,6 +63,8 @@ import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
 import coil3.compose.LocalPlatformContext
 import com.rzh.valo.data.ValoImagePrefetcher
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 @Composable
 fun ScheduleScreen(
@@ -186,34 +186,23 @@ fun ScheduleScreen(
     }
 }
 
-/** 加载骨架：与 [ScheduleList] 相同的大标题、间距与日期头高度，比赛卡占位不跳版 */
+/** 加载骨架：与 [ScheduleList] 相同的大标题、间距与日期头高度，比赛卡占位不跳版；独立列表状态避免滚动位置截断 */
 @Composable
-private fun ScheduleSkeleton(layout: ValoPageLayout) {
-    val pulse = rememberSkeletonPulse()
+internal fun ScheduleSkeleton(layout: ValoPageLayout, pulse: State<Float> = rememberSkeletonPulse()) {
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .glasmioHorizontalEdgeToEdge()
-            .consumeWindowInsets(layout.padding),
+            .consumeWindowInsets(layout.padding)
+            .skeletonRegionSemantics("正在加载赛程"),
         contentPadding = glasmioHorizontalContentPadding(layout.padding),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "title") { ValoLargeTitle(layout.title, layout.collapseProgress) }
-        item(key = "day_0") { SkeletonDayHeader(144.dp, pulse) }
+        item(key = "day_0") { SkeletonDayHeader(pulse, 144.dp) }
         items(count = 2, key = { "card_a_$it" }) { SkeletonMatchCard(pulse) }
-        item(key = "day_1") { SkeletonDayHeader(116.dp, pulse) }
+        item(key = "day_1") { SkeletonDayHeader(pulse, 116.dp) }
         items(count = 2, key = { "card_b_$it" }) { SkeletonMatchCard(pulse) }
-    }
-}
-
-/** 日期头占位：正文行高 22dp + 上下各 6dp 内边距同 [DayHeader] */
-@Composable
-private fun SkeletonDayHeader(width: Dp, pulse: State<Float>) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).height(22.dp),
-    ) {
-        SkeletonBlock(Modifier.size(width, 16.dp), pulse)
     }
 }
 

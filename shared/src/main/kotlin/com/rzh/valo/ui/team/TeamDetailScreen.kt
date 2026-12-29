@@ -19,8 +19,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,7 +39,6 @@ import com.rzh.valo.data.formatTime
 import com.rzh.valo.ui.LocalAppContainer
 import com.rzh.valo.ui.Route
 import com.rzh.valo.ui.ValoDetailPage
-import com.rzh.valo.ui.components.LoadingPane
 import com.rzh.valo.ui.components.SectionCard
 import com.rzh.valo.ui.components.SkeletonBlock
 import com.rzh.valo.ui.components.StatsTableCard
@@ -53,7 +50,6 @@ import com.rzh.valo.ui.components.squircleShape
 import com.rzh.valo.ui.components.tableZebraColor
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.IosCardGroupSpacing
-import io.github.neoruaa.glasmio.glass.GlassEmphasis
 import io.github.neoruaa.glasmio.icons.SfIcon
 import io.github.neoruaa.glasmio.scaffold.GlasmioContentUnavailableConfiguration
 import io.github.neoruaa.glasmio.scaffold.GlasmioContentUnavailableView
@@ -63,6 +59,12 @@ import io.github.neoruaa.glasmio.ui.GlasmioButton
 import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
 import io.github.neoruaa.glasmio.ui.GlasmioCard
 import kotlin.math.roundToInt
+import androidx.compose.runtime.State
+import com.rzh.valo.ui.components.SkeletonBarShape
+import com.rzh.valo.ui.components.SkeletonLineSlot
+import com.rzh.valo.ui.components.SkeletonTableBand
+import com.rzh.valo.ui.components.skeletonRegionSemantics
+import androidx.compose.runtime.getValue
 
 /** 战队详情：基础信息、近期比赛、地图胜率、赛事名次与选手名单，近期比赛行可点进比赛详情 */
 @Composable
@@ -94,9 +96,9 @@ fun TeamDetailScreen(
             indicatorPadding = PaddingValues(top = padding.calculateTopPadding()),
         ) {
             when {
-                state.loading -> LoadingPane(
-                    modifier = Modifier.fillMaxSize().padding(padding),
-                    label = "正在获取战队数据",
+                state.loading -> TeamDetailSkeleton(
+                    padding = padding,
+                    iconPath = route.icon.takeIf { it.isNotBlank() },
                 )
 
                 state.failed -> Column(
@@ -125,7 +127,7 @@ fun TeamDetailScreen(
                     TeamHeaderCard(state.base, route)
                     Spacer(Modifier.height(IosCardGroupSpacing))
                     if (state.detailsLoading) {
-                        DetailsSkeleton()
+                        DetailsSkeleton(modifier = Modifier.skeletonRegionSemantics("正在加载战队数据"))
                     } else {
                         RecentMatchesSection(
                             matches = state.recentMatches,
@@ -237,33 +239,116 @@ private fun RecentMatchesSection(
     }
 }
 
-/** 区块加载骨架：含标题与两张表格占位，使用 graphicsLayer 脉冲避免每帧重组 */
+/** 首屏骨架：队徽位 + 两张表格预算，结构与实卡一致 */
 @Composable
-private fun DetailsSkeleton() {
-    val pulse = rememberSkeletonPulse()
-    Column(verticalArrangement = Arrangement.spacedBy(IosCardGroupSpacing)) {
-        SkeletonTable(rows = 6, pulse = pulse)
-        SkeletonTable(rows = 3, pulse = pulse)
+internal fun TeamDetailSkeleton(
+    padding: PaddingValues,
+    iconPath: String? = null,
+    pulse: State<Float> = rememberSkeletonPulse(),
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(padding)
+            .skeletonRegionSemantics("正在加载战队数据"),
+    ) {
+        TeamHeaderSkeletonCard(pulse, iconPath)
+        Spacer(Modifier.height(IosCardGroupSpacing))
+        DetailsSkeleton(pulse)
+        Spacer(Modifier.height(24.dp))
     }
 }
 
 @Composable
-private fun SkeletonTable(rows: Int, pulse: androidx.compose.runtime.State<Float>) {
+private fun TeamHeaderSkeletonCard(pulse: State<Float>, iconPath: String? = null) {
+    GlasmioCard(Modifier.fillMaxWidth()) {
+        Column(
+            Modifier.fillMaxWidth().padding(vertical = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (iconPath.isNullOrBlank()) {
+                SkeletonBlock(Modifier.size(72.dp), pulse, squircleShape(8.dp))
+            } else {
+                TeamLogo(iconPath, size = 72)
+            }
+            Spacer(Modifier.height(10.dp))
+            Box(Modifier.fillMaxWidth().height(18.5.dp), contentAlignment = Alignment.Center) {
+                SkeletonBlock(Modifier.size(132.dp, 12.dp), pulse, SkeletonBarShape)
+            }
+        }
+    }
+}
+
+/** 次级区块骨架：对齐「近期比赛」与「地图胜率」的表头、列宽、内边距与行高 */
+@Composable
+internal fun DetailsSkeleton(pulse: State<Float> = rememberSkeletonPulse(), modifier: Modifier = Modifier) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(IosCardGroupSpacing),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        DetailsTableSkeleton(pulse, rows = 5, kind = DetailsTableKind.MatchRow)
+        DetailsTableSkeleton(pulse, rows = 4, kind = DetailsTableKind.MapRow)
+    }
+}
+
+private enum class DetailsTableKind { MatchRow, MapRow }
+
+@Composable
+private fun DetailsTableSkeleton(pulse: State<Float>, rows: Int, kind: DetailsTableKind) {
     Column {
-        // 对齐 GlasmioCardTitle：上 8dp + 22dp 文案行高 + 下 6dp
         Box(
-            Modifier.padding(top = 8.dp, bottom = 6.dp).height(22.dp),
+            Modifier.padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 6.dp).height(24.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
-            SkeletonBlock(Modifier.size(60.dp, 14.dp), pulse)
+            SkeletonBlock(Modifier.size(60.dp, 14.dp), pulse, SkeletonBarShape)
         }
         GlasmioCard(Modifier.fillMaxWidth()) {
-            Column(
-                Modifier.fillMaxWidth().padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                repeat(rows) {
-                    SkeletonBlock(Modifier.fillMaxWidth().height(16.dp), pulse, squircleShape(4.dp))
+            Column(Modifier.fillMaxWidth()) {
+                SkeletonTableBand(pulse)
+                repeat(rows) { index ->
+                    when (kind) {
+                        DetailsTableKind.MatchRow -> Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(tableZebraColor(index))
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                        ) {
+                            SkeletonBlock(Modifier.size(20.dp), pulse, squircleShape(8.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Column(Modifier.weight(1f)) {
+                                SkeletonLineSlot(pulse, 24.dp, 0.5f, 15.dp)
+                                SkeletonLineSlot(pulse, 18.dp, 0.4f, 12.dp)
+                            }
+                            Box(Modifier.width(64.dp), contentAlignment = Alignment.Center) {
+                                SkeletonBlock(Modifier.size(32.dp, 13.dp), pulse, SkeletonBarShape)
+                            }
+                        }
+                        DetailsTableKind.MapRow -> Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(36.dp)
+                                .background(tableZebraColor(index)),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f).padding(start = 12.dp),
+                            ) {
+                                SkeletonBlock(Modifier.size(20.dp), pulse, squircleShape(8.dp))
+                                Spacer(Modifier.width(8.dp))
+                                SkeletonBlock(Modifier.size(44.dp, 13.dp), pulse, SkeletonBarShape)
+                            }
+                            Box(Modifier.width(56.dp), contentAlignment = Alignment.Center) {
+                                SkeletonBlock(Modifier.size(28.dp, 12.dp), pulse, SkeletonBarShape)
+                            }
+                            Box(Modifier.width(56.dp), contentAlignment = Alignment.Center) {
+                                SkeletonBlock(Modifier.size(28.dp, 12.dp), pulse, SkeletonBarShape)
+                            }
+                        }
+                    }
                 }
             }
         }

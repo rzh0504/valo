@@ -25,6 +25,8 @@ import com.rzh.valo.data.MatchItem
 import com.rzh.valo.data.Participant
 import com.rzh.valo.data.epochToLocalDate
 import com.rzh.valo.data.formatCnDate
+import com.rzh.valo.ui.components.SkeletonBarShape
+import com.rzh.valo.ui.components.SkeletonBlock
 import com.rzh.valo.ui.components.StatsTableCard
 import com.rzh.valo.ui.components.StatsTableCell
 import com.rzh.valo.ui.components.StatsTableHeaderRow
@@ -35,10 +37,47 @@ import com.rzh.valo.ui.components.valoChipColor
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.IosCardGroupSpacing
 import io.github.neoruaa.glasmio.ui.GlasmioCard
-import io.github.neoruaa.glasmio.scaffold.GlasmioProgressIndicator
 import kotlin.math.roundToInt
+import androidx.compose.runtime.State
+import com.rzh.valo.ui.components.rememberSkeletonPulse
+import com.rzh.valo.ui.components.skeletonRegionSemantics
+import androidx.compose.foundation.layout.size
 
 // ---------- 赛前前瞻 ----------
+
+/** 赛前前瞻加载骨架：外层“赛前前瞻”标题保留，卡内预算交手汇总 + 3 行左右数据条 */
+@Composable
+internal fun ForesightSkeletonCard(
+    pulse: State<Float> = rememberSkeletonPulse(),
+    modifier: Modifier = Modifier,
+) {
+    GlasmioCard(modifier.fillMaxWidth().skeletonRegionSemantics("正在加载赛前前瞻")) {
+        Column(Modifier.fillMaxWidth().padding(12.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                    SkeletonBlock(Modifier.fillMaxWidth(0.5f).height(13.dp), pulse, SkeletonBarShape)
+                }
+                Spacer(Modifier.width(12.dp))
+                SkeletonBlock(Modifier.size(56.dp, 22.dp), pulse, SkeletonBarShape)
+                Spacer(Modifier.width(12.dp))
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    SkeletonBlock(Modifier.fillMaxWidth(0.5f).height(13.dp), pulse, SkeletonBarShape)
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            repeat(3) {
+                Row(
+                    Modifier.fillMaxWidth().height(32.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SkeletonBlock(Modifier.size(52.dp, 12.dp), pulse, SkeletonBarShape)
+                    Spacer(Modifier.weight(1f))
+                    SkeletonBlock(Modifier.size(72.dp, 12.dp), pulse, SkeletonBarShape)
+                }
+            }
+        }
+    }
+}
 
 @Composable
 internal fun ForesightSection(foresight: ForesightUiState, main: Participant, guest: Participant) {
@@ -51,12 +90,7 @@ internal fun ForesightSection(foresight: ForesightUiState, main: Participant, gu
         )
         Spacer(Modifier.height(10.dp))
         when {
-            foresight.loading -> GlasmioCard(Modifier.fillMaxWidth()) {
-                Box(
-                    Modifier.fillMaxWidth().padding(vertical = 28.dp),
-                    contentAlignment = Alignment.Center,
-                ) { GlasmioProgressIndicator() }
-            }
+            foresight.loading -> ForesightSkeletonCard()
 
             foresight.failed -> GlasmioCard(Modifier.fillMaxWidth()) {
                 Text(

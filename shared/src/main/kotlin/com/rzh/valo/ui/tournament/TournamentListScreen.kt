@@ -25,10 +25,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -51,7 +49,11 @@ import com.rzh.valo.ui.components.OnResumeEffect
 import com.rzh.valo.ui.components.SkeletonBlock
 import com.rzh.valo.ui.components.TeamLogo
 import com.rzh.valo.ui.components.ValoCard
+import com.rzh.valo.ui.components.SkeletonBarShape
+import com.rzh.valo.ui.components.SkeletonLineSlot
 import com.rzh.valo.ui.components.rememberSkeletonPulse
+import com.rzh.valo.ui.components.skeletonRegionSemantics
+import androidx.compose.runtime.State
 import com.rzh.valo.ui.components.squircleShape
 import com.rzh.valo.ui.components.valoSkeletonColor
 import io.github.neoruaa.glasmio.core.GlasmioTheme
@@ -73,6 +75,8 @@ import io.github.neoruaa.glasmio.ui.GlasmioSwitch
 import io.github.neoruaa.glasmio.ui.LocalGlasmioSheetContentPadding
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.number
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 /** 该列表筛选是否有偏离默认设置（用于入口高亮） */
 private fun TournamentListUiState.filterActive(): Boolean =
@@ -116,7 +120,7 @@ fun TournamentListScreen(
 
     ValoLazyDetailPage(bottomPadding = bottomPadding, listState = listState) { padding, _ ->
         when {
-            state.loading -> TournamentSkeleton(padding, listState)
+            state.loading -> TournamentSkeleton(padding)
 
             else -> GlasmioPullToRefreshBox(
                 isRefreshing = state.refreshing,
@@ -279,45 +283,46 @@ private fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** 加载骨架：含年份头 + 赛事卡占位，加载完成时不跳版 */
+/** 加载骨架：含年份头 + 赛事卡占位；独立列表状态避免筛选重载时旧滚动位置被截断 */
 @Composable
-private fun TournamentSkeleton(padding: PaddingValues, listState: LazyListState) {
-    val pulse = rememberSkeletonPulse()
+internal fun TournamentSkeleton(
+    padding: PaddingValues,
+    pulse: State<Float> = rememberSkeletonPulse(),
+    modifier: Modifier = Modifier,
+) {
     LazyColumn(
-        state = listState,
-        modifier = Modifier
+        state = rememberLazyListState(),
+        modifier = modifier
             .fillMaxSize()
             .glasmioHorizontalEdgeToEdge()
-            .consumeWindowInsets(padding),
+            .consumeWindowInsets(padding)
+            .skeletonRegionSemantics("正在加载赛事列表"),
         contentPadding = glasmioHorizontalContentPadding(padding),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "year_0") {
-            Box(Modifier.height(34.dp), contentAlignment = Alignment.CenterStart) {
-                SkeletonBlock(Modifier.size(56.dp, 16.dp), pulse)
+            Box(
+                Modifier.fillMaxWidth().height(36.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                SkeletonBlock(Modifier.size(56.dp, 15.dp), pulse, SkeletonBarShape)
             }
         }
         items(count = 5, key = { "card_$it" }) { SkeletonTournamentCard(pulse) }
     }
 }
 
-/** 赛事骨架卡：行高与结构对齐 [TournamentCard]，加载完成时不跳版 */
+/** 赛事骨架卡：行高、内边距与结构对齐 [TournamentCard] */
 @Composable
-private fun SkeletonTournamentCard(pulse: androidx.compose.runtime.State<Float>) {
+internal fun SkeletonTournamentCard(pulse: State<Float>) {
     ValoCard {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.height(40.dp),
-            ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 SkeletonBlock(Modifier.size(36.dp), pulse, squircleShape(8.dp))
                 Spacer(Modifier.width(10.dp))
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.weight(1f),
-                ) {
-                    SkeletonBlock(Modifier.fillMaxWidth(0.7f).height(16.dp), pulse, squircleShape(4.dp))
-                    SkeletonBlock(Modifier.fillMaxWidth(0.3f).height(12.dp), pulse, squircleShape(4.dp))
+                Column(Modifier.weight(1f)) {
+                    SkeletonLineSlot(pulse, lineHeight = 24.dp, fraction = 0.6f, barHeight = 15.dp)
+                    SkeletonLineSlot(pulse, lineHeight = 18.dp, fraction = 0.35f, barHeight = 12.dp)
                 }
             }
             Spacer(Modifier.height(10.dp))
@@ -325,11 +330,9 @@ private fun SkeletonTournamentCard(pulse: androidx.compose.runtime.State<Float>)
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.height(18.dp),
             ) {
-                SkeletonBlock(Modifier.size(18.dp, 16.dp), pulse, squircleShape(4.dp))
+                SkeletonBlock(Modifier.size(18.dp, 16.dp), pulse, SkeletonBarShape)
                 Spacer(Modifier.width(6.dp))
-                SkeletonBlock(Modifier.size(88.dp, 13.dp), pulse)
-                Spacer(Modifier.weight(1f))
-                SkeletonBlock(Modifier.size(64.dp, 14.dp), pulse)
+                SkeletonBlock(Modifier.size(88.dp, 12.dp), pulse, SkeletonBarShape)
             }
         }
     }

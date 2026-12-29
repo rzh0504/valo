@@ -21,11 +21,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,19 +46,32 @@ import com.rzh.valo.data.formatFullTime
 import com.rzh.valo.ui.LocalAppContainer
 import com.rzh.valo.ui.ValoLazyDetailPage
 import com.rzh.valo.ui.components.StatusPill
+import com.rzh.valo.ui.components.SkeletonBarShape
+import com.rzh.valo.ui.components.SkeletonBlock
+import com.rzh.valo.ui.components.SkeletonTableBand
 import com.rzh.valo.ui.components.TeamLogo
-import com.rzh.valo.ui.components.bouncyPress
+import com.rzh.valo.ui.components.rememberSkeletonPulse
+import com.rzh.valo.ui.components.skeletonRegionSemantics
+import com.rzh.valo.ui.components.squircleShape
+import com.rzh.valo.ui.components.tableZebraColor
 import com.rzh.valo.ui.components.valoChipColor
+import com.rzh.valo.ui.components.bouncyPress
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.IosPageHorizontalPadding
 import io.github.neoruaa.glasmio.icons.SfIcon
-import io.github.neoruaa.glasmio.scaffold.GlasmioProgressIndicator
 import io.github.neoruaa.glasmio.scaffold.GlasmioPullToRefreshBox
 import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalContentPadding
 import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalEdgeToEdge
 import io.github.neoruaa.glasmio.scaffold.rememberGlasmioFlingBehavior
 import io.github.neoruaa.glasmio.ui.GlasmioButton
 import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.State
+import com.kyant.shapes.Capsule
+import io.github.neoruaa.glasmio.ui.GlasmioCard
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 /** 页面内容区的水平内边距 */
 internal val PAGE_PADDING = IosPageHorizontalPadding
@@ -92,10 +103,7 @@ fun MatchDetailScreen(
 
     ValoLazyDetailPage(bottomPadding = bottomPadding) { padding, listState ->
         when {
-            state.loading -> Box(
-                Modifier.fillMaxSize().padding(padding),
-                contentAlignment = Alignment.Center,
-            ) { GlasmioProgressIndicator() }
+            state.loading -> MatchDetailSkeleton(padding)
 
             state.error != null -> Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -133,6 +141,144 @@ fun MatchDetailScreen(
                     )
                 }
             }
+        }
+    }
+}
+
+/** 首屏加载骨架：头部对阵区行高与实卡一致，下方预算两队数据卡各 3 行，不响应点击 */
+@Composable
+internal fun MatchDetailSkeleton(
+    padding: PaddingValues,
+    pulse: State<Float> = rememberSkeletonPulse(),
+    modifier: Modifier = Modifier,
+) {
+    LazyColumn(
+        state = rememberLazyListState(),
+        modifier = modifier
+            .fillMaxSize()
+            .glasmioHorizontalEdgeToEdge()
+            .consumeWindowInsets(padding)
+            .skeletonRegionSemantics("正在加载比赛详情"),
+        contentPadding = glasmioHorizontalContentPadding(padding),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item(key = "header") { MatchDetailHeaderSkeleton(pulse) }
+        item(key = "map_tab") {
+            Column(Modifier.fillMaxWidth()) {
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "比赛数据",
+                    style = GlasmioTheme.textStyles.title3,
+                    fontWeight = FontWeight.SemiBold,
+                    color = GlasmioTheme.colors.content,
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier
+                        .clip(Capsule())
+                        .background(valoChipColor())
+                        .padding(3.dp),
+                ) {
+                    repeat(3) {
+                        Box(Modifier.width(64.dp).height(32.dp), contentAlignment = Alignment.Center) {
+                            SkeletonBlock(Modifier.size(38.dp, 13.dp), pulse, SkeletonBarShape)
+                        }
+                    }
+                }
+            }
+        }
+        item(key = "team_stats_0") { MatchTeamStatsCardSkeleton(pulse, rows = 3) }
+        item(key = "team_stats_1") { MatchTeamStatsCardSkeleton(pulse, rows = 3) }
+    }
+}
+
+@Composable
+internal fun MatchDetailHeaderSkeleton(pulse: State<Float>, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.height(29.dp), contentAlignment = Alignment.Center) {
+            SkeletonBlock(Modifier.size(150.dp, 19.dp), pulse, SkeletonBarShape)
+        }
+        Spacer(Modifier.height(2.dp))
+        Box(Modifier.height(24.dp), contentAlignment = Alignment.Center) {
+            SkeletonBlock(Modifier.size(140.dp, 15.dp), pulse, SkeletonBarShape)
+        }
+        Spacer(Modifier.height(20.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            MatchDetailTeamBlockSkeleton(pulse, Modifier.weight(1f))
+            Box(Modifier.width(120.dp), contentAlignment = Alignment.Center) {
+                SkeletonBlock(Modifier.size(40.dp, 26.dp), pulse, SkeletonBarShape)
+            }
+            MatchDetailTeamBlockSkeleton(pulse, Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(20.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            SkeletonBlock(Modifier.size(60.dp, 26.5.dp), pulse, Capsule())
+            Spacer(Modifier.width(10.dp))
+            SkeletonBlock(Modifier.size(132.dp, 14.dp), pulse, SkeletonBarShape)
+            Spacer(Modifier.width(10.dp))
+            SkeletonBlock(Modifier.size(30.dp, 14.dp), pulse, SkeletonBarShape)
+        }
+    }
+}
+
+@Composable
+private fun MatchDetailTeamBlockSkeleton(pulse: State<Float>, modifier: Modifier = Modifier) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+        modifier = modifier.padding(vertical = 4.dp, horizontal = 4.dp),
+    ) {
+        SkeletonBlock(Modifier.size(60.dp), pulse, squircleShape(8.dp))
+        Spacer(Modifier.height(8.dp))
+        Box(Modifier.height(22.dp), contentAlignment = Alignment.Center) {
+            SkeletonBlock(Modifier.size(64.dp, 15.dp), pulse, SkeletonBarShape)
+        }
+    }
+}
+
+@Composable
+private fun MatchTeamStatsCardSkeleton(pulse: State<Float>, rows: Int = 3) {
+    GlasmioCard(Modifier.fillMaxWidth()) {
+        Column {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+            ) {
+                SkeletonBlock(Modifier.size(22.dp), pulse, squircleShape(8.dp))
+                Spacer(Modifier.width(8.dp))
+                Box(Modifier.weight(1f).height(24.dp), contentAlignment = Alignment.CenterStart) {
+                    SkeletonBlock(Modifier.fillMaxWidth(0.32f).height(14.dp), pulse, SkeletonBarShape)
+                }
+            }
+            SkeletonTableBand(pulse, labelWidth = 28.dp)
+            repeat(rows) { index ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(36.dp)
+                        .background(tableZebraColor(index))
+                        .padding(horizontal = 12.dp),
+                ) {
+                    SkeletonBlock(Modifier.size(64.dp, 12.dp), pulse, SkeletonBarShape)
+                    Spacer(Modifier.weight(1f))
+                    SkeletonBlock(Modifier.size(20.dp, 12.dp), pulse, SkeletonBarShape)
+                    Spacer(Modifier.width(32.dp))
+                    SkeletonBlock(Modifier.size(24.dp, 12.dp), pulse, SkeletonBarShape)
+                }
+            }
+            Spacer(Modifier.height(6.dp))
         }
     }
 }
