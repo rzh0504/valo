@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -36,6 +37,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.rzh.valo.ui.BindValoBottomAction
 import com.rzh.valo.ui.BindValoHeaderActions
 import com.rzh.valo.ui.LocalAppContainer
+import com.rzh.valo.ui.LocalValoBodyPadding
 import com.rzh.valo.ui.ValoBottomAction
 import com.rzh.valo.ui.ValoLargeTitle
 import com.rzh.valo.ui.ValoPageLayout
@@ -95,38 +97,49 @@ fun ScheduleScreen(
         val targets = upcoming.ifEmpty { state.days.flatMap { it.matches } }
         ValoImagePrefetcher.prefetchMatchLogos(platformContext, targets)
     }
-    val scrolledPastToday by remember(state.days, todayIndex) {
+    val customWindow = state.isCustomWindow
+    // item.offset 相对列表容器顶端（屏幕物理顶端），顶栏下沿对应 contentPadding 的 top 值
+    val topBarBottomPx = with(LocalDensity.current) {
+        LocalValoBodyPadding.current.calculateTopPadding().toPx()
+    }
+    val awayFromTopThresholdPx = with(LocalDensity.current) { 24.dp.toPx() }
+    val showJumpToTodayOrTop by remember(state.days, todayIndex, topBarBottomPx, awayFromTopThresholdPx) {
         derivedStateOf {
-            // 布局信息未就绪的首帧不显示；以顶栏下沿（offset = 0）为界，
-            // 避免「今天」已滚进顶栏模糊区后仍在 visibleItemsInfo 中导致按钮滞后出现
             val visible = listState.layoutInfo.visibleItemsInfo
-            if (todayIndex == null || visible.isEmpty()) {
+            if (visible.isEmpty()) {
                 false
-            } else {
+            } else if (todayIndex != null) {
                 val todayKey = "day_${state.days[todayIndex].date}"
                 val todayItem = visible.firstOrNull { it.key == todayKey }
-                todayItem == null || todayItem.offset + todayItem.size <= 0
+                // 今天分组头滚进顶栏模糊区（或暂在屏外下方）时出现；今天在屏幕上可见时不显示
+                todayItem == null || todayItem.offset + todayItem.size <= topBarBottomPx
+            } else {
+                // 今天无比赛分组时退化为回到顶部：滚离列表起点后显示
+                listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > awayFromTopThresholdPx
             }
         }
     }
-    val customWindow = state.isCustomWindow
+    val todayTarget = todayIndex
     BindValoBottomAction(
-        if (customWindow || scrolledPastToday) {
-            ValoBottomAction(
-                iconName = if (customWindow) "arrow.uturn.backward" else "scope",
-                label = if (customWindow) "回到近期" else "回到今天",
+        when {
+            customWindow -> ValoBottomAction(
+                iconName = "arrow.uturn.backward",
+                label = "回到近期",
+                onClick = { viewModel.backToDefault() },
+            )
+            todayTarget != null && showJumpToTodayOrTop -> ValoBottomAction(
+                iconName = "scope",
+                label = "回到今天",
                 onClick = {
-                    if (customWindow) {
-                        viewModel.backToDefault()
-                    } else {
-                        todayIndex?.let {
-                            scope.launch { listState.animateScrollToItem(headerOffset(state, it)) }
-                        }
-                    }
+                    scope.launch { listState.animateScrollToItem(headerOffset(state, todayTarget)) }
                 },
             )
-        } else {
-            null
+            todayTarget == null && showJumpToTodayOrTop -> ValoBottomAction(
+                iconName = "chevron.up",
+                label = "回到顶部",
+                onClick = { scope.launch { listState.animateScrollToItem(0) } },
+            )
+            else -> null
         },
     )
 
