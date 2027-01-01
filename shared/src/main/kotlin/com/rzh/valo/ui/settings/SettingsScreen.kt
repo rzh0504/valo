@@ -29,6 +29,7 @@ import com.rzh.valo.data.imageCacheSizeBytes
 import java.util.Locale
 import kotlinx.coroutines.launch
 import com.rzh.valo.ui.LocalAppContainer
+import com.rzh.valo.ui.LocalValoToastHostState
 import com.rzh.valo.ui.LocalVersionName
 import com.rzh.valo.ui.LocalWidgetRefresher
 import com.rzh.valo.ui.ValoLargeTitle
@@ -97,6 +98,21 @@ fun SettingsScreen(
 
     LaunchedEffect(Unit) {
         cacheBytes = imageCacheSizeBytes(context)
+    }
+
+    val toastHost = LocalValoToastHostState.current
+    LaunchedEffect(viewModel, toastHost) {
+        viewModel.updateResultEvents.collect { result ->
+            when (result) {
+                UpdateCheck.UpToDate -> toastHost?.show(title = "已是最新版本")
+                UpdateCheck.Failed -> toastHost?.show(title = "检查失败", body = "请检查网络后重试")
+                is UpdateCheck.Available -> toastHost?.show(
+                    title = "发现新版本 v${result.version}",
+                    body = "点击「检查更新」条目前往下载",
+                )
+                UpdateCheck.Idle, UpdateCheck.Checking -> Unit
+            }
+        }
     }
 
     ValoTabPage(title = "设置", bottomPadding = bottomPadding) { layout ->

@@ -54,7 +54,6 @@ import io.github.neoruaa.glasmio.scaffold.GlasmioContentUnavailableAction
 import io.github.neoruaa.glasmio.scaffold.GlasmioContentUnavailableConfiguration
 import io.github.neoruaa.glasmio.scaffold.GlasmioContentUnavailableView
 import io.github.neoruaa.glasmio.scaffold.GlasmioHeaderAction
-import io.github.neoruaa.glasmio.scaffold.GlasmioProgressIndicator
 import io.github.neoruaa.glasmio.scaffold.GlasmioPullToRefreshBox
 import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalContentPadding
 import io.github.neoruaa.glasmio.scaffold.glasmioHorizontalEdgeToEdge
@@ -510,15 +509,10 @@ private fun GroupHeader(group: TeamMatchGroup) {
 @Composable
 private fun ListFooter(state: TeamScheduleUiState, viewModel: TeamScheduleViewModel) {
     when {
-        state.loadingMore -> Box(
-            Modifier.fillMaxWidth().padding(vertical = 12.dp),
-            contentAlignment = Alignment.Center,
-        ) { GlasmioProgressIndicator() }
-
         // 赛事/范围视图的数据已完整，无需加载更多
         state.rangeStart != null || state.selectedTabId != null -> Unit
 
-        state.endReached -> Text(
+        state.endReached && !state.loadingMore -> Text(
             "已经翻到最早的比赛了",
             style = GlasmioTheme.textStyles.body,
             color = GlasmioTheme.colors.secondaryContent,
@@ -527,7 +521,11 @@ private fun ListFooter(state: TeamScheduleUiState, viewModel: TeamScheduleViewMo
         )
 
         else -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            GlasmioButton(onClick = viewModel::loadMore, size = GlasmioButtonSize.Small) {
+            GlasmioButton(
+                onClick = viewModel::loadMore,
+                size = GlasmioButtonSize.Small,
+                loading = state.loadingMore,
+            ) {
                 Text("加载更早的比赛")
             }
         }

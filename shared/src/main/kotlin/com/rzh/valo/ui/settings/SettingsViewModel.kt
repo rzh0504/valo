@@ -10,10 +10,13 @@ import com.rzh.valo.data.ThemeMode
 import com.rzh.valo.data.UpdateChecker
 import com.rzh.valo.data.isNewerVersion
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -60,6 +63,9 @@ class SettingsViewModel(
     private val _updateCheck = MutableStateFlow<UpdateCheck>(UpdateCheck.Idle)
     val updateCheck: StateFlow<UpdateCheck> = _updateCheck.asStateFlow()
 
+    private val _updateResultEvents = Channel<UpdateCheck>(Channel.BUFFERED)
+    val updateResultEvents: Flow<UpdateCheck> = _updateResultEvents.receiveAsFlow()
+
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch {
             container.settingsStore.setThemeMode(mode)
@@ -80,7 +86,7 @@ class SettingsViewModel(
         if (_updateCheck.value == UpdateCheck.Checking) return
         viewModelScope.launch {
             _updateCheck.value = UpdateCheck.Checking
-            _updateCheck.value = try {
+            val result = try {
                 val release = updateChecker.latestRelease()
                 if (isNewerVersion(currentVersion, release.version)) {
                     UpdateCheck.Available(release.version, release.url)
@@ -92,10 +98,13 @@ class SettingsViewModel(
             } catch (_: Exception) {
                 UpdateCheck.Failed
             }
+            _updateCheck.value = result
+            _updateResultEvents.trySend(result)
         }
     }
 
     override fun onCleared() {
+        _updateResultEvents.close()
         updateChecker.close()
     }
 }

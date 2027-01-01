@@ -36,8 +36,8 @@ import io.github.neoruaa.glasmio.scaffold.GlasmioHeaderAction
 import io.github.neoruaa.glasmio.scaffold.GlasmioHeaderCollapseDefaults
 import io.github.neoruaa.glasmio.scaffold.GlasmioHeaderScrollState
 import io.github.neoruaa.glasmio.scaffold.GlasmioPageBody
-import io.github.neoruaa.glasmio.scaffold.rememberGlasmioHeaderCollapseState
 import io.github.neoruaa.glasmio.scaffold.rememberGlasmioHeaderScrollEdgeState
+import io.github.neoruaa.glasmio.scaffold.rememberGlasmioTitleTransitionState
 import java.util.UUID
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -127,13 +127,18 @@ internal fun ValoTabPage(
 ) {
     val entry = LocalValoHeaderEntry.current
     BindValoPageScroll(listState)
-    val collapseProgress = rememberGlasmioHeaderCollapseState(listState)
+    val transition = rememberGlasmioTitleTransitionState(
+        listState,
+        enterBreakpoint = 56.dp,
+        exitBreakpoint = 24.dp,
+        animationSpec = GlasmioHeaderCollapseDefaults.Crossfade,
+    )
+    val collapseProgress = transition.title
     SideEffect { entry.collapseProgress = collapseProgress }
-    val scrollEdge = rememberGlasmioHeaderScrollEdgeState(listState)
     GlasmioPageBody(
         contentPadding = valoBodyPadding(bottomPadding),
         scrollBarState = listState,
-        topBarBlurProgress = { scrollEdge.value },
+        topBarBlurProgress = transition,
     ) { padding ->
         content(ValoPageLayout(title, padding, listState, collapseProgress))
     }
@@ -147,7 +152,7 @@ internal fun ValoDetailPage(
     content: @Composable BoxScope.(PaddingValues, ScrollState) -> Unit,
 ) {
     BindValoPageScroll(scrollState)
-    val edgePx = with(LocalDensity.current) { GlasmioHeaderCollapseDefaults.EnterBreakpoint.toPx() }
+    val edgePx = with(LocalDensity.current) { 56.dp.toPx() }
     val scrollEdge = remember(scrollState, edgePx) {
         derivedStateOf { (scrollState.value / edgePx).coerceIn(0f, 1f) }
     }

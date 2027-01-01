@@ -131,10 +131,15 @@ import io.github.neoruaa.glasmio.ui.GlasmioNavigationBar
 import io.github.neoruaa.glasmio.ui.GlasmioNavigationBarStyle
 import io.github.neoruaa.glasmio.ui.GlasmioTabItem
 import io.github.neoruaa.glasmio.ui.GlasmioTextSelectionHost
+import io.github.neoruaa.glasmio.ui.GlasmioToastHost
+import io.github.neoruaa.glasmio.ui.GlasmioToastHostState
+import io.github.neoruaa.glasmio.ui.rememberGlasmioToastHostState
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
+
+internal val LocalValoToastHostState = staticCompositionLocalOf<GlasmioToastHostState?> { null }
 
 /** 底栏悬浮在系统导航栏之上额外留出的间距 */
 private val BottomBarMargin = 12.dp
@@ -358,220 +363,224 @@ private fun AppRoot(deepLink: DeepLinkState) {
         )
     }
 
-    GlasmioTextSelectionHost(backdrop = navigationBackdrop) {
-        Box(Modifier.fillMaxSize()) {
-            GlasmioNavigationScaffold(
-                contentBackdrop = navigationBackdrop,
-                motion = headerMotion,
-                header = { entryKey ->
-                    val key = entryKey as EntryKey
-                    GlasmioHeaderSpec(
-                        title = key.route.pageTitle(),
-                        leading = if (key.level == 0) {
-                            emptyList()
-                        } else {
-                            listOf(
-                                GlasmioHeaderGroup(
-                                    key = "navigation",
-                                    actions = listOf(
-                                        GlasmioHeaderAction(
-                                            key = "navigation.back",
-                                            visualKey = "chevron.backward",
-                                            contentDescription = "返回",
-                                            onClick = {
-                                                if (tabStacks.getValue(TopLevelRoutes[selectedIndex]).last() == key) {
-                                                    navigateBack()
-                                                }
+    val toastHostState = rememberGlasmioToastHostState()
+    CompositionLocalProvider(LocalValoToastHostState provides toastHostState) {
+        GlasmioTextSelectionHost(backdrop = navigationBackdrop) {
+            Box(Modifier.fillMaxSize()) {
+                GlasmioNavigationScaffold(
+                    contentBackdrop = navigationBackdrop,
+                    motion = headerMotion,
+                    header = { entryKey ->
+                        val key = entryKey as EntryKey
+                        GlasmioHeaderSpec(
+                            title = key.route.pageTitle(),
+                            leading = if (key.level == 0) {
+                                emptyList()
+                            } else {
+                                listOf(
+                                    GlasmioHeaderGroup(
+                                        key = "navigation",
+                                        actions = listOf(
+                                            GlasmioHeaderAction(
+                                                key = "navigation.back",
+                                                visualKey = "chevron.backward",
+                                                contentDescription = "返回",
+                                                onClick = {
+                                                    if (tabStacks.getValue(TopLevelRoutes[selectedIndex]).last() == key) {
+                                                        navigateBack()
+                                                    }
+                                                },
+                                            ) {
+                                                SfIcon(
+                                                    SfSymbol.ChevronBack,
+                                                    null,
+                                                    modifier = Modifier.offset(x = (-2).dp),
+                                                    mirrored = true,
+                                                )
                                             },
-                                        ) {
-                                            SfIcon(
-                                                SfSymbol.ChevronBack,
-                                                null,
-                                                modifier = Modifier.offset(x = (-2).dp),
-                                                mirrored = true,
-                                            )
-                                        },
+                                        ),
                                     ),
-                                ),
-                            )
-                        },
-                        trailing = listOf(GlasmioHeaderGroup("primary", headerEntry(key).actions.orEmpty())),
-                        scrollState = headerEntry(key).scroll,
-                    )
-                },
-            ) { headerPadding ->
-                CompositionLocalProvider(LocalValoBodyPadding provides headerPadding) {
-                    Box(Modifier.fillMaxSize()) {
-                        val entryProvider: (EntryKey) -> NavEntry<EntryKey> = remember(
-                            currentKeyState,
-                            headerMotion,
-                            navigationBackdrop,
-                            modalBackdrop,
-                            navigationScrollState,
-                            expandOnScrollUp,
-                            bottomPaddingState,
-                            navigate,
-                        ) {
-                            { key ->
-                                NavEntry(key = key, contentKey = key) {
-                                    ValoEntryContent(
-                                        key = key,
-                                        currentKeyState = currentKeyState,
-                                        headerMotion = headerMotion,
-                                        navigationBackdrop = navigationBackdrop,
-                                        modalBackdrop = modalBackdrop,
-                                        navigationScrollState = navigationScrollState,
-                                        expandOnScrollUp = expandOnScrollUp,
-                                        headerEntry = ::headerEntry,
-                                        bottomPadding = bottomPaddingState.value,
-                                        onNavigate = navigate,
+                                )
+                            },
+                            trailing = listOf(GlasmioHeaderGroup("primary", headerEntry(key).actions.orEmpty())),
+                            scrollState = headerEntry(key).scroll,
+                        )
+                    },
+                ) { headerPadding ->
+                    CompositionLocalProvider(LocalValoBodyPadding provides headerPadding) {
+                        Box(Modifier.fillMaxSize()) {
+                            val entryProvider: (EntryKey) -> NavEntry<EntryKey> = remember(
+                                currentKeyState,
+                                headerMotion,
+                                navigationBackdrop,
+                                modalBackdrop,
+                                navigationScrollState,
+                                expandOnScrollUp,
+                                bottomPaddingState,
+                                navigate,
+                            ) {
+                                { key ->
+                                    NavEntry(key = key, contentKey = key) {
+                                        ValoEntryContent(
+                                            key = key,
+                                            currentKeyState = currentKeyState,
+                                            headerMotion = headerMotion,
+                                            navigationBackdrop = navigationBackdrop,
+                                            modalBackdrop = modalBackdrop,
+                                            navigationScrollState = navigationScrollState,
+                                            expandOnScrollUp = expandOnScrollUp,
+                                            headerEntry = ::headerEntry,
+                                            bottomPadding = bottomPaddingState.value,
+                                            onNavigate = navigate,
+                                        )
+                                    }
+                                }
+                            }
+                            // 各页签独立装饰，停在后台的页面仍保有可保存状态
+                            val tabEntries = TopLevelRoutes.associateWith { tab ->
+                                key(tab) {
+                                    rememberDecoratedNavEntries(
+                                        backStack = tabStacks.getValue(tab),
+                                        entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator()),
+                                        entryProvider = entryProvider,
                                     )
                                 }
                             }
-                        }
-                        // 各页签独立装饰，停在后台的页面仍保有可保存状态
-                        val tabEntries = TopLevelRoutes.associateWith { tab ->
-                            key(tab) {
-                                rememberDecoratedNavEntries(
-                                    backStack = tabStacks.getValue(tab),
-                                    entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator()),
-                                    entryProvider = entryProvider,
-                                )
+                            val selectedEntries = tabEntries.getValue(selectedRoot)
+                            // 对齐 Glasmio 官方示例：非首页签始终以「今天」栈顶兜底，避免连续切 tab 时底层栈频繁变化
+                            val activeEntries = if (selectedRoot == Route.Home) {
+                                selectedEntries
+                            } else {
+                                listOf(tabEntries.getValue(Route.Home).last()) + selectedEntries
                             }
-                        }
-                        val selectedEntries = tabEntries.getValue(selectedRoot)
-                        // 对齐 Glasmio 官方示例：非首页签始终以「今天」栈顶兜底，避免连续切 tab 时底层栈频繁变化
-                        val activeEntries = if (selectedRoot == Route.Home) {
-                            selectedEntries
-                        } else {
-                            listOf(tabEntries.getValue(Route.Home).last()) + selectedEntries
-                        }
-                        GlasmioDecoratedNavDisplay(
-                            motion = headerMotion,
-                            entries = activeEntries,
-                            modifier = Modifier.fillMaxSize(),
-                            retainedTabKeys = retainedTabKeys,
-                            transitionEffects = LightPushTransitionEffects,
-                            onBack = navigateBack,
-                            transitionSpec = {
-                                if (sceneUsesTabTransition()) {
-                                    rootTabTransition()
-                                } else {
-                                    detailPushTransition(layoutDirection)
-                                }
-                            },
-                            popTransitionSpec = {
-                                if (sceneUsesTabTransition()) {
-                                    rootTabTransition()
-                                } else {
-                                    detailPopTransition(layoutDirection)
-                                }
-                            },
-                            predictivePopTransitionSpec = { swipeEdge ->
-                                if (sceneUsesTabTransition()) {
-                                    rootTabTransition()
-                                } else {
-                                    iosPredictivePopTransitionSpec<EntryKey>(layoutDirection, navigationDensity)
-                                        .invoke(this, swipeEdge)
-                                }
-                            },
-                        )
-                    }
-                }
-            }
-            GlasmioBackdropProvider(bottomBackdrop) {
-                val compactStartMarginPx = with(LocalDensity.current) { 16.dp.toPx() }
-                GlasmioNavigationBar(
-                    items = tabItems,
-                    selectedKey = selectedRoot,
-                    onSelected = { selectTab(TopLevelRoutes.indexOf(it)) },
-                    onReselect = { selectTab(TopLevelRoutes.indexOf(it)) },
-                    onExpand = navigationScrollState::expand,
-                    compactProgress = navigationScrollState.compactProgress,
-                    compactSize = CompactBottomControlSize,
-                    backdrop = bottomBackdrop,
-                    style = bottomBarStyle,
-                    modifier = if (horizontalBottomBar) {
-                        Modifier.align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .padding(horizontal = GlasmioAdaptiveNavigationDefaults.HorizontalLayoutSideMargin)
-                            .padding(bottom = bottomBarMargin)
-                            .windowInsetsPadding(bottomBarInsets)
-                            .glasmioNavigationScrollHint(navigationScrollState.scrollHintProgress)
-                    } else {
-                        // 对齐 iOS 26 悬浮页签栏：展开时占屏宽 75.6%（每页签 92pt 折算占比）并水平居中；
-                        // 收起时随 compactProgress 同步左移至距屏边 16.dp，与右侧底栏按钮对称对齐
-                        Modifier.align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .padding(bottom = bottomBarMargin)
-                            .windowInsetsPadding(bottomBarInsets)
-                            .layout { measurable, constraints ->
-                                val parentWidth = constraints.maxWidth
-                                val barWidth = (parentWidth * 0.756f).roundToInt().coerceAtLeast(0)
-                                val placeable = measurable.measure(
-                                    constraints.copy(minWidth = barWidth, maxWidth = barWidth),
-                                )
-                                val expandedX = (parentWidth - barWidth) / 2f
-                                val collapsedX = compactStartMarginPx.coerceAtMost(expandedX)
-                                layout(parentWidth, placeable.height) {
-                                    val compact = navigationScrollState.compactProgress.value.coerceIn(0f, 1f)
-                                    val x = (expandedX + (collapsedX - expandedX) * compact).roundToInt()
-                                    placeable.placeRelative(x, 0)
-                                }
-                            }
-                            .glasmioNavigationScrollHint(navigationScrollState.scrollHintProgress)
-                    },
-                )
-                val activeBottomAction = headerEntry(currentKey).bottomAction
-                var lastBottomAction by remember { mutableStateOf<ValoBottomAction?>(null) }
-                if (activeBottomAction != null) lastBottomAction = activeBottomAction
-                val actionProgress by animateFloatAsState(
-                    targetValue = if (activeBottomAction != null) 1f else 0f,
-                    // 与 GlasmioNavigationScrollState 一致的 iOS 0.3s 弹簧，收起与出现节奏同步
-                    animationSpec = spring(dampingRatio = 0.8f, stiffness = 438.6f),
-                    label = "bottomActionVisibility",
-                )
-                val liftDistancePx = with(LocalDensity.current) { (bottomBarSurfaceHeight + 10.dp).toPx() }
-                val bottomActionSideMargin = if (horizontalBottomBar) {
-                    GlasmioAdaptiveNavigationDefaults.HorizontalLayoutSideMargin
-                } else {
-                    16.dp
-                }
-                if (actionProgress > 0.01f) {
-                    lastBottomAction?.let { action ->
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(end = bottomActionSideMargin, bottom = bottomBarMargin)
-                                .windowInsetsPadding(bottomBarInsets)
-                                .height(bottomBarSurfaceHeight)
-                                .graphicsLayer {
-                                    // 底栏收起时停靠在右侧与左侧收起圆钮同高对齐；底栏展开时平滑上移避让；
-                                    // 关闭 clip 避免入场缩放裁切胶囊圆弧与液态玻璃阴影
-                                    val compact = navigationScrollState.compactProgress.value.coerceIn(0f, 1f)
-                                    translationY = -liftDistancePx * (1f - compact)
-                                    alpha = actionProgress.coerceIn(0f, 1f)
-                                    val s = 0.88f + 0.12f * actionProgress
-                                    scaleX = s
-                                    scaleY = s
-                                    clip = false
+                            GlasmioDecoratedNavDisplay(
+                                motion = headerMotion,
+                                entries = activeEntries,
+                                modifier = Modifier.fillMaxSize(),
+                                retainedTabKeys = retainedTabKeys,
+                                transitionEffects = LightPushTransitionEffects,
+                                onBack = navigateBack,
+                                transitionSpec = {
+                                    if (sceneUsesTabTransition()) {
+                                        rootTabTransition()
+                                    } else {
+                                        detailPushTransition(layoutDirection)
+                                    }
                                 },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            GlasmioButton(
-                                onClick = action.onClick,
-                                backdrop = bottomBackdrop,
-                                emphasis = GlassEmphasis.Prominent,
-                                size = GlasmioButtonSize.Large,
-                                modifier = Modifier.height(CompactBottomControlSize),
+                                popTransitionSpec = {
+                                    if (sceneUsesTabTransition()) {
+                                        rootTabTransition()
+                                    } else {
+                                        detailPopTransition(layoutDirection)
+                                    }
+                                },
+                                predictivePopTransitionSpec = { swipeEdge ->
+                                    if (sceneUsesTabTransition()) {
+                                        rootTabTransition()
+                                    } else {
+                                        iosPredictivePopTransitionSpec<EntryKey>(layoutDirection, navigationDensity)
+                                            .invoke(this, swipeEdge)
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
+                GlasmioBackdropProvider(bottomBackdrop) {
+                    val compactStartMarginPx = with(LocalDensity.current) { 16.dp.toPx() }
+                    GlasmioNavigationBar(
+                        items = tabItems,
+                        selectedKey = selectedRoot,
+                        onSelected = { selectTab(TopLevelRoutes.indexOf(it)) },
+                        onReselect = { selectTab(TopLevelRoutes.indexOf(it)) },
+                        onExpand = navigationScrollState::expand,
+                        compactProgress = navigationScrollState.compactProgress,
+                        compactSize = CompactBottomControlSize,
+                        backdrop = bottomBackdrop,
+                        style = bottomBarStyle,
+                        modifier = if (horizontalBottomBar) {
+                            Modifier.align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .padding(horizontal = GlasmioAdaptiveNavigationDefaults.HorizontalLayoutSideMargin)
+                                .padding(bottom = bottomBarMargin)
+                                .windowInsetsPadding(bottomBarInsets)
+                                .glasmioNavigationScrollHint(navigationScrollState.scrollHintProgress)
+                        } else {
+                            // 对齐 iOS 26 悬浮页签栏：展开时占屏宽 75.6%（每页签 92pt 折算占比）并水平居中；
+                            // 收起时随 compactProgress 同步左移至距屏边 16.dp，与右侧底栏按钮对称对齐
+                            Modifier.align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .padding(bottom = bottomBarMargin)
+                                .windowInsetsPadding(bottomBarInsets)
+                                .layout { measurable, constraints ->
+                                    val parentWidth = constraints.maxWidth
+                                    val barWidth = (parentWidth * 0.756f).roundToInt().coerceAtLeast(0)
+                                    val placeable = measurable.measure(
+                                        constraints.copy(minWidth = barWidth, maxWidth = barWidth),
+                                    )
+                                    val expandedX = (parentWidth - barWidth) / 2f
+                                    val collapsedX = compactStartMarginPx.coerceAtMost(expandedX)
+                                    layout(parentWidth, placeable.height) {
+                                        val compact = navigationScrollState.compactProgress.value.coerceIn(0f, 1f)
+                                        val x = (expandedX + (collapsedX - expandedX) * compact).roundToInt()
+                                        placeable.placeRelative(x, 0)
+                                    }
+                                }
+                                .glasmioNavigationScrollHint(navigationScrollState.scrollHintProgress)
+                        },
+                    )
+                    val activeBottomAction = headerEntry(currentKey).bottomAction
+                    var lastBottomAction by remember { mutableStateOf<ValoBottomAction?>(null) }
+                    if (activeBottomAction != null) lastBottomAction = activeBottomAction
+                    val actionProgress by animateFloatAsState(
+                        targetValue = if (activeBottomAction != null) 1f else 0f,
+                        // 与 GlasmioNavigationScrollState 一致的 iOS 0.3s 弹簧，收起与出现节奏同步
+                        animationSpec = spring(dampingRatio = 0.8f, stiffness = 438.6f),
+                        label = "bottomActionVisibility",
+                    )
+                    val liftDistancePx = with(LocalDensity.current) { (bottomBarSurfaceHeight + 10.dp).toPx() }
+                    val bottomActionSideMargin = if (horizontalBottomBar) {
+                        GlasmioAdaptiveNavigationDefaults.HorizontalLayoutSideMargin
+                    } else {
+                        16.dp
+                    }
+                    if (actionProgress > 0.01f) {
+                        lastBottomAction?.let { action ->
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(end = bottomActionSideMargin, bottom = bottomBarMargin)
+                                    .windowInsetsPadding(bottomBarInsets)
+                                    .height(bottomBarSurfaceHeight)
+                                    .graphicsLayer {
+                                        // 底栏收起时停靠在右侧与左侧收起圆钮同高对齐；底栏展开时平滑上移避让；
+                                        // 关闭 clip 避免入场缩放裁切胶囊圆弧与液态玻璃阴影
+                                        val compact = navigationScrollState.compactProgress.value.coerceIn(0f, 1f)
+                                        translationY = -liftDistancePx * (1f - compact)
+                                        alpha = actionProgress.coerceIn(0f, 1f)
+                                        val s = 0.88f + 0.12f * actionProgress
+                                        scaleX = s
+                                        scaleY = s
+                                        clip = false
+                                    },
+                                contentAlignment = Alignment.Center,
                             ) {
-                                SfIcon(action.iconName, null, size = 18.dp)
-                                Spacer(Modifier.width(6.dp))
-                                Text(action.label)
+                                GlasmioButton(
+                                    onClick = action.onClick,
+                                    backdrop = bottomBackdrop,
+                                    emphasis = GlassEmphasis.Prominent,
+                                    size = GlasmioButtonSize.Large,
+                                    modifier = Modifier.height(CompactBottomControlSize),
+                                ) {
+                                    SfIcon(action.iconName, null, size = 18.dp)
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(action.label)
+                                }
                             }
                         }
                     }
                 }
+                GlasmioToastHost(state = toastHostState)
             }
         }
     }
