@@ -42,7 +42,7 @@ fun AboutScreen(bottomPadding: Dp) {
             ValoGroupedCard {
                 GlasmioListRow(
                     title = "版本",
-                    detail = versionName.ifBlank { "2.0.1" },
+                    detail = versionName.ifBlank { "2.1.0" },
                     showTopSeparator = false,
                     showDisclosure = false,
                 )

@@ -195,7 +195,7 @@ fun SettingsScreen(
                     ValoGroupedCard {
                         GlasmioListRow(
                             title = "关于",
-                            detail = versionName.ifBlank { "2.0.1" },
+                            detail = versionName.ifBlank { "2.1.0" },
                             showTopSeparator = false,
                             onClick = onOpenAbout,
                         )
