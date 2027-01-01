@@ -355,6 +355,12 @@ private fun AppRoot(deepLink: DeepLinkState) {
         bottomBarInsets.asPaddingValues().calculateBottomPadding() +
             bottomBarSurfaceHeight + bottomBarMargin,
     )
+    // 二级页隐藏底部导航栏；隐藏动画结束后移出组合，避免拦截底部触摸
+    val bottomBarVisibility by animateFloatAsState(
+        targetValue = if (currentKey.level == 0) 1f else 0f,
+        animationSpec = tween(durationMillis = 200),
+        label = "bottomBarVisibility",
+    )
     val tabItems = remember {
         listOf(
             GlasmioTabItem<Route>(Route.Home, "今天", SfSymbol.Clock),
@@ -486,95 +492,100 @@ private fun AppRoot(deepLink: DeepLinkState) {
                         }
                     }
                 }
-                GlasmioBackdropProvider(bottomBackdrop) {
-                    val compactStartMarginPx = with(LocalDensity.current) { 16.dp.toPx() }
-                    GlasmioNavigationBar(
-                        items = tabItems,
-                        selectedKey = selectedRoot,
-                        onSelected = { selectTab(TopLevelRoutes.indexOf(it)) },
-                        onReselect = { selectTab(TopLevelRoutes.indexOf(it)) },
-                        onExpand = navigationScrollState::expand,
-                        compactProgress = navigationScrollState.compactProgress,
-                        compactSize = CompactBottomControlSize,
-                        backdrop = bottomBackdrop,
-                        style = bottomBarStyle,
-                        modifier = if (horizontalBottomBar) {
-                            Modifier.align(Alignment.BottomCenter)
-                                .fillMaxWidth()
-                                .padding(horizontal = GlasmioAdaptiveNavigationDefaults.HorizontalLayoutSideMargin)
-                                .padding(bottom = bottomBarMargin)
-                                .windowInsetsPadding(bottomBarInsets)
-                                .glasmioNavigationScrollHint(navigationScrollState.scrollHintProgress)
-                        } else {
-                            // 对齐 iOS 26 悬浮页签栏：展开时占屏宽 75.6%（每页签 92pt 折算占比）并水平居中；
-                            // 收起时随 compactProgress 同步左移至距屏边 16.dp，与右侧底栏按钮对称对齐
-                            Modifier.align(Alignment.BottomCenter)
-                                .fillMaxWidth()
-                                .padding(bottom = bottomBarMargin)
-                                .windowInsetsPadding(bottomBarInsets)
-                                .layout { measurable, constraints ->
-                                    val parentWidth = constraints.maxWidth
-                                    val barWidth = (parentWidth * 0.756f).roundToInt().coerceAtLeast(0)
-                                    val placeable = measurable.measure(
-                                        constraints.copy(minWidth = barWidth, maxWidth = barWidth),
-                                    )
-                                    val expandedX = (parentWidth - barWidth) / 2f
-                                    val collapsedX = compactStartMarginPx.coerceAtMost(expandedX)
-                                    layout(parentWidth, placeable.height) {
-                                        val compact = navigationScrollState.compactProgress.value.coerceIn(0f, 1f)
-                                        val x = (expandedX + (collapsedX - expandedX) * compact).roundToInt()
-                                        placeable.placeRelative(x, 0)
-                                    }
-                                }
-                                .glasmioNavigationScrollHint(navigationScrollState.scrollHintProgress)
-                        },
-                    )
-                    val activeBottomAction = headerEntry(currentKey).bottomAction
-                    var lastBottomAction by remember { mutableStateOf<ValoBottomAction?>(null) }
-                    if (activeBottomAction != null) lastBottomAction = activeBottomAction
-                    val actionProgress by animateFloatAsState(
-                        targetValue = if (activeBottomAction != null) 1f else 0f,
-                        // 与 GlasmioNavigationScrollState 一致的 iOS 0.3s 弹簧，收起与出现节奏同步
-                        animationSpec = spring(dampingRatio = 0.8f, stiffness = 438.6f),
-                        label = "bottomActionVisibility",
-                    )
-                    val liftDistancePx = with(LocalDensity.current) { (bottomBarSurfaceHeight + 10.dp).toPx() }
-                    val bottomActionSideMargin = if (horizontalBottomBar) {
-                        GlasmioAdaptiveNavigationDefaults.HorizontalLayoutSideMargin
-                    } else {
-                        16.dp
-                    }
-                    if (actionProgress > 0.01f) {
-                        lastBottomAction?.let { action ->
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.BottomEnd)
-                                    .padding(end = bottomActionSideMargin, bottom = bottomBarMargin)
+                if (bottomBarVisibility > 0.005f) {
+                    GlasmioBackdropProvider(bottomBackdrop) {
+                        val compactStartMarginPx = with(LocalDensity.current) { 16.dp.toPx() }
+                        GlasmioNavigationBar(
+                            items = tabItems,
+                            selectedKey = selectedRoot,
+                            onSelected = { selectTab(TopLevelRoutes.indexOf(it)) },
+                            onReselect = { selectTab(TopLevelRoutes.indexOf(it)) },
+                            onExpand = navigationScrollState::expand,
+                            compactProgress = navigationScrollState.compactProgress,
+                            compactSize = CompactBottomControlSize,
+                            backdrop = bottomBackdrop,
+                            style = bottomBarStyle,
+                            modifier = (if (horizontalBottomBar) {
+                                Modifier.align(Alignment.BottomCenter)
+                                    .fillMaxWidth()
+                                    .padding(horizontal = GlasmioAdaptiveNavigationDefaults.HorizontalLayoutSideMargin)
+                                    .padding(bottom = bottomBarMargin)
                                     .windowInsetsPadding(bottomBarInsets)
-                                    .height(bottomBarSurfaceHeight)
-                                    .graphicsLayer {
-                                        // 底栏收起时停靠在右侧与左侧收起圆钮同高对齐；底栏展开时平滑上移避让；
-                                        // 关闭 clip 避免入场缩放裁切胶囊圆弧与液态玻璃阴影
-                                        val compact = navigationScrollState.compactProgress.value.coerceIn(0f, 1f)
-                                        translationY = -liftDistancePx * (1f - compact)
-                                        alpha = actionProgress.coerceIn(0f, 1f)
-                                        val s = 0.88f + 0.12f * actionProgress
-                                        scaleX = s
-                                        scaleY = s
-                                        clip = false
-                                    },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                GlasmioButton(
-                                    onClick = action.onClick,
-                                    backdrop = bottomBackdrop,
-                                    emphasis = GlassEmphasis.Prominent,
-                                    size = GlasmioButtonSize.Large,
-                                    modifier = Modifier.height(CompactBottomControlSize),
+                                    .glasmioNavigationScrollHint(navigationScrollState.scrollHintProgress)
+                            } else {
+                                // 对齐 iOS 26 悬浮页签栏：展开时占屏宽 75.6%（每页签 92pt 折算占比）并水平居中；
+                                // 收起时随 compactProgress 同步左移至距屏边 16.dp，与右侧底栏按钮对称对齐
+                                Modifier.align(Alignment.BottomCenter)
+                                    .fillMaxWidth()
+                                    .padding(bottom = bottomBarMargin)
+                                    .windowInsetsPadding(bottomBarInsets)
+                                    .layout { measurable, constraints ->
+                                        val parentWidth = constraints.maxWidth
+                                        val barWidth = (parentWidth * 0.756f).roundToInt().coerceAtLeast(0)
+                                        val placeable = measurable.measure(
+                                            constraints.copy(minWidth = barWidth, maxWidth = barWidth),
+                                        )
+                                        val expandedX = (parentWidth - barWidth) / 2f
+                                        val collapsedX = compactStartMarginPx.coerceAtMost(expandedX)
+                                        layout(parentWidth, placeable.height) {
+                                            val compact = navigationScrollState.compactProgress.value.coerceIn(0f, 1f)
+                                            val x = (expandedX + (collapsedX - expandedX) * compact).roundToInt()
+                                            placeable.placeRelative(x, 0)
+                                        }
+                                    }
+                                    .glasmioNavigationScrollHint(navigationScrollState.scrollHintProgress)
+                            }).graphicsLayer {
+                                alpha = bottomBarVisibility
+                                translationY = size.height * (1f - bottomBarVisibility)
+                            },
+                        )
+                        val activeBottomAction = headerEntry(currentKey).bottomAction
+                        var lastBottomAction by remember { mutableStateOf<ValoBottomAction?>(null) }
+                        if (activeBottomAction != null) lastBottomAction = activeBottomAction
+                        val actionProgress by animateFloatAsState(
+                            targetValue = if (activeBottomAction != null) 1f else 0f,
+                            // 与 GlasmioNavigationScrollState 一致的 iOS 0.3s 弹簧，收起与出现节奏同步
+                            animationSpec = spring(dampingRatio = 0.8f, stiffness = 438.6f),
+                            label = "bottomActionVisibility",
+                        )
+                        val liftDistancePx = with(LocalDensity.current) { (bottomBarSurfaceHeight + 10.dp).toPx() }
+                        val bottomActionSideMargin = if (horizontalBottomBar) {
+                            GlasmioAdaptiveNavigationDefaults.HorizontalLayoutSideMargin
+                        } else {
+                            16.dp
+                        }
+                        if (actionProgress > 0.01f) {
+                            lastBottomAction?.let { action ->
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(end = bottomActionSideMargin, bottom = bottomBarMargin)
+                                        .windowInsetsPadding(bottomBarInsets)
+                                        .height(bottomBarSurfaceHeight)
+                                        .graphicsLayer {
+                                            // 底栏收起时停靠在右侧与左侧收起圆钮同高对齐；底栏展开时平滑上移避让；
+                                            // 关闭 clip 避免入场缩放裁切胶囊圆弧与液态玻璃阴影
+                                            val compact = navigationScrollState.compactProgress.value.coerceIn(0f, 1f)
+                                            translationY = -liftDistancePx * (1f - compact) + size.height * (1f - bottomBarVisibility)
+                                            alpha = actionProgress.coerceIn(0f, 1f) * bottomBarVisibility
+                                            val s = 0.88f + 0.12f * actionProgress
+                                            scaleX = s
+                                            scaleY = s
+                                            clip = false
+                                        },
+                                    contentAlignment = Alignment.Center,
                                 ) {
-                                    SfIcon(action.iconName, null, size = 18.dp)
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(action.label)
+                                    GlasmioButton(
+                                        onClick = action.onClick,
+                                        backdrop = bottomBackdrop,
+                                        emphasis = GlassEmphasis.Prominent,
+                                        size = GlasmioButtonSize.Large,
+                                        modifier = Modifier.height(CompactBottomControlSize),
+                                    ) {
+                                        SfIcon(action.iconName, null, size = 18.dp)
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(action.label)
+                                    }
                                 }
                             }
                         }
@@ -600,6 +611,8 @@ private fun ValoEntryContent(
     onNavigate: (Route) -> Unit,
 ) {
     val route = key.route
+    val systemBottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val pageBottomPadding = if (key.level == 0) bottomPadding else systemBottomInset
     // 重型二级详情页推入时等待短位移动画落位（Idle）再挂载内容，避免动画中途触发布局尖峰掉帧；
     // 根页、赛事列表与轻量设置子页直接挂载（赛事列表 ViewModel 已常驻缓存，推入首帧即可出内容）
     val deferMount = key.level > 0 &&
@@ -676,34 +689,34 @@ private fun ValoEntryContent(
                         if (contentMounted) when (route) {
                             Route.Home -> HomeScreen(
                                 onOpenMatch = { onNavigate(Route.Match(it)) },
-                                bottomPadding = bottomPadding,
+                                bottomPadding = pageBottomPadding,
                             )
                             Route.Schedule -> ScheduleScreen(
                                 onOpenMatch = { onNavigate(Route.Match(it)) },
                                 onOpenScheduleFilter = { onNavigate(Route.ScheduleFilter) },
                                 onOpenTournaments = { onNavigate(Route.Tournaments) },
-                                bottomPadding = bottomPadding,
+                                bottomPadding = pageBottomPadding,
                             )
                             Route.Tournaments -> TournamentListScreen(
                                 onOpenTournament = { id, name -> onNavigate(Route.Tournament(id, name)) },
-                                bottomPadding = bottomPadding,
+                                bottomPadding = pageBottomPadding,
                             )
                             Route.Settings -> SettingsScreen(
                                 onOpenScheduleFilter = { onNavigate(Route.ScheduleFilter) },
                                 onOpenAbout = { onNavigate(Route.About) },
-                                bottomPadding = bottomPadding,
+                                bottomPadding = pageBottomPadding,
                             )
                             is Route.Tournament -> TournamentScreen(
                                 tournamentId = route.tournamentId,
                                 tournamentName = route.name,
                                 onOpenMatch = { onNavigate(Route.Match(it)) },
-                                bottomPadding = bottomPadding,
+                                bottomPadding = pageBottomPadding,
                             )
-                            Route.ScheduleFilter -> ScheduleFilterScreen(bottomPadding = bottomPadding)
-                            Route.About -> AboutScreen(bottomPadding = bottomPadding)
+                            Route.ScheduleFilter -> ScheduleFilterScreen(bottomPadding = pageBottomPadding)
+                            Route.About -> AboutScreen(bottomPadding = pageBottomPadding)
                             is Route.TeamInfo -> TeamDetailScreen(
                                 route = route,
-                                bottomPadding = bottomPadding,
+                                bottomPadding = pageBottomPadding,
                                 onOpenSchedule = {
                                     onNavigate(
                                         Route.TeamSchedule(
@@ -720,16 +733,16 @@ private fun ValoEntryContent(
                             )
                             is Route.TeamSchedule -> TeamScheduleScreen(
                                 route = route,
-                                bottomPadding = bottomPadding,
+                                bottomPadding = pageBottomPadding,
                                 onOpenMatch = { onNavigate(Route.Match(it)) },
                                 onOpenTournament = { id, name -> onNavigate(Route.Tournament(id, name)) },
                             )
-                            is Route.TeamRewards -> TeamRewardsScreen(route = route, bottomPadding = bottomPadding)
+                            is Route.TeamRewards -> TeamRewardsScreen(route = route, bottomPadding = pageBottomPadding)
                             is Route.Player -> PlayerDetailScreen(
                                 playerId = route.playerId,
                                 fallbackName = route.name,
                                 fallbackIcon = route.icon,
-                                bottomPadding = bottomPadding,
+                                bottomPadding = pageBottomPadding,
                                 onOpenTeam = { teamId, name, short, icon ->
                                     onNavigate(Route.TeamInfo(teamId, name, short, icon))
                                 },
@@ -737,7 +750,7 @@ private fun ValoEntryContent(
                             )
                             is Route.Match -> MatchDetailScreen(
                                 matchId = route.matchId,
-                                bottomPadding = bottomPadding,
+                                bottomPadding = pageBottomPadding,
                                 onOpenTeamInfo = { participant: Participant? ->
                                     val id = participant?.id
                                     if (!id.isNullOrBlank()) {
