@@ -83,22 +83,26 @@ struct ScheduleView: View {
         }
     }
 
-    @ViewBuilder
-    private func content(_ vm: ScheduleViewModel) -> some View {
+    private func actionSyncKey(for vm: ScheduleViewModel) -> ActionSyncKey {
         let todayDay = vm.days.first(where: \.isToday)
         let kind: BottomActionKind?
         if vm.isCustomWindow {
             kind = .custom
-        } else if let todayDay = todayDay {
+        } else if todayDay != nil {
             kind = todayHeaderVisible ? nil : .today
         } else {
             // 今天无比赛分组时退化为回到顶部：滚离列表起点后显示
             kind = awayFromTop ? .backToTop : nil
         }
-        let syncKey = ActionSyncKey(
+        return ActionSyncKey(
             kind: kind,
             targetId: kind == .today ? todayDay?.id : (kind == .backToTop ? vm.days.first?.id : nil)
         )
+    }
+
+    @ViewBuilder
+    private func content(_ vm: ScheduleViewModel) -> some View {
+        let syncKey = actionSyncKey(for: vm)
 
         ScrollViewReader { proxy in
             Group {
