@@ -8,11 +8,17 @@ struct ScheduleView: View {
     @State private var viewModel: ScheduleViewModel?
     @State private var showDatePicker = false
     @State private var todayHeaderVisible = true
+    @State private var awayFromTop = false
+
+    private enum BottomActionKind: Equatable {
+        case custom
+        case today
+        case backToTop
+    }
 
     private struct ActionSyncKey: Equatable {
-        let show: Bool
-        let isCustomWindow: Bool
-        let todayId: String?
+        let kind: BottomActionKind?
+        let targetId: String?
     }
 
     var body: some View {
@@ -80,8 +86,19 @@ struct ScheduleView: View {
     @ViewBuilder
     private func content(_ vm: ScheduleViewModel) -> some View {
         let todayDay = vm.days.first(where: \.isToday)
-        let showAction = vm.isCustomWindow || (todayDay != nil && !todayHeaderVisible)
-        let syncKey = ActionSyncKey(show: showAction, isCustomWindow: vm.isCustomWindow, todayId: todayDay?.id)
+        let kind: BottomActionKind?
+        if vm.isCustomWindow {
+            kind = .custom
+        } else if let todayDay = todayDay {
+            kind = todayHeaderVisible ? nil : .today
+        } else {
+            // 今天无比赛分组时退化为回到顶部：滚离列表起点后显示
+            kind = awayFromTop ? .backToTop : nil
+        }
+        let syncKey = ActionSyncKey(
+            kind: kind,
+            targetId: kind == .today ? todayDay?.id : (kind == .backToTop ? vm.days.first?.id : nil)
+        )
 
         ScrollViewReader { proxy in
             Group {
@@ -99,19 +116,38 @@ struct ScheduleView: View {
                 }
             }
             .onChange(of: syncKey, initial: true) { _, key in
-                guard key.show else {
+                guard let kind = key.kind else {
                     bottomAction = nil
                     return
                 }
-                bottomAction = ScheduleBottomAction(
-                    title: key.isCustomWindow ? "回到近期" : "回到今天",
-                    systemImage: key.isCustomWindow ? "arrow.uturn.backward" : "scope"
-                ) {
-                    if vm.isCustomWindow {
+                switch kind {
+                case .custom:
+                    bottomAction = ScheduleBottomAction(
+                        title: "回到近期",
+                        systemImage: "arrow.uturn.backward"
+                    ) {
                         vm.backToDefault()
-                    } else if let todayId = key.todayId {
-                        withAnimation {
-                            proxy.scrollTo(todayId, anchor: .top)
+                    }
+                case .today:
+                    bottomAction = ScheduleBottomAction(
+                        title: "回到今天",
+                        systemImage: "scope"
+                    ) {
+                        if let targetId = key.targetId {
+                            withAnimation {
+                                proxy.scrollTo(targetId, anchor: .top)
+                            }
+                        }
+                    }
+                case .backToTop:
+                    bottomAction = ScheduleBottomAction(
+                        title: "回到顶部",
+                        systemImage: "arrow.up"
+                    ) {
+                        if let targetId = key.targetId {
+                            withAnimation {
+                                proxy.scrollTo(targetId, anchor: .top)
+                            }
                         }
                     }
                 }
@@ -202,6 +238,11 @@ struct ScheduleView: View {
         .background(ValoStyle.groupedBackground)
         .refreshable {
             await vm.refresh()
+        }
+        .onScrollGeometryChange(for: CGFloat.self, of: { geometry in
+            geometry.contentOffset.y + geometry.contentInsets.top
+        }) { _, offsetFromTop in
+            awayFromTop = offsetFromTop > 24
         }
     }
 
